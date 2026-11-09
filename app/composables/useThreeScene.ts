@@ -1,0 +1,245 @@
+import { shallowRef, type Ref } from 'vue'
+import * as THREE from 'three'
+import { createScene } from '~/utils/three/createScene'
+import { createPerspectiveCamera, updateCameraAspect } from '~/utils/three/createCamera'
+import { createRenderer, resizeRenderer } from '~/utils/three/createRenderer'
+import { createComposer, type PostProcessingRig } from '~/utils/three/createComposer'
+import { setRendererStatus, setViewport, setPixelRatio } from '~/stores/rendererState'
+import { clampPixelRatio } from '~/utils/three/math'
+import { rendererConfig } from '~/config/three/renderer.config'
+import { createStageEnvironment, type StageEnvironment } from '~/utils/three/objects/createStageEnvironment'
+import { createLights, addLightsToScene, type SceneLights } from '~/utils/three/createLights'
+import { createPlayer, type Player } from '~/utils/three/player/createPlayer'
+import { createFlashlight, type FlashlightRig } from '~/utils/three/player/flashlight'
+import { buildCollisionWorld } from '~/utils/three/collision'
+import {
+  useFlashlightState,
+  setWindowZoneLock,
+  isWindowZoneLock
+} from '~/stores/flashlightState'
+import { useInteractionState, setPaperInteractable } from '~/stores/interactionState'
+import { useNeonState, activateGalleryPhase } from '~/stores/neonState'
+import { moveCommand } from '~/utils/input/moveInput'
+import { flashlightConfig } from '~/config/three/flashlight.config'
+import { environmentConfig } from '~/config/three/environment.config'
+import { playerConfig } from '~/config/three/player.config'
+import { isWithinInteractionRange } from '~/utils/three/interaction'
+
+export interface ThreeSceneInstance {
+  scene: THREE.Scene
+  camera: THREE.PerspectiveCamera
+  renderer: THREE.WebGLRenderer
+  post: PostProcessingRig
+  lights: SceneLights
+  environment: StageEnvironment
+  player: Player
+  flashlight: FlashlightRig
+}
+
+export function useThreeScene() {
+  const instance: Ref<ThreeSceneInstance | null> = shallowRef(null)
+
+  // Cache reactive store singletons once in composable scope (avoids 60-144 function calls/s inside tick)
+  const paperStore = useInteractionState()
+  const flashlightStore = useFlashlightState()
+  const neonStore = useNeonState()
+
+  let containerEl: HTMLElement | null = null
+  let resizeObserver: ResizeObserver | null = null
+  let animationFrameId: number | null = null
+  let lastTime: number | null = null
+  let elapsed = 0
+  let frameCount = 0
+  let lastBrightness = -1
+
+  function applyCurrentPixelRatio() {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
+    setPixelRatio(clampPixelRatio(dpr, rendererConfig.maxPixelRatio))
+  }
+
+  function handleResize() {
+    if (!instance.value || !containerEl) return
+
+    const width = containerEl.clientWidth || 1
+    const height = containerEl.clientHeight || 1
+
+    resizeRenderer(instance.value.renderer, width, height)
+    instance.value.post.setSize(width, height)
+    updateCameraAspect(instance.value.camera, width, height)
+    setViewport({ width, height })
+  }
+
+  function tick(time: number) {
+    const ctx = instance.value
+    if (!ctx) return
+
+    const dt = lastTime === null ? 0.016 : Math.min((time - lastTime) / 1000, 0.05)
+    lastTime = time
+    elapsed += dt
+    frameCount++
+
+    ctx.player.update(moveCommand, dt)
+    ctx.player.syncCamera()
+
+    const { enabled, brightness } = flashlightStore
+    // Wheel brightness changes push the new multiplier straight into the rig
+    if (lastBrightness !== brightness.value) {
+      ctx.flashlight.setBrightness(brightness.value)
+      lastBrightness = brightness.value
+    }
+    ctx.flashlight.update(enabled.value ? 'on' : 'off', elapsed, dt)
+
+    const inRange = isWithinInteractionRange(
+      ctx.player.body.x,
+      ctx.player.body.z,
+      environmentConfig.paper.position.x,
+      environmentConfig.paper.position.z,
+      environmentConfig.paper.interactionRange
+    )
+    setPaperInteractable(inRange)
+
+    // Gallery phase trigger: only after paper has been returned (arrow 1 is active/on)
+    if (neonStore.arrow1.value === 'on' || neonStore.arrow1.value === 'activating') {
+      if (ctx.player.body.z <= -0.4) {
+        activateGalleryPhase()
+      }
+    }
+
+    ctx.environment.paper.update(paperStore.paper.value, dt)
+    ctx.environment.neon.update(neonStore.arrow1.value, elapsed, dt)
+    ctx.environment.neon2.update(neonStore.arrow2.value, elapsed, dt)
+    ctx.environment.frames.update(neonStore.fluorescent.value, elapsed, dt)
+    ctx.environment.windows.update(ctx.player.body.x, elapsed, dt)
+    ctx.environment.starfield.update(elapsed)
+
+    // The flashlight is dead inside the window gallery and returns to its
+    // previous state the moment the player exits — backward or forward.
+    const inWindowZone =
+      ctx.player.body.x <= ctx.environment.windows.layout.zoneStartX &&
+      ctx.player.body.x >= ctx.environment.windows.layout.zoneEndX
+    if (isWindowZoneLock() !== inWindowZone) setWindowZoneLock(inWindowZone)
+
+    // Linear-lighting pipeline: composer renders the scene in linear space,
+    // blooms emissive surfaces (flashlight lens), then tone-maps to sRGB.
+    ctx.post.composer.render(dt)
+    animationFrameId = requestAnimationFrame(tick)
+  }
+
+  function init(container: HTMLElement, canvas: HTMLCanvasElement) {
+    try {
+      containerEl = container
+
+      const scene = createScene()
+      const camera = createPerspectiveCamera(container.clientWidth || 1, container.clientHeight || 1)
+      const renderer = createRenderer(canvas)
+      const post = createComposer(renderer, scene, camera)
+
+      const environment = createStageEnvironment(camera)
+      scene.add(environment.root)
+
+      const lights = createLights()
+      addLightsToScene(scene, lights)
+
+      const player = createPlayer(camera, buildCollisionWorld(environment.collisionBoxes))
+      scene.add(camera)
+
+      const flashlight = createFlashlight()
+      camera.add(flashlight.group)
+      flashlight.group.position.set(
+        flashlightConfig.handOffset.x,
+        flashlightConfig.handOffset.y,
+        flashlightConfig.handOffset.z
+      )
+
+      instance.value = { scene, camera, renderer, post, lights, environment, player, flashlight }
+
+      handleResize()
+      applyCurrentPixelRatio()
+
+      resizeObserver = new ResizeObserver(handleResize)
+      resizeObserver.observe(container)
+
+      animationFrameId = requestAnimationFrame(tick)
+
+      // Expose official Three.js diagnostics for profilers and automated test harnesses
+      if (typeof window !== 'undefined') {
+        ;(window as unknown as { __THREE_GAME_DIAGNOSTICS__?: unknown }).__THREE_GAME_DIAGNOSTICS__ = {
+          renderer: renderer.info,
+          get frame() {
+            return frameCount
+          },
+          get player() {
+            return {
+              position: { x: player.body.x, y: playerConfig.eyeHeight, z: player.body.z },
+              velocity: { x: player.body.velocityX, z: player.body.velocityZ }
+            }
+          },
+          get state() {
+            return {
+              flashlight: useFlashlightState().enabled.value,
+              brightness: useFlashlightState().brightness.value,
+              paper: useInteractionState().paper.value,
+              neon: useNeonState().neon.value
+            }
+          }
+        }
+      }
+
+      setRendererStatus('ready')
+    } catch (error) {
+      setRendererStatus('error', error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  function dispose() {
+    if (animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId)
+      animationFrameId = null
+    }
+
+    resizeObserver?.disconnect()
+    resizeObserver = null
+    containerEl = null
+
+    if (instance.value) {
+      if (typeof window !== 'undefined') {
+        delete (window as unknown as { __THREE_GAME_DIAGNOSTICS__?: unknown }).__THREE_GAME_DIAGNOSTICS__
+      }
+
+      const disposedTextures = new Set<THREE.Texture>()
+      instance.value.scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh
+        if (mesh.isMesh) {
+          mesh.geometry?.dispose()
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          for (const mat of materials) {
+            if (!mat) continue
+            const standard = mat as THREE.MeshStandardMaterial
+            const maps = [standard.map, standard.bumpMap, standard.normalMap, standard.roughnessMap, standard.metalnessMap, standard.emissiveMap]
+            for (const m of maps) {
+              if (m && !disposedTextures.has(m)) {
+                disposedTextures.add(m)
+                m.dispose()
+              }
+            }
+            mat.dispose()
+          }
+        }
+      })
+      instance.value.environment.dispose?.()
+      instance.value.flashlight.dispose?.()
+      instance.value.lights.dispose()
+      instance.value.post.dispose()
+      instance.value.renderer.dispose()
+      instance.value = null
+    }
+
+    setRendererStatus('idle')
+  }
+
+  return {
+    instance,
+    init,
+    dispose
+  }
+}

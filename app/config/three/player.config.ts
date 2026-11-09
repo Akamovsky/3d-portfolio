@@ -1,0 +1,20 @@
+import type { PlayerConfig } from './types'
+
+export const playerConfig: PlayerConfig = {
+  eyeHeight: 1.65,
+  walkSpeed: 1.4,
+  sprintSpeed: 5.2,
+  acceleration: 12,
+  lookSensitivity: 0.0021,
+  pitchLimitDeg: 85,
+  playerRadius: 0.35,
+  interactKey: 'KeyE',
+  bobbing: {
+    frequency: 5.8,
+    verticalAmplitude: 0.058,
+    horizontalAmplitude: 0.028
+  },
+  sprintFovKick: 3.5,
+  sprintCadenceFactor: 1.8,
+  sprintAmplitudeBoost: 1.5
+}
