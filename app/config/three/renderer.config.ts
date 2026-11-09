@@ -8,7 +8,10 @@ export const rendererConfig: RendererConfig = {
   alpha: false,
   maxPixelRatio: RENDER.maxPixelRatio,
   shadowsEnabled: true,
-  shadowMapType: 'PCFSoftShadowMap',
+  // PCFSoftShadowMap was deprecated in three 0.185 and silently falls back to
+  // PCFShadowMap, so asking for it only produced a console warning every load.
+  // Declare the type that actually renders.
+  shadowMapType: 'PCFShadowMap',
   toneMapping: 'ACESFilmicToneMapping',
   toneMappingExposure: RENDER.toneMappingExposure
 }

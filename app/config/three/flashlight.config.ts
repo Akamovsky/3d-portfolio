@@ -21,7 +21,7 @@ export const flashlightConfig: FlashlightConfig = {
   handOffset: { x: 0.24, y: -0.2, z: -0.45 },
   shadow: {
     // 1024²: re-rendered every frame (the light follows the player's view).
-    // PCFSoft filtering keeps the edges clean; 2048² quadrupled the shadow
+    // PCF filtering keeps the edges clean; 2048² quadrupled the shadow
     // depth-pass fill-rate for no visible gain at this scene scale.
     mapSize: 1024,
     bias: 0,
