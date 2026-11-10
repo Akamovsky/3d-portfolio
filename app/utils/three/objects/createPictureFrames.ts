@@ -274,13 +274,15 @@ export function createPictureFrames(items: TechStackItem[] = techStackConfig): P
   // casts real, natural light evenly across the wall, frames, and floor.
   // Lights always remain in the shader's light list (intensity 0 when off) to prevent
   // mid-frame shader recompilations.
-  // Two segment lights instead of four. The fixture spans 3.6m; at this height
-  // and range the falloff from two lights is indistinguishable from four, and
-  // halving the count cuts the per-fragment light loop.
-  const segmentXs = [-0.9, 0.9]
+  // Four segment lights across the fixture. (Briefly reduced to two for the
+  // light budget; reverted — the four-point spread reads noticeably more even
+  // across the 3.6m fixture, and TOTAL_INTENSITY is divided by the count, so
+  // brightness is unchanged either way.)
+  const segmentXs = [-1.35, -0.45, 0.45, 1.35]
   const segmentLights: THREE.PointLight[] = []
 
-  // Toned down brightness: 10.0 total intensity (2.5 cd per light), range 5.5m
+  // Toned down brightness: 10.0 total intensity, split evenly across the
+  // segment lights (2.5 cd each at four), range 5.5m
   const TOTAL_INTENSITY = 10.0
   const SEGMENT_INTENSITY = TOTAL_INTENSITY / segmentXs.length
   const SEGMENT_RANGE = 5.5

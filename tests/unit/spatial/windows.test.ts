@@ -237,9 +237,11 @@ describe('broadcast cart & rail behind the windows', () => {
     const localRig = createWindowSeries() // fresh rig — keeps the shared one untouched
     const cx0 = localRig.layout.windowCentersX[0]
 
-    // Before approach: dark
+    // Before approach: bulbs dark, light at its idle floor so the cart stays
+    // readable from anywhere in the gallery (it used to be fully off).
     expect(localRig.windows[0].bulbMaterial.emissiveIntensity).toBeCloseTo(0, 2)
-    expect(localRig.glowLight.intensity).toBeCloseTo(0, 2)
+    expect(localRig.glowLight.intensity).toBeGreaterThan(0)
+    expect(localRig.glowLight.intensity).toBeLessThan(1.0)
 
     for (let i = 0; i < 200; i++) localRig.update(cx0, i * 0.016, 0.016) // ~3.2s approach
     expect(localRig.windows[0].bulbMaterial.emissiveIntensity).toBeGreaterThan(1.9)

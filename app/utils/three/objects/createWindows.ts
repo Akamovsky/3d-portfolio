@@ -84,6 +84,12 @@ const BULB_EMISSIVE = 2.2 // strong — the glow must reach the TV frame corners
 const GLOW_LIGHT_INTENSITY = 4.0
 const GLOW_LIGHT_DISTANCE = 5.0 // wide enough to wrap the TV's full frame
 const GLOW_LIGHT_COLOR = 0xffdca8
+// The gallery is otherwise pitch dark: the flashlight is dead inside the window
+// zone and the glow light only ramps up when you stand at a window. That left
+// the broadcast cart and its TV frame invisible from the corridor. This floor
+// keeps a dim warm wash on the cart at all times so the TV reads as an object
+// even before it tunes in; the proximity glow still adds the full brightness.
+const GLOW_LIGHT_IDLE_FLOOR = 0.16
 const RECT_CORNER_RADIUS = 0.04
 
 /**
@@ -506,7 +512,12 @@ export function createWindowSeries(
   // surface in the scene. One light, repositioned to the active window, gives
   // identical visuals for a fixed cost regardless of how many windows exist.
   // -------------------------------------------------------------------------
-  const glowLight = new THREE.PointLight(GLOW_LIGHT_COLOR, 0, GLOW_LIGHT_DISTANCE, 2)
+  const glowLight = new THREE.PointLight(
+    GLOW_LIGHT_COLOR,
+    GLOW_LIGHT_INTENSITY * GLOW_LIGHT_IDLE_FLOOR,
+    GLOW_LIGHT_DISTANCE,
+    2
+  )
   glowLight.position.set(0, layout.centerY, face + GLOW_LIGHT_Z_OFF)
   glowLight.castShadow = false
   group.add(glowLight)
@@ -595,16 +606,21 @@ export function createWindowSeries(
     metalness: 0.8
   })
   const bezelMetal = new THREE.MeshStandardMaterial({
-    // Near-black bezel: reads as dark metal, only a faint warm sheen from the
-    // window glow instead of the previous blown-out gold wash.
-    color: 0x141519,
-    roughness: 0.55,
-    metalness: 0.4
+    // Dark charcoal rather than near-black. At 0x141519 the bezel was
+    // indistinguishable from the dark wall behind it whenever the window glow
+    // was off, so the TV read as a floating screen with no frame.
+    color: 0x33373f,
+    roughness: 0.5,
+    metalness: 0.55
   })
   const rimMetal = new THREE.MeshStandardMaterial({
-    color: 0x2a2c31,
-    roughness: 0.42,
-    metalness: 0.7
+    // Brushed aluminium rim. This is the edge that defines the TV: a real bezel
+    // catches light along its trim. Kept at roughness 0.38 so the warm window
+    // glow spreads into a soft highlight instead of a blown specular spike
+    // (the old brushed bronze bloomed over the screen at low roughness).
+    color: 0x9aa1ab,
+    roughness: 0.38,
+    metalness: 0.9
   })
   const ledMaterial = new THREE.MeshStandardMaterial({
     color: 0x1a0505,
@@ -840,7 +856,8 @@ export function createWindowSeries(
     }
 
     // Move the pooled light to whichever window is brightest. When the player is
-    // between windows the light fades out in place rather than snapping.
+    // between windows the light fades back to its idle floor rather than to
+    // zero, so the cart and TV frame stay readable from anywhere in the gallery.
     let brightest = -1
     let brightestGlow = 0
     for (let i = 0; i < layout.count; i++) {
@@ -852,7 +869,7 @@ export function createWindowSeries(
     if (brightest >= 0) {
       glowLight.position.x = layout.windowCentersX[brightest]
     }
-    glowLight.intensity = GLOW_LIGHT_INTENSITY * brightestGlow
+    glowLight.intensity = GLOW_LIGHT_INTENSITY * Math.max(GLOW_LIGHT_IDLE_FLOOR, brightestGlow)
   }
 
   function dispose(): void {
