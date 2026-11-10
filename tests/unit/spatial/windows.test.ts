@@ -274,6 +274,39 @@ describe('broadcast cart & rail behind the windows', () => {
     localRig.dispose()
   })
 
+  it('never parks the idle glow light over the poster gallery', () => {
+    const localRig = createWindowSeries()
+    // Player stands in the main corridor, far from every window: every window
+    // glow damps to zero, so the pooled light must park beside the cart
+    // INSIDE the window zone — never back at x≈0, where the skill-poster
+    // gallery hangs on the same wall plane (it would backlight the frames).
+    for (let i = 0; i < 300; i++) localRig.update(2, i * 0.016, 0.016) // ~4.8s away
+    expect(localRig.glowLight.position.x).toBeLessThanOrEqual(localRig.layout.zoneStartX + 1e-3)
+    expect(localRig.glowLight.position.x).toBeGreaterThanOrEqual(localRig.layout.zoneEndX - 1e-3)
+    // still carrying its idle floor so the parked cart stays readable
+    expect(localRig.glowLight.intensity).toBeGreaterThan(0)
+    expect(localRig.glowLight.intensity).toBeLessThan(1.0)
+    localRig.dispose()
+  })
+
+  it('rides the rail with the TV cart (backlight hard-attached to the cart)', () => {
+    const localRig = createWindowSeries()
+    const cx0 = localRig.layout.windowCentersX[0]
+    const cx1 = localRig.layout.windowCentersX[1]
+    // Stand at window 1 just long enough for the cart to start gliding west:
+    // mid-glide, it has left window 0 but not yet settled at window 1.
+    for (let i = 0; i < 24; i++) localRig.update(cx1, i * 0.016, 0.016) // ~0.38s
+    expect(Math.abs(localRig.cartX - cx0)).toBeGreaterThan(0.2)
+    expect(Math.abs(localRig.cartX - cx1)).toBeGreaterThan(0.2)
+    // The backlight rides WITH the cart, wherever it is on the rail
+    expect(localRig.glowLight.position.x).toBeCloseTo(localRig.cartX, 6)
+    // The stage's static matrix bake must never freeze the light: it moves
+    // every frame, so it must be flagged dynamic (matrixAutoUpdate stays on).
+    expect(localRig.glowLight.userData.dynamic).toBe(true)
+    expect(localRig.glowLight.matrixAutoUpdate).toBe(true)
+    localRig.dispose()
+  })
+
   it('starts parked at the first window displaying static', () => {
     expect(rig.screenState).toBe('static')
     expect(rig.activeIndex).toBe(-1)

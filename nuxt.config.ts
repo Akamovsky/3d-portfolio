@@ -1,6 +1,5 @@
 
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import type { Plugin } from 'vite'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -16,27 +15,38 @@ export default defineNuxtConfig({
     dirs: ['stores']
   },
 
-  /**
-   * DRACOLoader references three's bundled decoder via
-   * `new URL('../libs/draco/...', import.meta.url)`. Vite emits those as hashed
-   * assets under /_nuxt/ and the build manifest makes Nuxt emit modulepreload /
-   * prefetch tags for them in index.html — so every visitor downloads ~1.3MB of
-   * decoder that is never used. createDesk.ts calls setDecoderPath('/draco/')
-   * and fetches the decoder from public/draco/ at runtime instead.
-   *
-   * These are asset URLs, not import specifiers, so neither resolve.alias nor a
-   * Vite plugin can intercept them, and Nuxt merges app.head.link rather than
-   * replacing it. Stripping the hint tags after generation is the reliable fix:
-   * the files stay in the build (harmless, never requested) and the browser
-   * stops fetching them on first paint.
-   */
   hooks: {
-    close: () => {
-      const indexPath = join(process.cwd(), '.output/public/index.html')
-      const html = readFileSync(indexPath, 'utf8')
-      const stripped = html.replace(/<link[^>]*\/draco[^>]*>/g, '')
-      if (stripped !== html) writeFileSync(indexPath, stripped)
+    // Companion to the Vite plugin below: strip the draco decoder entries
+    // from the chunk manifest itself, so the served SPA shell never emits
+    // modulepreload/prefetch link tags for files that are not shipped.
+    'build:manifest'(manifest) {
+      for (const key of Object.keys(manifest)) {
+        if (key.includes('draco_decoder') || key.includes('draco_wasm_wrapper')) {
+          delete manifest[key]
+        }
+      }
     }
+  },
+
+  vite: {
+    plugins: [
+      {
+        name: 'drop-draco-decoder-assets',
+        // The desk/flashlight rigs serve the Draco decoder from public/draco/
+        // (setDecoderPath('/draco/')). three's DRACOLoader also statically
+        // references its own bundled decoder via `new URL(..., import.meta.url)`,
+        // so Vite emits ~1.3MB of decoder files AND the build manifest
+        // modulepreloads them into every page. They are never fetched — drop
+        // them at emit time, which also removes the manifest preload hints.
+        generateBundle(_options, bundle) {
+          for (const name of Object.keys(bundle)) {
+            if (name.includes('draco_decoder') || name.includes('draco_wasm_wrapper')) {
+              delete bundle[name]
+            }
+          }
+        }
+      } satisfies Plugin
+    ]
   },
 
   app: {

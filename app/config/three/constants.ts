@@ -1,8 +1,10 @@
 export const THREE_COLORS = {
   background: 0x0b0d12,
   fog: 0x0b0d12,
-  ambient: 0xffffff,
-  directional: 0xffffff,
+  // Vintage incandescent tint — pure-white ambient read clinical against
+  // the warm-yellow practicals.
+  ambient: 0xffe2c0,
+  directional: 0xffe2c0,
   hemisphereSky: 0xbfd4ff,
   hemisphereGround: 0x2b2417
 } as const

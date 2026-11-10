@@ -1,13 +1,13 @@
 import type { FlashlightConfig } from './types'
 
 export const flashlightConfig: FlashlightConfig = {
-  color: 0xfff1cf,
-  intensity: 100,
+  color: 0xffd9a3, // vintage incandescent beam
+  intensity: 7,
   distance: 30,
   angleDeg: 27,
   penumbra: 0.65,
   decay: 2,
-  lens: { color: 0xfff6dd, emissiveIntensity: 6 },
+  lens: { color: 0xffe3b3, emissiveIntensity: 6 },
   brightness: {
     start: 1,
     min: 0.35,

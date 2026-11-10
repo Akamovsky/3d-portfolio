@@ -33,7 +33,7 @@ export const environmentConfig: StageEnvironmentConfig = {
       tiltDegZ: 0
     },
     inspectionLight: {
-      color: 0xfff6e6,
+      color: 0xffdfb0, // warm incandescent reading light
       intensity: 0.65,
       distance: 2.0,
       decay: 2,

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { environmentConfig } from '~/config/three/environment.config'
 import type { CollisionBox } from '~/utils/three/collision'
 
@@ -11,21 +11,6 @@ export interface DeskBuild {
   readonly loaded: boolean
   /** Cancels the in-flight load so a late callback can't touch a dead scene. */
   dispose: () => void
-}
-
-/**
- * Shared DRACOLoader — the Sketchfab GLB carries KHR_draco_mesh_compression,
- * which GLTFLoader refuses to parse without a decoder instance. The WASM
- * decoder is served locally from /draco/ (copied from three's own libs), so
- * no CDN request is involved. One instance is reused across all loads.
- */
-let dracoLoader: DRACOLoader | null = null
-function getDracoLoader(): DRACOLoader {
-  if (!dracoLoader) {
-    dracoLoader = new DRACOLoader()
-    dracoLoader.setDecoderPath('/draco/')
-  }
-  return dracoLoader
 }
 
 /**

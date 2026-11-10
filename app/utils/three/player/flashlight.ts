@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flashlightConfig } from '~/config/three/flashlight.config'
+import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { degToRad } from '~/utils/three/math'
 
 export interface FlashlightRig {
@@ -11,11 +13,19 @@ export interface FlashlightRig {
   dispose: () => void
 }
 
+/** Standard handheld envelope the GLB is normalized into (meters). */
+const DEVICE_LENGTH = 0.29
+/** Forward axis of the model's geometry after normalization (beam = -z). */
+const MODEL_CENTER_Z = -0.02
+
 /**
- * Flashlight lighting rebuilt around the emissive + bloom pipeline:
- * - the lens is an emissive material whose high intensity feeds UnrealBloomPass
- *   (the visible glow), while a single physical spotlight provides the actual
- *   beam (candela units, decay 2 = linear/physical falloff).
+ * Flashlight viewmodel + lighting rig:
+ * - the visible device is the user-supplied GLB model (flashlight.glb,
+ *   Draco-compressed, 464 tris, all-WebP textures) loaded with the same
+ *   proxy-test/Draco/bbox-normalize approach as the desk model.
+ * - the lens is an emissive disc at the model's muzzle whose intensity feeds
+ *   UnrealBloomPass (the visible glow), while a single physical spotlight
+ *   provides the beam (candela units, decay 2 = physical falloff).
  * - on/off is a damped ramp on one `level` scalar driving both the spotlight
  *   intensity and the lens emissive, so light and glow always stay in sync.
  */
@@ -24,30 +34,80 @@ export function createFlashlight(): FlashlightRig {
   const group = new THREE.Group()
   group.rotation.order = 'YXZ'
 
-  // Device body: dark metal handle + head (unchanged look).
-  const barrelGeometry = new THREE.CylinderGeometry(0.035, 0.042, 0.22, 16).rotateX(Math.PI / 2)
-  const barrelMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2a2d31,
-    roughness: 0.45,
-    metalness: 0.65
-  })
-  const body = new THREE.Mesh(barrelGeometry, barrelMaterial)
+  const geometries: THREE.BufferGeometry[] = []
+  const materials: THREE.MeshStandardMaterial[] = []
 
-  const headGeometry = new THREE.CylinderGeometry(0.055, 0.045, 0.07, 16).rotateX(Math.PI / 2)
-  const headMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2a2d31,
-    roughness: 0.45,
-    metalness: 0.65
-  })
-  const head = new THREE.Mesh(headGeometry, headMaterial)
-  head.position.z = -0.14
-  // Flashlight body/head sit behind the light emitter; turning off castShadow
-  // on self-held meshes avoids self-shadowing and saves shadow-pass draw calls.
-  body.castShadow = false
-  head.castShadow = false
+  // -------------------------------------------------------------------------
+  // Device model. In test environments (Vitest/Node, no DOM) a synchronous
+  // proxy box stands in for the GLB so spatial tests can read the rig.
+  // -------------------------------------------------------------------------
+  const isTest =
+    typeof process !== 'undefined' && (process.env?.VITEST || process.env?.NODE_ENV === 'test')
 
-  // Glowing lens at the head front: the emissive surface picked up by bloom.
-  const lensGeometry = new THREE.CylinderGeometry(0.043, 0.043, 0.012, 24).rotateX(Math.PI / 2)
+  if (isTest) {
+    const proxyGeometry = new THREE.BoxGeometry(0.064, 0.064, DEVICE_LENGTH)
+    geometries.push(proxyGeometry)
+    const proxyMaterial = new THREE.MeshStandardMaterial({
+      color: 0x2a2d31, // stage-tested body tone
+      roughness: 0.42,
+      metalness: 0.6
+    })
+    materials.push(proxyMaterial)
+    const proxy = new THREE.Mesh(proxyGeometry, proxyMaterial)
+    proxy.position.z = MODEL_CENTER_Z
+    proxy.castShadow = false
+    proxy.receiveShadow = false
+    group.add(proxy)
+  } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const loader = new GLTFLoader()
+    loader.setDRACOLoader(getDracoLoader())
+    loader.load(
+      '/models/flashlight.glb',
+      (gltf) => {
+        const model = gltf.scene
+
+        // Normalize: longest axis (the device's length, +x in this model)
+        // scaled to the handheld envelope, geometry centered on the origin.
+        const bbox = new THREE.Box3().setFromObject(model)
+        const rawLength = bbox.max.x - bbox.min.x || 2
+        const scale = DEVICE_LENGTH / rawLength
+        model.scale.setScalar(scale)
+        const centerX = ((bbox.min.x + bbox.max.x) / 2) * scale
+        const centerY = ((bbox.min.y + bbox.max.y) / 2) * scale
+        const centerZ = ((bbox.min.z + bbox.max.z) / 2) * scale
+        model.position.set(-centerX, -centerY, -centerZ)
+
+        // Map the model's +x length axis onto -z (the beam direction). If the
+        // muzzle ends up facing the player instead, flip this to -Math.PI / 2.
+        const oriented = new THREE.Group()
+        oriented.rotation.y = Math.PI / 2
+        oriented.add(model)
+        oriented.position.z = MODEL_CENTER_Z
+
+        // Viewmodel convention: no self-shadowing, no receiving — saves
+        // shadow-pass draw calls and avoids beam acne on the device itself.
+        oriented.traverse((child) => {
+          const mesh = child as THREE.Mesh
+          if (mesh.isMesh) {
+            mesh.castShadow = false
+            mesh.receiveShadow = false
+          }
+        })
+
+        group.add(oriented)
+      },
+      undefined,
+      (err) => {
+        console.warn('Failed to load flashlight.glb:', err)
+      }
+    )
+  }
+
+  // Glowing lens at the muzzle: the emissive surface picked up by bloom.
+  // Kept as a rig-owned disc (the GLB has no separate lens part) so the
+  // light/glow ramp contract stays intact.
+  const lensGeometry = new THREE.CylinderGeometry(0.03, 0.03, 0.01, 24).rotateX(Math.PI / 2)
+  geometries.push(lensGeometry)
   const lensMaterial = new THREE.MeshStandardMaterial({
     color: 0x0a0a0a,
     emissive: new THREE.Color(cfg.lens.color),
@@ -55,8 +115,12 @@ export function createFlashlight(): FlashlightRig {
     roughness: 0.2,
     metalness: 0
   })
+  materials.push(lensMaterial)
   const lens = new THREE.Mesh(lensGeometry, lensMaterial)
-  lens.position.z = -0.175
+  lens.position.z = MODEL_CENTER_Z - DEVICE_LENGTH / 2 - 0.004
+  lens.castShadow = false
+  lens.receiveShadow = false
+  group.add(lens)
 
   // Physical beam spotlight: intensity in candela, decay 2 (linear falloff).
   const light = new THREE.SpotLight(
@@ -67,7 +131,7 @@ export function createFlashlight(): FlashlightRig {
     cfg.penumbra,
     cfg.decay
   )
-  light.position.set(0, 0, -0.16)
+  light.position.set(0, 0, -0.12)
   light.castShadow = cfg.castShadow
   light.shadow.mapSize.set(cfg.shadow.mapSize, cfg.shadow.mapSize)
   light.shadow.bias = cfg.shadow.bias
@@ -82,7 +146,7 @@ export function createFlashlight(): FlashlightRig {
   const target = new THREE.Object3D()
   target.position.set(0, 0, -cfg.targetDistance)
 
-  group.add(body, head, lens, light, target)
+  group.add(light, target)
   light.target = target
 
   let level = 0
@@ -122,12 +186,8 @@ export function createFlashlight(): FlashlightRig {
   }
 
   function dispose() {
-    barrelGeometry.dispose()
-    headGeometry.dispose()
-    lensGeometry.dispose()
-    barrelMaterial.dispose()
-    headMaterial.dispose()
-    lensMaterial.dispose()
+    for (const g of geometries) g.dispose()
+    for (const m of materials) m.dispose()
     light.dispose()
   }
 

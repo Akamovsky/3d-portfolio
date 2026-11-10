@@ -193,7 +193,7 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
 
     // Fluorescent tube emits radiant natural white glow
     expect(rig.fluorescent.tubeMaterial.emissiveIntensity).toBeGreaterThan(0.8)
-    expect(rig.fluorescent.tubeMaterial.emissive.getHex()).toBe(0xffffff)
+    expect(rig.fluorescent.tubeMaterial.emissive.getHex()).toBe(0xffc873) // vintage incandescent
 
     // Segment point lights emit real light into the scene with calibrated gentle brightness
     for (const light of rig.fluorescent.segmentLights) {

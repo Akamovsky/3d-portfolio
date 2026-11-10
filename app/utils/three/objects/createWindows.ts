@@ -518,8 +518,21 @@ export function createWindowSeries(
     GLOW_LIGHT_DISTANCE,
     2
   )
-  glowLight.position.set(0, layout.centerY, face + GLOW_LIGHT_Z_OFF)
+  // Initial parking spot: the first window's center — NEVER x=0, where the
+  // main corridor's skill-poster gallery hangs on the same wall plane. An
+  // idle glow light parked there bleeds warm light out from behind the
+  // picture frames.
+  glowLight.position.set(
+    layout.count > 0 ? layout.windowCentersX[0] : layout.zoneStartX,
+    layout.centerY,
+    face + GLOW_LIGHT_Z_OFF
+  )
   glowLight.castShadow = false
+  // Moves every frame (rides the cart) — must be flagged dynamic so the
+  // stage's static matrix bake leaves matrixAutoUpdate enabled. Without
+  // this flag its matrixWorld freezes at the bake pose and every per-frame
+  // position write is silently discarded (the light never follows the TV).
+  glowLight.userData.dynamic = true
   group.add(glowLight)
   for (const win of windows) win.glowLight = glowLight
 
@@ -605,7 +618,9 @@ export function createWindowSeries(
     // so the cart frame actually picks up the window glow.
     color: 0x2a2e35,
     roughness: 0.55,
-    metalness: 0.15
+    // Dielectric (≤ 0.25): with no environment map, metalness kills the
+    // diffuse term entirely and the frame renders near-black at any color.
+    metalness: 0.2
   })
   const bezelMetal = new THREE.MeshStandardMaterial({
     // Charcoal bezel. Low metalness is deliberate: with no environment map a
@@ -613,7 +628,7 @@ export function createWindowSeries(
     // frame was invisible no matter what colour it was set to.
     color: 0x3d424b,
     roughness: 0.6,
-    metalness: 0.1
+    metalness: 0.25
   })
   const rimMetal = new THREE.MeshStandardMaterial({
     // Light brushed-metal trim. This is the edge that defines the TV. Kept
@@ -622,7 +637,7 @@ export function createWindowSeries(
     // instead of a specular spike.
     color: 0xb9c0ca,
     roughness: 0.4,
-    metalness: 0.2
+    metalness: 0.15
   })
   const ledMaterial = new THREE.MeshStandardMaterial({
     color: 0x1a0505,
@@ -857,9 +872,12 @@ export function createWindowSeries(
       windows[i].bulbMaterial.emissiveIntensity = BULB_EMISSIVE * windowGlow[i]
     }
 
-    // Move the pooled light to whichever window is brightest. When the player is
-    // between windows the light fades back to its idle floor rather than to
-    // zero, so the cart and TV frame stay readable from anywhere in the gallery.
+    // The pooled light is the TV's backlight, so it is HARD-ATTACHED to the
+    // cart: it rides the rail with the TV itself — mid-glide, parked, idle —
+    // instead of sitting on a window the cart has already left. The cart's
+    // rail span stays deep inside the window zone, so the glow can never
+    // drift back over the poster gallery (x ≈ 0) either. Only the intensity
+    // is window-driven: idle floor, ramping to full at the active window.
     let brightest = -1
     let brightestGlow = 0
     for (let i = 0; i < layout.count; i++) {
@@ -868,9 +886,7 @@ export function createWindowSeries(
         brightest = i
       }
     }
-    if (brightest >= 0) {
-      glowLight.position.x = layout.windowCentersX[brightest]
-    }
+    glowLight.position.x = cartX
     glowLight.intensity = GLOW_LIGHT_INTENSITY * Math.max(GLOW_LIGHT_IDLE_FLOOR, brightestGlow)
   }
 

@@ -255,8 +255,8 @@ export function createPictureFrames(items: TechStackItem[] = techStackConfig): P
   const tubeGeometry = new THREE.CylinderGeometry(TUBE_RADIUS, TUBE_RADIUS, tubeLength, 24).rotateZ(
     Math.PI / 2
   )
-  const offColor = 0x555a60
-  const glowColor = 0xffffff
+  const offColor = 0x565149 // warm-gray unlit tube
+  const glowColor = 0xffc873 // vintage incandescent — warm amber-yellow
 
   const tubeMaterial = new THREE.MeshStandardMaterial({
     color: offColor,
