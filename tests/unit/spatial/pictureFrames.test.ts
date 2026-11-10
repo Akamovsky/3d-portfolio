@@ -140,7 +140,7 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
 
     // Mounted at the top junction where the opposite wall meets the ceiling
     expect(fluo.fixtureGroup.position.y).toBeCloseTo(room.height - 0.05, 2)
-    expect(fluo.fixtureGroup.position.z).toBeCloseTo(-room.depth / 2 + 0.055, 2)
+    expect(fluo.fixtureGroup.position.z).toBeCloseTo(-room.depth / 2 + 0.045, 2)
 
     // Runs across almost the entire width of the opposite wall (room width = 4.0m)
     const casingGeo = fluo.casingMesh.geometry as THREE.BoxGeometry
@@ -163,7 +163,11 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     // Segment lights sit room-ward of the wall plane
     for (const light of fluo.segmentLights) {
       expect(light.isPointLight).toBe(true)
-      expect(light.position.z).toBeGreaterThan(0.2) // Offset room-ward from fixture back
+      // Sits just in front of the tube, inside the casing footprint. It used to
+      // be pushed 0.30m into the room, which washed the wall and frame faces
+      // from the front and produced a redundant cast behind the frames.
+      expect(light.position.z).toBeGreaterThan(0.05)
+      expect(light.position.z).toBeLessThan(0.2)
       expect(light.castShadow).toBe(false)
       expect(light.distance).toBeGreaterThanOrEqual(4.0)
     }

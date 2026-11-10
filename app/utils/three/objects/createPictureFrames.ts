@@ -208,7 +208,10 @@ export function createPictureFrames(items: TechStackItem[] = techStackConfig): P
   const ceilingY = room.height // 3.20m
   const fixtureLength = Math.max(3.6, room.width - 0.35) // Spans nearly the full 4.0m wall
   const fixtureMountY = ceilingY - 0.05
-  const fixtureMountZ = wallZ + 0.055
+  // Flush against the wall. The fixture used to hang 0.055m proud, which left a
+  // visible gap behind the casing and let light leak out as a redundant halo
+  // around the frames.
+  const fixtureMountZ = wallZ + 0.045
 
   const fluorescentGroup = new THREE.Group()
   fluorescentGroup.position.set(0, fixtureMountY, fixtureMountZ)
@@ -286,7 +289,12 @@ export function createPictureFrames(items: TechStackItem[] = techStackConfig): P
   const TOTAL_INTENSITY = 10.0
   const SEGMENT_INTENSITY = TOTAL_INTENSITY / segmentXs.length
   const SEGMENT_RANGE = 5.5
-  const SEGMENT_WALL_OFFSET = 0.30 // 30cm room-ward from the wall
+  // Lights sit just in front of the tube, INSIDE the casing's footprint, rather
+  // than 30cm out into the room. At 30cm they were washing the wall and the
+  // frame faces from the front — a redundant cast that read as a glow behind
+  // the frames. Tucked in here they light the room downward, which is what the
+  // fixture is for, and the wall behind gets only the natural falloff.
+  const SEGMENT_WALL_OFFSET = 0.10
 
   for (const x of segmentXs) {
     const light = new THREE.PointLight(glowColor, 0, SEGMENT_RANGE, 2)

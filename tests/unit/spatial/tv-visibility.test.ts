@@ -41,11 +41,23 @@ describe('TV frame visibility', () => {
     // And the bezel itself must not be near-black any more.
     // NOTE: THREE.Color stores linear-space values (color management converts
     // the sRGB hex on construction), so these numbers are much lower than the
-    // hex would suggest. The old 0x141519 bezel sat at ~0.006; 0x33373f is
-    // ~0.038, a 6x lift.
-    const bezel = [...materials].find((m) => m.color.getHex() === 0x33373f)
+    // hex would suggest. The old 0x141519 bezel sat at ~0.006.
+    const bezel = [...materials].find((m) => m.color.getHex() === 0x3d424b)
     expect(bezel).toBeDefined()
     expect(luminance(bezel!.color)).toBeGreaterThan(0.02)
+
+    // The real cause of the invisible frame: this scene has no environment map,
+    // so a metallic material has no diffuse term to light and renders near-black
+    // regardless of its colour. The frame pieces must stay mostly dielectric.
+    // (Wheels are excluded — they are small, dark, and legitimately metallic.)
+    const frameMaterials = [...materials].filter((m) => {
+      const hex = m.color.getHex()
+      return hex === 0x2a2e35 || hex === 0x3d424b || hex === 0xb9c0ca
+    })
+    expect(frameMaterials.length).toBe(3)
+    for (const m of frameMaterials) {
+      expect(m.metalness).toBeLessThanOrEqual(0.25)
+    }
 
     rig.dispose()
   })

@@ -599,28 +599,30 @@ export function createWindowSeries(
   )
 
   const barMetal = new THREE.MeshStandardMaterial({
-    // Dark gunmetal for the cart's poles, bars and joints — the old brushed
-    // bronze caught the warm window glow so hard it bloomed over the screen.
-    color: 0x191b1f,
-    roughness: 0.5,
-    metalness: 0.8
+    // Dark gunmetal for the cart's poles, bars and joints.
+    // NOTE: this scene has no environment map, so a high metalness material has
+    // almost no diffuse response and renders near-black. Metalness is kept low
+    // so the cart frame actually picks up the window glow.
+    color: 0x2a2e35,
+    roughness: 0.55,
+    metalness: 0.15
   })
   const bezelMetal = new THREE.MeshStandardMaterial({
-    // Dark charcoal rather than near-black. At 0x141519 the bezel was
-    // indistinguishable from the dark wall behind it whenever the window glow
-    // was off, so the TV read as a floating screen with no frame.
-    color: 0x33373f,
-    roughness: 0.5,
-    metalness: 0.55
+    // Charcoal bezel. Low metalness is deliberate: with no environment map a
+    // metallic surface has no diffuse term to light, which is exactly why the
+    // frame was invisible no matter what colour it was set to.
+    color: 0x3d424b,
+    roughness: 0.6,
+    metalness: 0.1
   })
   const rimMetal = new THREE.MeshStandardMaterial({
-    // Brushed aluminium rim. This is the edge that defines the TV: a real bezel
-    // catches light along its trim. Kept at roughness 0.38 so the warm window
-    // glow spreads into a soft highlight instead of a blown specular spike
-    // (the old brushed bronze bloomed over the screen at low roughness).
-    color: 0x9aa1ab,
-    roughness: 0.38,
-    metalness: 0.9
+    // Light brushed-metal trim. This is the edge that defines the TV. Kept
+    // mostly dielectric so it reads as a bright, lit frame rather than a black
+    // silhouette; roughness 0.4 spreads the warm glow into a soft highlight
+    // instead of a specular spike.
+    color: 0xb9c0ca,
+    roughness: 0.4,
+    metalness: 0.2
   })
   const ledMaterial = new THREE.MeshStandardMaterial({
     color: 0x1a0505,
