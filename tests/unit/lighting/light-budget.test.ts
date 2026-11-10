@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest'
+import * as THREE from 'three'
+import { createStageEnvironment } from '~/utils/three/objects/createStageEnvironment'
+
+/**
+ * Light budget guard.
+ *
+ * three.js compiles the light count into the fragment shader, so every light in
+ * the scene costs a full light evaluation on every fragment of every surface —
+ * even when its intensity is 0. This scene is fill-rate bound, so the light
+ * count is the single biggest per-pixel cost and the thing that made walking up
+ * to the desk drop frames.
+ *
+ * The budget was 15 lights (1 ambient + 1 spot + 13 point). It is now 9
+ * (1 ambient + 1 spot + 7 point). If someone adds lights back, this fails and
+ * forces the conversation.
+ */
+const MAX_POINT_LIGHTS = 7
+const MAX_TOTAL_LIGHTS = 9
+
+describe('scene light budget', () => {
+  it('stays within the per-fragment light budget', () => {
+    const camera = new THREE.PerspectiveCamera()
+    const env = createStageEnvironment(camera)
+
+    const counts = { ambient: 0, spot: 0, point: 0, other: 0 }
+    env.root.traverse((obj) => {
+      if ((obj as THREE.AmbientLight).isAmbientLight) counts.ambient++
+      else if ((obj as THREE.SpotLight).isSpotLight) counts.spot++
+      else if ((obj as THREE.PointLight).isPointLight) counts.point++
+      else if ((obj as THREE.Light).isLight) counts.other++
+    })
+
+    // The flashlight and inspection light live on the camera, not env.root.
+    const cameraLights: string[] = []
+    camera.traverse((obj) => {
+      if ((obj as THREE.SpotLight).isSpotLight) cameraLights.push('spot')
+      else if ((obj as THREE.PointLight).isPointLight) cameraLights.push('point')
+    })
+
+    const totalPoint = counts.point + cameraLights.filter((l) => l === 'point').length
+    const totalSpot = counts.spot + cameraLights.filter((l) => l === 'spot').length
+    const total = counts.ambient + totalPoint + totalSpot + counts.other
+
+    expect(totalPoint).toBeLessThanOrEqual(MAX_POINT_LIGHTS)
+    expect(total).toBeLessThanOrEqual(MAX_TOTAL_LIGHTS)
+
+    env.dispose()
+  })
+
+  it('allocates one pooled glow light for the whole window gallery', () => {
+    const camera = new THREE.PerspectiveCamera()
+    const env = createStageEnvironment(camera)
+
+    // Every window reports the same light instance — N windows, 1 light.
+    const lights = new Set(env.windows.windows.map((w) => w.glowLight))
+    expect(lights.size).toBe(1)
+    expect(env.windows.windows.length).toBeGreaterThan(1)
+
+    env.dispose()
+  })
+})

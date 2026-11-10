@@ -17,7 +17,14 @@ export interface WindowInstance {
   titlePlate: THREE.Mesh
   /** Recessed string-light bulbs along the window's inner reveal. */
   bulbMaterial: THREE.MeshStandardMaterial
-  /** Soft point light living inside the window opening. */
+  /**
+   * Soft point light living inside the window opening.
+   *
+   * NOTE: every window shares ONE pooled light (see `glowLight` on the rig).
+   * This field points at that shared light so existing per-window reads still
+   * work; it is not a light owned by this window. Only the active window is
+   * ever lit, so N lights were N-1 wasted entries in every fragment's loop.
+   */
   glowLight: THREE.PointLight
 }
 
@@ -31,6 +38,8 @@ export interface WindowSeriesRig {
   readonly screenState: ScreenState
   readonly cartX: number
   readonly activeIndex: number
+  /** The single pooled window light, repositioned to whichever window is active. */
+  readonly glowLight: THREE.PointLight
   dispose: () => void
 }
 
@@ -471,11 +480,6 @@ export function createWindowSeries(
     bulbs.receiveShadow = false
     frameGroup.add(bulbs)
 
-    const glowLight = new THREE.PointLight(GLOW_LIGHT_COLOR, 0, GLOW_LIGHT_DISTANCE, 2)
-    glowLight.position.set(0, 0, face + GLOW_LIGHT_Z_OFF)
-    glowLight.castShadow = false
-    frameGroup.add(glowLight)
-
     group.add(frameGroup)
 
     windows.push({
@@ -486,9 +490,27 @@ export function createWindowSeries(
       glassMesh,
       titlePlate,
       bulbMaterial,
-      glowLight
+      // Filled in below with the shared pooled light.
+      glowLight: null as unknown as THREE.PointLight
     })
   }
+
+  // -------------------------------------------------------------------------
+  // Pooled window glow light.
+  //
+  // Only the window the player stands in front of is ever lit (see the update
+  // loop: target is 1 for the nearest window, 0 for all others). Allocating one
+  // PointLight per window meant N-1 lights permanently sitting at intensity 0 —
+  // but three.js compiles the light count into the fragment shader, so those
+  // zeroed lights still cost a full light evaluation on every fragment of every
+  // surface in the scene. One light, repositioned to the active window, gives
+  // identical visuals for a fixed cost regardless of how many windows exist.
+  // -------------------------------------------------------------------------
+  const glowLight = new THREE.PointLight(GLOW_LIGHT_COLOR, 0, GLOW_LIGHT_DISTANCE, 2)
+  glowLight.position.set(0, layout.centerY, face + GLOW_LIGHT_Z_OFF)
+  glowLight.castShadow = false
+  group.add(glowLight)
+  for (const win of windows) win.glowLight = glowLight
 
   // -------------------------------------------------------------------------
   // The rail (first window → last window) in the void behind the wall.
@@ -808,14 +830,29 @@ export function createWindowSeries(
       }
     }
 
-    // 4. Per-window recessed string lighting: softly fades in for whichever
-    // window the player stands in front of, back to dark when they leave.
+    // 4. Recessed string lighting: the bulb emissive fades in per window (that
+    // is a material property, so it stays per-window), while the actual point
+    // light is a single pooled instance that follows the active window.
     for (let i = 0; i < layout.count; i++) {
       const target = i === nearest ? 1 : 0
       windowGlow[i] = THREE.MathUtils.damp(windowGlow[i], target, 5, dt)
       windows[i].bulbMaterial.emissiveIntensity = BULB_EMISSIVE * windowGlow[i]
-      windows[i].glowLight.intensity = GLOW_LIGHT_INTENSITY * windowGlow[i]
     }
+
+    // Move the pooled light to whichever window is brightest. When the player is
+    // between windows the light fades out in place rather than snapping.
+    let brightest = -1
+    let brightestGlow = 0
+    for (let i = 0; i < layout.count; i++) {
+      if (windowGlow[i] > brightestGlow) {
+        brightestGlow = windowGlow[i]
+        brightest = i
+      }
+    }
+    if (brightest >= 0) {
+      glowLight.position.x = layout.windowCentersX[brightest]
+    }
+    glowLight.intensity = GLOW_LIGHT_INTENSITY * brightestGlow
   }
 
   function dispose(): void {
@@ -838,6 +875,9 @@ export function createWindowSeries(
     },
     get activeIndex(): number {
       return activeIndex
+    },
+    get glowLight(): THREE.PointLight {
+      return glowLight
     },
     dispose
   }

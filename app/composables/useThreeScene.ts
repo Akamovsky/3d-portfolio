@@ -4,7 +4,7 @@ import { createScene } from '~/utils/three/createScene'
 import { createPerspectiveCamera, updateCameraAspect } from '~/utils/three/createCamera'
 import { createRenderer, resizeRenderer } from '~/utils/three/createRenderer'
 import { createComposer, type PostProcessingRig } from '~/utils/three/createComposer'
-import { setRendererStatus, setViewport, setPixelRatio } from '~/stores/rendererState'
+import { setRendererStatus, setViewport, setPixelRatio, setFps } from '~/stores/rendererState'
 import { clampPixelRatio } from '~/utils/three/math'
 import { rendererConfig } from '~/config/three/renderer.config'
 import { createStageEnvironment, type StageEnvironment } from '~/utils/three/objects/createStageEnvironment'
@@ -23,7 +23,7 @@ import { moveCommand } from '~/utils/input/moveInput'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { environmentConfig } from '~/config/three/environment.config'
 import { playerConfig } from '~/config/three/player.config'
-import { isWithinInteractionRange } from '~/utils/three/interaction'
+import { isWithinInteractionRange, isAimedAtTarget } from '~/utils/three/interaction'
 
 export interface ThreeSceneInstance {
   scene: THREE.Scene
@@ -51,6 +51,10 @@ export function useThreeScene() {
   let elapsed = 0
   let frameCount = 0
   let lastBrightness = -1
+  // FPS sampling: accumulate frames over a window instead of per-frame math.
+  let fpsFrames = 0
+  let fpsElapsed = 0
+  let lastFpsTime: number | null = null
 
   function applyCurrentPixelRatio() {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
@@ -78,6 +82,18 @@ export function useThreeScene() {
     elapsed += dt
     frameCount++
 
+    // Sample real frame rate twice a second. Uses the unclamped delta so a
+    // genuine stall reports as a low number instead of being hidden by the
+    // 0.05s simulation clamp above.
+    fpsFrames++
+    fpsElapsed += (time - (lastFpsTime ?? time)) / 1000
+    lastFpsTime = time
+    if (fpsElapsed >= 0.5) {
+      setFps(fpsFrames / fpsElapsed)
+      fpsFrames = 0
+      fpsElapsed = 0
+    }
+
     ctx.player.update(moveCommand, dt)
     ctx.player.syncCamera()
 
@@ -89,13 +105,24 @@ export function useThreeScene() {
     }
     ctx.flashlight.update(enabled.value ? 'on' : 'off', elapsed, dt)
 
-    const inRange = isWithinInteractionRange(
-      ctx.player.body.x,
-      ctx.player.body.z,
-      environmentConfig.paper.position.x,
-      environmentConfig.paper.position.z,
-      environmentConfig.paper.interactionRange
-    )
+    const inRange =
+      isWithinInteractionRange(
+        ctx.player.body.x,
+        ctx.player.body.z,
+        environmentConfig.paper.position.x,
+        environmentConfig.paper.position.z,
+        environmentConfig.paper.interactionRange
+      ) &&
+      // Distance alone let you pick the paper up with your back turned; the
+      // configured aimToleranceDeg is now actually enforced.
+      isAimedAtTarget(
+        ctx.player.body.x,
+        ctx.player.body.z,
+        environmentConfig.paper.position.x,
+        environmentConfig.paper.position.z,
+        ctx.player.look.yaw,
+        environmentConfig.paper.aimToleranceDeg
+      )
     setPaperInteractable(inRange)
 
     // Gallery phase trigger: only after paper has been returned (arrow 1 is active/on)

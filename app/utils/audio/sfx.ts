@@ -13,6 +13,46 @@ let audioCtx: AudioContext | null = null
 let masterGain: GainNode | null = null
 let noiseBuffer: AudioBuffer | null = null
 
+const MUTE_STORAGE_KEY = 'portfolio:muted'
+let muted = false
+
+// Restore the saved preference before any sound can fire.
+if (typeof window !== 'undefined') {
+  try {
+    muted = window.localStorage.getItem(MUTE_STORAGE_KEY) === '1'
+  } catch {
+    // Private mode / storage disabled — stay unmuted.
+  }
+}
+
+export function isMuted(): boolean {
+  return muted
+}
+
+/**
+ * Mutes or unmutes all procedural SFX and persists the choice.
+ * Muting ramps the master gain rather than tearing down the graph, so
+ * unmuting is instant and does not need a fresh user gesture.
+ */
+export function setMuted(next: boolean): void {
+  muted = next
+  if (masterGain && audioCtx) {
+    masterGain.gain.setTargetAtTime(next ? 0 : 0.85, audioCtx.currentTime, 0.02)
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MUTE_STORAGE_KEY, next ? '1' : '0')
+    } catch {
+      // Preference simply won't persist.
+    }
+  }
+}
+
+export function toggleMuted(): boolean {
+  setMuted(!muted)
+  return muted
+}
+
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   if (!audioCtx) {
@@ -22,7 +62,7 @@ function getAudioContext(): AudioContext | null {
     if (AudioContextClass) {
       audioCtx = new AudioContextClass()
       masterGain = audioCtx.createGain()
-      masterGain.gain.setValueAtTime(0.85, audioCtx.currentTime)
+      masterGain.gain.setValueAtTime(muted ? 0 : 0.85, audioCtx.currentTime)
       masterGain.connect(audioCtx.destination)
 
       // Pre-generate a 1-second white noise buffer for friction / spark effects

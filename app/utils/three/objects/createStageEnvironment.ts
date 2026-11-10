@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
 import { setArrow1On, setArrow2On } from '~/stores/neonState'
 import { createRoom } from './createRoom'
+import { clearTextureCache } from './createRoom'
 import { createDesk } from './createDesk'
 import { createPaper, type PaperObject } from './createPaper'
 import { createNeon, type NeonRig } from './createNeon'
@@ -95,6 +96,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     windows,
     starfield,
     dispose() {
+      desk.dispose()
       neon.dispose()
       neon2.dispose()
       frames.dispose()
@@ -113,6 +115,9 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
           }
         }
       })
+      // Textures were just disposed above; drop the module-level cache so a
+      // remount reloads them instead of reusing disposed handles.
+      clearTextureCache()
     }
   }
 }

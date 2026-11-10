@@ -119,9 +119,12 @@ export function createNeon(options?: NeonOptions): NeonRig {
 
   // Segment lights are placed along the arrow's long axis (u-space), NOT by
   // arc length: two u-space anchors — mid-shaft and mid-head — cover the arrow.
+  // One segment light instead of two. The arrow is ~1m long and the old pair
+  // sat 0.53m apart; a single centered light reads the same at this scale and
+  // removes a point light from every fragment's light loop. The scene is
+  // fill-rate bound, so light count is the dominant per-pixel cost.
   const segmentUs: ReadonlyArray<{ u: number; v: number }> = [
-    { u: -0.35, v: 0 }, // mid-shaft
-    { u: 0.18, v: 0 }   // head
+    { u: -0.1, v: 0 } // centered on the shaft/head join
   ]
   const segmentLights: THREE.PointLight[] = []
   const SEGMENT_INTENSITY = cfg.glowLight.intensity / segmentUs.length

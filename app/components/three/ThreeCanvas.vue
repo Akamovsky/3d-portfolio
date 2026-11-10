@@ -4,6 +4,9 @@ import { useThreeScene } from '~/composables/useThreeScene'
 import { usePlayerControls } from '~/composables/usePlayerControls'
 import { initAudio } from '~/utils/audio/sfx'
 import InteractionPrompt from '~/components/three/InteractionPrompt.vue'
+import SceneStatus from '~/components/three/SceneStatus.vue'
+import HudControls from '~/components/three/HudControls.vue'
+import TouchNotice from '~/components/three/TouchNotice.vue'
 
 const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -24,6 +27,9 @@ onBeforeUnmount(dispose)
   <div ref="containerRef" class="three-canvas">
     <canvas ref="canvasRef" />
     <InteractionPrompt />
+    <SceneStatus />
+    <HudControls />
+    <TouchNotice />
   </div>
 </template>
 

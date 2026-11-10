@@ -27,6 +27,19 @@ function getCachedTexture(path: string): THREE.Texture | null {
 }
 
 /**
+ * Drops the shared texture cache.
+ *
+ * `useThreeScene.dispose()` disposes every texture it finds in the scene graph,
+ * but the cache kept holding those same (now disposed) references. On remount —
+ * HMR in development, or any route change — `getCachedTexture` handed back a
+ * disposed texture and the walls rendered black. Clearing on teardown forces a
+ * fresh upload next time.
+ */
+export function clearTextureCache(): void {
+  textureCache.clear()
+}
+
+/**
  * Bakes tiling factors directly into a geometry's UVs (uv * rep + offset).
  * Every mesh then shares ONE texture and ONE material — a handful of GPU
  * texture uploads for the whole room instead of one clone per mesh.

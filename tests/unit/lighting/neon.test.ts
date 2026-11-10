@@ -18,8 +18,10 @@ describe('neon arrow (tube outline strip)', () => {
     const lights = getSegmentLights()
     expect(meshes.length).toBe(1)
     expect(meshes[0].geometry instanceof THREE.TubeGeometry).toBe(true)
-    // Perf: two bright segments cover the tube path at half the shading cost
-    expect(lights.length).toBeGreaterThanOrEqual(2)
+    // Perf: one centered segment light covers the ~1m arrow. Light count is the
+    // dominant per-fragment cost in this fill-rate-bound scene, so this is a
+    // deliberate floor rather than a range.
+    expect(lights.length).toBe(1)
     for (const light of lights) {
       expect(light.color.getHex()).toBe(environmentConfig.neon.glowColor)
       expect(light.castShadow).toBe(false)
@@ -100,17 +102,16 @@ describe('neon arrow (tube outline strip)', () => {
     expect(fluctuates).toBe(true)
   })
 
-  it('segment lights are spread along the arrow, off the wall, config-driven range', () => {
+  it('segment light sits on the arrow, off the wall, config-driven range', () => {
     const lights = getSegmentLights()
-    const zs = lights.map((l) => l.position.z)
-    // coverage spans the arrow (shaft anchor + head anchor)
-    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(0.5)
-    for (const light of lights) {
-      // pushed room-ward off the wall so decay-2 does not blast the wall
-      expect(light.position.x).toBeLessThan(-0.1)
-      // range comes from config: wide enough to wash the floor, not pool
-      expect(light.distance).toBeCloseTo(environmentConfig.neon.glowLight.distance)
-    }
+    expect(lights.length).toBe(1)
+    const [light] = lights
+    // Centered on the shaft/head join so one light covers the whole arrow
+    expect(Math.abs(light.position.z)).toBeLessThan(0.35)
+    // pushed room-ward off the wall so decay-2 does not blast the wall
+    expect(light.position.x).toBeLessThan(-0.1)
+    // range comes from config: wide enough to wash the floor, not pool
+    expect(light.distance).toBeCloseTo(environmentConfig.neon.glowLight.distance)
   })
 
   it('total emitted intensity is bounded so the wall never gets blasted', () => {

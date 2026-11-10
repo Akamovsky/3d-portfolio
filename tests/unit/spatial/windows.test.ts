@@ -239,13 +239,15 @@ describe('broadcast cart & rail behind the windows', () => {
 
     // Before approach: dark
     expect(localRig.windows[0].bulbMaterial.emissiveIntensity).toBeCloseTo(0, 2)
-    expect(localRig.windows[0].glowLight.intensity).toBeCloseTo(0, 2)
+    expect(localRig.glowLight.intensity).toBeCloseTo(0, 2)
 
     for (let i = 0; i < 200; i++) localRig.update(cx0, i * 0.016, 0.016) // ~3.2s approach
     expect(localRig.windows[0].bulbMaterial.emissiveIntensity).toBeGreaterThan(1.9)
-    expect(localRig.windows[0].glowLight.intensity).toBeGreaterThan(3.0)
+    expect(localRig.glowLight.intensity).toBeGreaterThan(3.0)
     // Wide range + room-side placement so the glow wraps the TV frame corners
-    expect(localRig.windows[0].glowLight.distance).toBeGreaterThanOrEqual(5.0)
+    expect(localRig.glowLight.distance).toBeGreaterThanOrEqual(5.0)
+    // The pooled light follows the active window rather than each window owning one
+    expect(localRig.glowLight.position.x).toBeCloseTo(cx0, 3)
 
     // Bulbs are recessed INSIDE the window opening (behind the glass plane)
     localRig.group.updateMatrixWorld(true)
@@ -267,7 +269,6 @@ describe('broadcast cart & rail behind the windows', () => {
 
     // Other windows stay dark
     expect(localRig.windows[1].bulbMaterial.emissiveIntensity).toBeLessThan(0.05)
-    expect(localRig.windows[1].glowLight.intensity).toBeLessThan(0.05)
     localRig.dispose()
   })
 

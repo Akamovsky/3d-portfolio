@@ -7,6 +7,10 @@ import type { CollisionBox } from '~/utils/three/collision'
 export interface DeskBuild {
   group: THREE.Group
   collisionBoxes: CollisionBox[]
+  /** True once the GLB has been added (or the fallback proxy is in place). */
+  readonly loaded: boolean
+  /** Cancels the in-flight load so a late callback can't touch a dead scene. */
+  dispose: () => void
 }
 
 /**
@@ -50,6 +54,12 @@ export function createDesk(): DeskBuild {
     group.add(testMesh)
   }
 
+  // Guards against the GLB resolving after the scene has been torn down. Without
+  // this, unmounting mid-load added the model into a disposed scene graph
+  // (leak + "context lost" errors).
+  let disposed = false
+  let loaded = false
+
   // 2. In browser environments, load the Sketchfab GLB table model
   if (typeof window !== 'undefined' && typeof document !== 'undefined' && !isTest) {
     const loader = new GLTFLoader()
@@ -57,6 +67,8 @@ export function createDesk(): DeskBuild {
     loader.load(
       '/models/wood_table.glb',
       (gltf) => {
+        if (disposed) return
+        loaded = true
         const model = gltf.scene
 
         // Raw model bounds: width ~1.22m, height ~0.775m, depth ~0.81m
@@ -90,6 +102,11 @@ export function createDesk(): DeskBuild {
               mat.color.setRGB(0.82, 0.78, 0.74)
               mat.roughness = 0.88
               mat.metalness = 0.02
+              // The GLB declares doubleSided, but this is a closed solid desk —
+              // backfaces are never visible. FrontSide halves both the fragment
+              // work and the shadow-pass geometry for the scene's heaviest mesh
+              // (36.5k triangles), which is what made walking up to it cost ~20fps.
+              mat.side = THREE.FrontSide
               mat.needsUpdate = true
             }
           }
@@ -100,7 +117,24 @@ export function createDesk(): DeskBuild {
       },
       undefined,
       (err) => {
-        console.warn('Failed to load wood_table.glb:', err)
+        if (disposed) return
+        // Keep the room usable: fall back to the same box proxy the tests use,
+        // so a missing or corrupt GLB degrades to a plain desk instead of an
+        // invisible one.
+        console.warn('Failed to load wood_table.glb, using fallback desk:', err)
+        loaded = true
+        const fallbackMat = new THREE.MeshStandardMaterial({
+          color: cfg.woodColor,
+          roughness: 0.88
+        })
+        const fallback = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.width, cfg.height, cfg.depth),
+          fallbackMat
+        )
+        fallback.position.y = cfg.height / 2
+        fallback.castShadow = true
+        fallback.receiveShadow = true
+        group.add(fallback)
       }
     )
   }
@@ -114,5 +148,14 @@ export function createDesk(): DeskBuild {
     }
   ]
 
-  return { group, collisionBoxes }
+  return {
+    group,
+    collisionBoxes,
+    get loaded() {
+      return loaded
+    },
+    dispose() {
+      disposed = true
+    }
+  }
 }
