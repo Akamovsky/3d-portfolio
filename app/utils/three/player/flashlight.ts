@@ -10,6 +10,11 @@ export interface FlashlightRig {
   lensMaterial: THREE.MeshStandardMaterial
   update: (state: 'off' | 'on', time: number, dt: number) => void
   setBrightness: (multiplier: number) => void
+  /**
+   * Holster animation — lowers the device out of view and fades its beam
+   * (the laser pointer swap in the bright room). Re-call with false to raise.
+   */
+  setHolstered: (holstered: boolean) => void
   dispose: () => void
 }
 
@@ -146,7 +151,15 @@ export function createFlashlight(): FlashlightRig {
   const target = new THREE.Object3D()
   target.position.set(0, 0, -cfg.targetDistance)
 
-  group.add(light, target)
+  // Inner holder: the holster animation moves THIS group (position drop +
+  // roll) while the outer group stays where the camera mounting puts it.
+  const holder = new THREE.Group()
+  holder.name = 'flashlight-holder'
+  group.add(holder)
+  for (const child of [...group.children]) {
+    if (child !== holder) holder.add(child)
+  }
+  holder.add(light, target)
   light.target = target
 
   let level = 0
@@ -155,6 +168,10 @@ export function createFlashlight(): FlashlightRig {
   let levelVisible = true
   // Brightness multiplier from the mouse wheel (1 = default intensity).
   let brightness = cfg.brightness.start
+  // Holster animation: 0 = in hand, 1 = put away (dropped + beam off).
+  let holstered = false
+  let holstered01 = 0
+  const HOLSTER_LAMBDA = 7
 
   function applyLevel() {
     // Perf: visibility flips only when crossing the epsilon so cached shader
@@ -164,10 +181,12 @@ export function createFlashlight(): FlashlightRig {
       light.visible = shouldShow
       levelVisible = shouldShow
     }
-    light.intensity = cfg.intensity * level * brightness
+    // Holstered: the beam fades out with the device's drop animation.
+    light.intensity = cfg.intensity * level * brightness * (1 - holstered01)
     // Lens glow scales gently with brightness — enough feedback at the
     // device without its halo blowing out at max wheel.
-    lensMaterial.emissiveIntensity = cfg.lens.emissiveIntensity * level * (0.6 + 0.4 * brightness)
+    lensMaterial.emissiveIntensity =
+      cfg.lens.emissiveIntensity * level * (0.6 + 0.4 * brightness) * (1 - holstered01)
   }
 
   applyLevel()
@@ -177,6 +196,11 @@ export function createFlashlight(): FlashlightRig {
     const goal = state === 'on' ? 1 : 0
     level = THREE.MathUtils.damp(level, goal, cfg.transition.speed, dt)
     if (Math.abs(level - goal) < 0.001) level = goal
+    // Holster drop: the device sinks below the screen and rolls away.
+    holstered01 = THREE.MathUtils.damp(holstered01, holstered ? 1 : 0, 7, dt)
+    if (Math.abs(holstered01 - (holstered ? 1 : 0)) < 0.001) holstered01 = holstered ? 1 : 0
+    holder.position.y = -0.36 * holstered01
+    holder.rotation.z = -0.9 * holstered01
     applyLevel()
   }
 
@@ -185,11 +209,15 @@ export function createFlashlight(): FlashlightRig {
     applyLevel()
   }
 
+  function setHolstered(next: boolean): void {
+    holstered = next
+  }
+
   function dispose() {
     for (const g of geometries) g.dispose()
     for (const m of materials) m.dispose()
     light.dispose()
   }
 
-  return { group, light, lensMaterial, update, setBrightness, dispose }
+  return { group, light, lensMaterial, update, setBrightness, setHolstered, dispose }
 }

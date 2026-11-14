@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useBoxReader, closeBoxReader } from '~/stores/boxReader'
+import { roomBoxItems } from '~/config/content/roomBoxes.config'
+
+/**
+ * Laser-pointer crate reader panel: opens when the player clicks a targeted
+ * crate, showing the archive contents. Pointer lock is released while open;
+ * the close button (or E) returns to the walkthrough.
+ */
+const { open } = useBoxReader()
+
+const content = computed(() => {
+  if (open.value === null) return null
+  return roomBoxItems[open.value] ?? null
+})
+</script>
+
+<template>
+  <div v-if="content" class="box-reader">
+    <article
+      class="panel"
+      :style="{ '--accent': content.accentColor }"
+      role="dialog"
+      aria-label="Archive crate contents"
+    >
+      <h2>{{ content.title }}</h2>
+      <ul>
+        <li v-for="line in content.lines" :key="line">{{ line }}</li>
+      </ul>
+      <button type="button" class="close" @click="closeBoxReader()">Put it back (E)</button>
+    </article>
+  </div>
+</template>
+
+<style scoped>
+.box-reader {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6vh;
+  pointer-events: none;
+}
+
+.panel {
+  pointer-events: auto;
+  width: min(30rem, 84vw);
+  background: rgba(14, 13, 11, 0.92);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, #1a1916);
+  border-top: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 1.1rem 1.4rem 1rem;
+  color: #d8d2c4;
+  font-family: Georgia, serif;
+}
+
+h2 {
+  margin: 0 0 0.55rem;
+  font-size: 1.02rem;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+ul {
+  margin: 0;
+  padding: 0 0 0.4rem;
+  list-style: none;
+}
+
+li {
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.close {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.8rem;
+  background: #1a1916;
+  color: #c9c4b8;
+  border: 1px solid #34302a;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.close:hover {
+  border-color: var(--accent);
+  color: #efe9da;
+}
+</style>

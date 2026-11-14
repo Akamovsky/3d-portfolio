@@ -9,6 +9,7 @@ import { createNeon, type NeonRig } from './createNeon'
 import { createPictureFrames, type PictureFramesRig } from './createPictureFrames'
 import { createWindowSeries, type WindowSeriesRig } from './createWindows'
 import { createHallDoor, type HallDoorRig } from './createHallDoor'
+import { createRoomBoxes, type RoomBoxesRig } from './createRoomBoxes'
 import { createStarfield, type StarfieldRig } from './createStarfield'
 import type { CollisionBox } from '~/utils/three/collision'
 
@@ -43,6 +44,7 @@ export interface StageEnvironment {
   windows: WindowSeriesRig
   hallDoor: HallDoorRig
   starfield: StarfieldRig
+  roomBoxes: RoomBoxesRig
   sections: StageSections
   /**
    * Streaming driver — hides/disposes sections the player cannot see and
@@ -84,6 +86,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const frames = createPictureFrames()
   const windows = createWindowSeries()
   const hallDoor = createHallDoor()
+  const roomBoxes = createRoomBoxes(room.bounds)
   const starfield = createStarfield()
 
   // -------------------------------------------------------------------------
@@ -114,13 +117,15 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     hall1DeepGroup,
     hall1VistaGroup,
     hall2Group,
-    roomGroup
+    roomGroup,
+    roomBoxes.group
   )
 
   // Membership: re-parent the rigs (identity transforms — world poses kept).
   hall1DeepGroup.add(desk.group)
   hall1VistaGroup.add(frames.group, neon.group)
   hall2Group.add(windows.group, neon2.group)
+  roomGroup.add(roomBoxes.group)
   const hall2West = room.group.getObjectByName('hall2-west')
   const brightRoomShell = room.group.getObjectByName('bright-room-shell')
   if (hall2West) hall2Group.add(hall2West)
@@ -294,6 +299,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     windows,
     hallDoor,
     starfield,
+    roomBoxes,
     sections,
     updateSections,
     dispose() {

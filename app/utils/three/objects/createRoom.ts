@@ -18,6 +18,8 @@ export interface RoomBuild {
   roomLamp: THREE.PointLight
   /** Player x threshold marking "inside the bright room" (light gate + streaming). */
   readonly roomEnterX: number
+  /** Interior extents of the bright room (for props like the archive crates). */
+  readonly bounds: { xWest: number; xEast: number; zMin: number; zMax: number }
   /**
    * Flags the lamp's cube shadow map for a re-bake on the next frame. The
    * shadow renders ONCE otherwise (autoUpdate off) — re-bake only while a
@@ -686,6 +688,7 @@ export function createRoom(): RoomBuild {
     update: updateLights,
     roomLamp,
     roomEnterX: ENTER_X,
+    bounds: { xWest: roomXWest, xEast: roomXEast, zMin: roomZMin, zMax: roomZMax },
     requestShadowUpdate: () => {
       roomLamp.shadow.needsUpdate = true
     }

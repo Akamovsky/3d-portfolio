@@ -34,6 +34,8 @@ export interface ThreeSceneInstance {
   environment: StageEnvironment
   player: Player
   flashlight: FlashlightRig
+  laser: LaserPointerRig
+  laserTargets: THREE.Object3D[]
 }
 
 export function useThreeScene() {

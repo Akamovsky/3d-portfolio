@@ -11,10 +11,19 @@ describe('flashlight (emissive lens + bloom + physical beam)', () => {
   const { light, lensMaterial, update } = rig
 
   it('has exactly one spotlight aimed along the barrel via its in-graph target', () => {
-    const spots = rig.group.children.filter((c) => c instanceof THREE.SpotLight)
+    // The rig wraps its parts in an inner holder group (the holster animation)
+    // — search the whole subtree, not just direct children.
+    const spots: THREE.SpotLight[] = []
+    rig.group.traverse((c) => {
+      if (c instanceof THREE.SpotLight) spots.push(c)
+    })
     expect(spots).toHaveLength(1)
     expect(light.target).toBeDefined()
-    expect(rig.group.children).toContain(light.target)
+    let targetInGraph = false
+    rig.group.traverse((c) => {
+      if (c === light.target) targetInGraph = true
+    })
+    expect(targetInGraph).toBe(true)
     expect(light.target.position.z).toBeLessThan(0)
     expect(light.position.x).toBe(0)
     expect(light.position.y).toBe(0)
@@ -102,7 +111,12 @@ describe('flashlight (emissive lens + bloom + physical beam)', () => {
   })
 
   it('device body keeps its original dark-metal look (no emissive body)', () => {
-    const meshes = rig.group.children.filter((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh[]
+    // The rig wraps its parts in an inner holder group — find the body mesh
+    // recursively; it must remain the first mesh in depth order.
+    const meshes: THREE.Mesh[] = []
+    rig.group.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) meshes.push(c as THREE.Mesh)
+    })
     const bodyMat = meshes[0]?.material as THREE.MeshStandardMaterial
     expect(bodyMat.color.getHex()).toBe(0x2a2d31)
     expect(bodyMat.emissive.getHex()).toBe(0)
