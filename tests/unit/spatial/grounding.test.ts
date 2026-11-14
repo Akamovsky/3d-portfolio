@@ -40,8 +40,10 @@ describe('scene spatial grounding (real object graph)', () => {
 
     // Floor texture: exactly 1.0 across width (no horizontal tiling) and
     // repeats along the length — baked into the geometry's UVs now.
+    // (The bright-room floor is excluded: it's a smaller plane and tiles
+    // physically at the same plank scale instead of a single-width stretch.)
     const floorMat = floor.material as THREE.MeshStandardMaterial
-    if (floorMat.map) {
+    if (floorMat.map && floor.name !== 'bright-room-floor') {
       expect(floorMat.map.repeat.x).toBeCloseTo(1.0, 5)
       expect(floorMat.map.repeat.y).toBeCloseTo(1.0, 5)
       const uv = floor.geometry.attributes.uv as THREE.BufferAttribute
@@ -89,6 +91,16 @@ describe('scene spatial grounding (real object graph)', () => {
         }
         const uExtent = uMax - uMin
         const vExtent = vMax - vMin
+
+        // Partial wall bands (e.g. the doorway header) bake at physical scale
+        // but cannot carry the floor→ceiling 3-tile run — only require a
+        // non-empty, correctly-scaled bake for them.
+        if (wall.userData.wallBand === true) {
+          expect(uExtent).toBeGreaterThan(0)
+          const tile = environmentConfig.room.height / 3
+          expect(Math.abs(uExtent / Math.max(geo.parameters.width, geo.parameters.depth) - 1 / tile)).toBeLessThan(0.1)
+          continue
+        }
 
         // Complete whole tiles in both dimensions
         expect(uExtent).toBeGreaterThan(0)

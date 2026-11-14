@@ -137,6 +137,13 @@ export function useThreeScene() {
     ctx.environment.neon2.update(neonStore.arrow2.value, elapsed, dt)
     ctx.environment.frames.update(neonStore.fluorescent.value, elapsed, dt)
     ctx.environment.windows.update(ctx.player.body.x, elapsed, dt)
+    ctx.environment.hallDoor.update(ctx.player.body.x, dt)
+    ctx.environment.room.update(ctx.player.body.x, dt)
+    // The room lamp's shadow bakes once (autoUpdate off) — re-bake only while
+    // the door leaf is mid-swing (the one moving shadow caster in its range).
+    if (ctx.environment.hallDoor.swingAnimating) {
+      ctx.environment.room.requestShadowUpdate()
+    }
     ctx.environment.starfield.update(elapsed)
 
     // The flashlight is dead inside the window gallery and returns to its

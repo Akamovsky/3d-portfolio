@@ -21,14 +21,21 @@ describe('window series layout math (data-driven corridor extension)', () => {
   it('derives the corridor length from the number of windows', () => {
     const four = computeWindowLayout(windowItems, windowsLayoutConfig)
     expect(four.count).toBe(4)
-    // Base length × the one-third hallway extension
+    // Base length × the one-third hallway extension + the far-end vestibule
     const base =
       windowsLayoutConfig.startAfterJunction -
       2 +
       4 * windowsLayoutConfig.pitch +
       windowsLayoutConfig.westMargin
-    expect(four.corridorLength).toBeCloseTo(base * (4 / 3), 4)
+    expect(four.corridorLength).toBeCloseTo(base * (4 / 3) + windowsLayoutConfig.endExtension, 4)
     expect(four.westEndX).toBe(-(2 + four.corridorLength))
+
+    // The vestibule extends the tail only — the window zone stays put
+    const noVestibule = { ...windowsLayoutConfig, endExtension: 0 }
+    const baseline = computeWindowLayout(windowItems, noVestibule)
+    expect(four.zoneStartX).toBeCloseTo(baseline.zoneStartX, 6)
+    expect(four.zoneEndX).toBeCloseTo(baseline.zoneEndX, 6)
+    expect(four.westEndX).toBeLessThan(baseline.westEndX)
 
     // More windows → longer corridor
     const eight = computeWindowLayout(
@@ -43,8 +50,8 @@ describe('window series layout math (data-driven corridor extension)', () => {
   it('preserves the base corridor when no windows are configured', () => {
     const empty = computeWindowLayout([], windowsLayoutConfig)
     expect(empty.count).toBe(0)
-    expect(empty.corridorLength).toBeCloseTo((7 * 4) / 3, 5)
-    expect(empty.westEndX).toBeCloseTo(-(2 + (7 * 4) / 3), 5)
+    expect(empty.corridorLength).toBeCloseTo((7 * 4) / 3 + windowsLayoutConfig.endExtension, 5)
+    expect(empty.westEndX).toBeCloseTo(-(2 + (7 * 4) / 3 + windowsLayoutConfig.endExtension), 5)
     expect(empty.windowCentersX).toHaveLength(0)
   })
 
@@ -397,7 +404,8 @@ describe('room integration for the window corridor', () => {
       (c) =>
         (c as THREE.Mesh).isMesh &&
         (c as THREE.Mesh).rotation.x === -Math.PI / 2 &&
-        (c as THREE.Mesh).position.x < -2
+        (c as THREE.Mesh).position.x < -2 &&
+        (c as THREE.Mesh).name !== 'bright-room-floor'
     ) as THREE.Mesh
     expect(hall2Floor).toBeDefined()
 

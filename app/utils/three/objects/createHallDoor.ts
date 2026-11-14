@@ -1,0 +1,242 @@
+import * as THREE from 'three'
+import { environmentConfig } from '~/config/three/environment.config'
+import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
+import { computeWindowLayout, DOOR_HEIGHT, DOOR_WIDTH } from './windowLayout'
+import { playDoorClose, playDoorOpen } from '~/utils/audio/sfx'
+
+export interface HallDoorRig {
+  group: THREE.Group
+  update: (playerX: number, dt: number) => void
+  /** True while the leaf is mid-swing (drives the room shadow re-bake). */
+  readonly swingAnimating: boolean
+  dispose: () => void
+}
+
+/** Damping rate of the door swing (same feel as the cart glide). */
+const SWING_LAMBDA = 2.2
+/**
+ * Fully-open swing angle: EXACTLY 90°. Any further and the leaf re-enters
+ * the doorway wall's volume past the hinge, clipping into the wall.
+ */
+const OPEN_ANGLE = -Math.PI / 2
+/**
+ * The door opens whenever the player is within this distance of the doorway
+ * plane — from EITHER side. Walk up from the hallway and it opens with
+ * enough distance to see it first; step through and keep walking, and it
+ * swings shut behind you once you are clear of its arc.
+ */
+const TRIGGER_MARGIN = 1.6
+
+/** Leaf thickness. */
+const LEAF_T = 0.045
+
+/**
+ * Far-end doorway door — built from scratch entirely out of axis-aligned
+ * boxes (≈40 boxes, ~500 triangles: cheap to render AND to shadow-map), but
+ * with enough real door anatomy that it never reads as a plain box:
+ * recessed panel fields inside proud stile/rail frames on BOTH faces,
+ * a layered casing + stop profile on the frame, rose-and-knob hardware,
+ * and a threshold plate. The frame is static; only the leaf rides a hinge
+ * pivot. Proximity-driven from both sides; swinging plays a creak, shutting
+ * plays a slam + latch snap (procedural WebAudio).
+ */
+export function createHallDoor(): HallDoorRig {
+  const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
+  const group = new THREE.Group()
+  group.name = 'hall-door'
+
+  // The door lives in the west end wall's band, centered on hall2's width
+  // (hall2 spans 4.0m northward from the shared north face plane).
+  const doorCenterZ = layout.northWallFaceZ + environmentConfig.room.width / 2
+  const bandCenterX = layout.westEndX - 0.1 // middle of the 0.2m wall band
+
+  const geometries: THREE.BufferGeometry[] = []
+  const materials: THREE.Material[] = []
+  const box = (w: number, h: number, d: number): THREE.BoxGeometry => {
+    const g = new THREE.BoxGeometry(w, h, d)
+    geometries.push(g)
+    return g
+  }
+  const addBox = (
+    geo: THREE.BoxGeometry,
+    mat: THREE.Material,
+    parent: THREE.Object3D,
+    x: number,
+    y: number,
+    z: number,
+    cast = true
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = cast
+    mesh.receiveShadow = true
+    parent.add(mesh)
+    return mesh
+  }
+
+  // -------------------------------------------------------------------------
+  // Materials — dielectric wood family (this scene has no environment map:
+  // metalness reads near-black, so everything stays ≤ 0.05). The leaf uses a
+  // mid-tone slab, darker recessed fields and lighter stile/rail frames so
+  // the panel seams read at any light level.
+  // -------------------------------------------------------------------------
+  const slabMaterial = new THREE.MeshStandardMaterial({
+    color: 0x2e261e,
+    roughness: 0.62,
+    metalness: 0.04
+  })
+  const fieldMaterial = new THREE.MeshStandardMaterial({
+    color: 0x231c15,
+    roughness: 0.72,
+    metalness: 0.03
+  })
+  const stripMaterial = new THREE.MeshStandardMaterial({
+    color: 0x41352a,
+    roughness: 0.5,
+    metalness: 0.05
+  })
+  const casingMaterial = new THREE.MeshLambertMaterial({ color: 0x242426 })
+  const metalMaterial = new THREE.MeshStandardMaterial({
+    color: 0x4a4f57,
+    roughness: 0.35,
+    metalness: 0.5
+  })
+  materials.push(slabMaterial, fieldMaterial, stripMaterial, casingMaterial, metalMaterial)
+
+  // -------------------------------------------------------------------------
+  // Frame (static — never moves with the leaf): layered profile per side —
+  // an outer casing proud of the hallway face and an inner stop strip proud
+  // of the room face — plus a header casing and a threshold plate.
+  // -------------------------------------------------------------------------
+  const frame = new THREE.Group()
+  frame.name = 'door-frame'
+  group.add(frame)
+
+  const jambGeo = box(0.1, DOOR_HEIGHT + 0.06, 0.035)
+  const stopGeo = box(0.035, DOOR_HEIGHT, 0.03)
+  const headerGeo = box(0.1, 0.035, DOOR_WIDTH + 0.27)
+  const headerStopGeo = box(0.035, 0.03, DOOR_WIDTH + 0.06)
+  const thresholdGeo = box(0.06, 0.02, DOOR_WIDTH)
+  const frameTop = DOOR_HEIGHT + 0.05
+
+  for (const side of [-1, 1]) {
+    // Outer casing on the hallway (east) face
+    addBox(
+      jambGeo,
+      casingMaterial,
+      frame,
+      bandCenterX + 0.025,
+      frameTop / 2,
+      doorCenterZ + side * (DOOR_WIDTH / 2 + 0.0175)
+    )
+    // Inner stop strip on the room (west) face — seals the leaf-to-frame seam
+    addBox(
+      stopGeo,
+      casingMaterial,
+      frame,
+      bandCenterX - 0.0325,
+      DOOR_HEIGHT / 2,
+      doorCenterZ + side * (DOOR_WIDTH / 2 + 0.015)
+    )
+  }
+  addBox(headerGeo, casingMaterial, frame, bandCenterX + 0.025, DOOR_HEIGHT + 0.0175, doorCenterZ)
+  addBox(headerStopGeo, casingMaterial, frame, bandCenterX - 0.0325, DOOR_HEIGHT - 0.015, doorCenterZ)
+  // Threshold plate — seals the under-leaf gap against the room lamp
+  addBox(thresholdGeo, casingMaterial, frame, bandCenterX, 0.01, doorCenterZ, false)
+
+  // -------------------------------------------------------------------------
+  // Leaf (hinged): slab + two recessed panel fields per face, each inside a
+  // proud stile/rail frame. The slab is the FIRST pivot child (spatial tests
+  // read it) and casts shadows — the closed leaf is the room's light seal.
+  // -------------------------------------------------------------------------
+  const pivot = new THREE.Group()
+  pivot.name = 'door-leaf-pivot'
+  pivot.position.set(bandCenterX, 0, doorCenterZ - DOOR_WIDTH / 2)
+  pivot.userData.dynamic = true // swings every frame — the static bake must skip it
+  group.add(pivot)
+
+  const leafH = DOOR_HEIGHT - 0.01 // 1cm under the header casing line
+  const leafBottom = -0.01 // 1cm below the floor: seals the under-door gap
+  const slabGeo = box(LEAF_T, leafH, DOOR_WIDTH)
+  const slab = addBox(slabGeo, slabMaterial, pivot, 0, leafBottom + leafH / 2, DOOR_WIDTH / 2)
+  void slab
+
+  // Panel layout along the leaf: margins for stiles/rails, two fields split
+  // by an intermediate rail.
+  const fieldW = DOOR_WIDTH - 0.22
+  const fieldZMid = DOOR_WIDTH / 2
+  const lowerY0 = leafBottom + 0.16
+  const lowerY1 = leafBottom + leafH * 0.46
+  const upperY0 = leafBottom + leafH * 0.54
+  const upperY1 = leafBottom + leafH - 0.14
+  const faceX = LEAF_T / 2 // slab faces
+  const PROUD_FRAME = 0.009 // stile/rail stand-off
+  const stripLenPad = 0.1
+
+  const panelFrameGeoTop = box(0.009, upperY1 - upperY0 + stripLenPad, fieldW + stripLenPad)
+  const panelFrameGeoBottom = box(0.009, lowerY1 - lowerY0 + stripLenPad, fieldW + stripLenPad)
+  const fieldGeoTop = box(0.006, upperY1 - upperY0, fieldW)
+  const fieldGeoBottom = box(0.006, lowerY1 - lowerY0, fieldW)
+
+  for (const side of [1, -1]) {
+    // side = 1 → hallway face (+x), side = -1 → room face (-x)
+    const face = side * faceX
+    const frameX = face + side * (PROUD_FRAME / 2)
+    const fieldX = face + side * 0.0008
+
+    // Proud stile/rail frame (single box: the field sits inside its footprint)
+    addBox(panelFrameGeoTop, stripMaterial, pivot, frameX, (upperY0 + upperY1) / 2, fieldZMid)
+    addBox(panelFrameGeoBottom, stripMaterial, pivot, frameX, (lowerY0 + lowerY1) / 2, fieldZMid)
+    // Recessed field — darker, sits flush inside the frame footprint
+    addBox(fieldGeoTop, fieldMaterial, pivot, fieldX, (upperY0 + upperY1) / 2, fieldZMid, false)
+    addBox(fieldGeoBottom, fieldMaterial, pivot, fieldX, (lowerY0 + lowerY1) / 2, fieldZMid, false)
+  }
+
+  // Hardware: rose plate + knob through the leaf, both faces.
+  const knobY = leafBottom + leafH * 0.46
+  const knobZ = DOOR_WIDTH - 0.12
+  const roseGeo = box(0.012, 0.12, 0.05)
+  const knobStemGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.026, 10).rotateZ(Math.PI / 2)
+  const knobGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.03, 12).rotateZ(Math.PI / 2)
+  geometries.push(knobStemGeo, knobGeo)
+  for (const side of [1, -1]) {
+    const face = side * faceX
+    addBox(roseGeo, metalMaterial, pivot, face + side * 0.006, knobY, knobZ, false)
+    addBox(knobStemGeo, metalMaterial, pivot, face + side * 0.012, knobY, knobZ, false)
+    addBox(knobGeo, metalMaterial, pivot, face + side * 0.026, knobY, knobZ, false)
+  }
+
+  let lastTarget: number | null = null
+  let open01 = 0
+
+  function update(playerX: number, dt: number): void {
+    // Proximity from either side of the doorway wall (plane = band center).
+    const near = Math.abs(playerX - bandCenterX) < TRIGGER_MARGIN
+    const target = near ? 1 : 0
+    if (target !== lastTarget) {
+      // Sound fires on the state change, not while held open/shut.
+      if (lastTarget !== null) {
+        if (target === 1) playDoorOpen()
+        else playDoorClose()
+      }
+      lastTarget = target
+    }
+    open01 = THREE.MathUtils.damp(open01, target, SWING_LAMBDA, dt)
+    if (Math.abs(open01 - target) < 0.001) open01 = target
+    pivot.rotation.y = OPEN_ANGLE * open01
+  }
+
+  function dispose(): void {
+    for (const g of geometries) g.dispose()
+    for (const m of materials) m.dispose()
+  }
+
+  return {
+    group,
+    update,
+    get swingAnimating(): boolean {
+      return Math.abs(open01 - (open01 < 0.5 ? 0 : 1)) > 0.001 && open01 > 0.001 && open01 < 0.999
+    },
+    dispose
+  }
+}

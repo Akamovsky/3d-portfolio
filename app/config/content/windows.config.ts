@@ -42,6 +42,12 @@ export interface WindowSeriesConfig {
   pitch: number
   /** Corridor continuation after the last window, in meters. */
   westMargin: number
+  /**
+   * Extra hallway length appended AFTER the gallery-proportions factor —
+   * the door vestibule at the far end. Grows the tail westward without
+   * shifting the window zone.
+   */
+  endExtension: number
 }
 
 export const windowsLayoutConfig: WindowSeriesConfig = {
@@ -54,7 +60,10 @@ export const windowsLayoutConfig: WindowSeriesConfig = {
   pitch: 2.2,
   // 0.8667 + 0.2m wall thickness = exactly 1 wallpaper tile between the last
   // window and the west end wall — the return strip never stretches either.
-  westMargin: 0.8667
+  westMargin: 0.8667,
+  // The far-end tail: enough room for the hallway to breathe before the
+  // doorway into the bright room.
+  endExtension: 2.4
 }
 
 /**

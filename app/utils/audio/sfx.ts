@@ -313,3 +313,115 @@ export function playNeonIgnition(): void {
   osc.start(now + 0.04)
   osc.stop(now + 0.8)
 }
+
+/**
+ * Old wooden door creak — the swing-open sound.
+ * A slow sawtooth pitch glide through a bandpass (the hinge's sticking-slip
+ * resonance) over a low air-body tone, with a soft latch release at the start.
+ */
+export function playDoorOpen(): void {
+  const ctx = getAudioContext()
+  if (!ctx || !masterGain) return
+
+  const now = ctx.currentTime
+
+  // Hinge creak: sawtooth glide (sticking-slip oscillation)
+  const creak = ctx.createOscillator()
+  creak.type = 'sawtooth'
+  creak.frequency.setValueAtTime(210, now)
+  creak.frequency.linearRampToValueAtTime(340, now + 0.45)
+  creak.frequency.linearRampToValueAtTime(290, now + 0.62)
+
+  const creakFilter = ctx.createBiquadFilter()
+  creakFilter.type = 'bandpass'
+  creakFilter.frequency.setValueAtTime(900, now)
+  creakFilter.Q.setValueAtTime(9, now)
+
+  const creakGain = ctx.createGain()
+  creakGain.gain.setValueAtTime(0.0001, now)
+  creakGain.gain.exponentialRampToValueAtTime(0.09, now + 0.08)
+  creakGain.gain.setValueAtTime(0.09, now + 0.45)
+  creakGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62)
+
+  creak.connect(creakFilter)
+  creakFilter.connect(creakGain)
+  creakGain.connect(masterGain)
+  creak.start(now)
+  creak.stop(now + 0.64)
+
+  // Low air-body tone under the creak
+  const body = ctx.createOscillator()
+  body.type = 'sine'
+  body.frequency.setValueAtTime(72, now)
+  body.frequency.exponentialRampToValueAtTime(48, now + 0.6)
+
+  const bodyGain = ctx.createGain()
+  bodyGain.gain.setValueAtTime(0.0001, now)
+  bodyGain.gain.exponentialRampToValueAtTime(0.05, now + 0.1)
+  bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6)
+
+  body.connect(bodyGain)
+  bodyGain.connect(masterGain)
+  body.start(now)
+  body.stop(now + 0.62)
+}
+
+/**
+ * Door close — wooden slam thump (low body resonance) followed by the latch
+ * bolt snapping into its strike plate (dual-band click, distinct from the
+ * flashlight switch).
+ */
+export function playDoorClose(): void {
+  const ctx = getAudioContext()
+  if (!ctx || !masterGain || !noiseBuffer) return
+
+  const now = ctx.currentTime
+
+  // 1. Slam thump: low sine body with fast decay
+  const thump = ctx.createOscillator()
+  thump.type = 'sine'
+  thump.frequency.setValueAtTime(95, now)
+  thump.frequency.exponentialRampToValueAtTime(42, now + 0.16)
+
+  const thumpGain = ctx.createGain()
+  thumpGain.gain.setValueAtTime(0.22, now)
+  thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
+
+  thump.connect(thumpGain)
+  thumpGain.connect(masterGain)
+  thump.start(now)
+  thump.stop(now + 0.2)
+
+  // 2. Frame rattle: short bandpassed noise burst (the casing shudder)
+  const rattleSource = ctx.createBufferSource()
+  rattleSource.buffer = noiseBuffer
+  const rattleFilter = ctx.createBiquadFilter()
+  rattleFilter.type = 'bandpass'
+  rattleFilter.frequency.setValueAtTime(640, now)
+  rattleFilter.Q.setValueAtTime(3.5, now)
+  const rattleGain = ctx.createGain()
+  rattleGain.gain.setValueAtTime(0.14, now)
+  rattleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09)
+  rattleSource.connect(rattleFilter)
+  rattleFilter.connect(rattleGain)
+  rattleGain.connect(masterGain)
+  rattleSource.start(now)
+  rattleSource.stop(now + 0.1)
+
+  // 3. Latch snap — slightly delayed, high bandpassed click
+  const t0 = now + 0.07
+  const latchSource = ctx.createBufferSource()
+  latchSource.buffer = noiseBuffer
+  const latchFilter = ctx.createBiquadFilter()
+  latchFilter.type = 'bandpass'
+  latchFilter.frequency.setValueAtTime(2600, t0)
+  latchFilter.Q.setValueAtTime(6, t0)
+  const latchGain = ctx.createGain()
+  latchGain.gain.setValueAtTime(0.18, t0)
+  latchGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.014)
+  latchSource.connect(latchFilter)
+  latchFilter.connect(latchGain)
+  latchGain.connect(masterGain)
+  latchSource.start(t0)
+  latchSource.stop(t0 + 0.016)
+}

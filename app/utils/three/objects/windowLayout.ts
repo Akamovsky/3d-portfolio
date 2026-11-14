@@ -41,6 +41,10 @@ export const BASE_CORRIDOR_LENGTH = 7
 /** Every hallway grows by one third of its length. */
 export const CORRIDOR_EXTENSION_FACTOR = 4 / 3
 
+/** Far-end doorway into the bright room. */
+export const DOOR_WIDTH = 1.0
+export const DOOR_HEIGHT = 2.1
+
 export function computeWindowLayout(
   items: WindowItem[],
   cfg: WindowSeriesConfig
@@ -50,19 +54,21 @@ export function computeWindowLayout(
 
   // The corridor must at least keep its base length; every window stretches
   // it westward: junction→zone + zone + west margin. The whole run then grows
-  // by one third so the hallways read long and gallery-like.
+  // by one third so the hallways read long and gallery-like, and the far-end
+  // door vestibule is appended AFTER the factor so it never shifts the zone.
   const corridorLength =
     Math.max(
       BASE_CORRIDOR_LENGTH,
       cfg.startAfterJunction - 2 + zoneLen + cfg.westMargin
-    ) * CORRIDOR_EXTENSION_FACTOR
+    ) *
+      CORRIDOR_EXTENSION_FACTOR +
+    cfg.endExtension
   const westEndX = -(2 + corridorLength)
 
   // The window row pins toward the WEST END of the hallway (small margin
-  // behind the last window) — the extra hallway length is absorbed by the
-  // east gap between the second arrow and the first window, not by a dead
-  // tail behind the windows.
-  const zoneEndX = westEndX + cfg.westMargin
+  // behind the last window). endExtension is added back so growing the door
+  // vestibule extends the tail only — the zone itself stays put.
+  const zoneEndX = westEndX + cfg.westMargin + cfg.endExtension
   const zoneStartX = zoneEndX + zoneLen
 
   const windowCentersX: number[] = []

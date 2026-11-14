@@ -11,14 +11,16 @@ import { createStageEnvironment } from '~/utils/three/objects/createStageEnviron
  * count is the single biggest per-pixel cost and the thing that made walking up
  * to the desk drop frames.
  *
- * The budget was 15 lights (1 ambient + 1 spot + 13 point). It is now 10
- * (1 ambient + 1 spot + 8 point): the window gallery's per-window lights were
+ * The budget was 15 lights (1 ambient + 1 spot + 13 point). It is now 11
+ * (1 ambient + 1 spot + 9 point): the window gallery's per-window lights were
  * pooled into one, and the neon arrows went to one segment light each, while
- * the fluorescent fixture was deliberately kept at its original four.
+ * the fluorescent fixture was deliberately kept at its original four. The
+ * bright room beyond the far door adds exactly one ceiling lamp — its
+ * brightness comes from that lamp + an emissive panel + a light-colored shell.
  * If someone adds lights back, this fails and forces the conversation.
  */
-const MAX_POINT_LIGHTS = 8
-const MAX_TOTAL_LIGHTS = 10
+const MAX_POINT_LIGHTS = 9
+const MAX_TOTAL_LIGHTS = 11
 
 describe('scene light budget', () => {
   it('stays within the per-fragment light budget', () => {
