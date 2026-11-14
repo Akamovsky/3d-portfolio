@@ -16,8 +16,8 @@ export interface HallDoorRig {
   dispose: () => void
 }
 
-/** Damping rate of the door swing (same feel as the cart glide). */
-const SWING_LAMBDA = 2.2
+/** Damping rate of the door swing — snappy ~0.5s to 90°. */
+const SWING_LAMBDA = 4.5
 /**
  * Fully-open swing angle: EXACTLY 90°. Any further and the leaf re-enters
  * the doorway wall's volume past the hinge, clipping into the wall.

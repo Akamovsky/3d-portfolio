@@ -372,12 +372,15 @@ export function createRoom(): RoomBuild {
   // Door header above the doorway — collision-free (collision boxes are 2D
   // and would block the walkable doorway); UVs baked at physical scale for
   // its 1.0 × 1.1 face. Extends 5cm above the ceiling to seal the lamp.
+  // The header's BOTTOM edge must sit exactly at the opening top (2.1m): a
+  // down-shifted header would overlap the leaf's top 3cm and the swinging
+  // door would clip through it. It seals at the ceiling by extending UP.
   const headerGeo = new THREE.BoxGeometry(t, cfg.height - DOOR_HEIGHT + 0.1, DOOR_WIDTH)
   bakeUVs(headerGeo, DOOR_WIDTH / tileHeight, (cfg.height - DOOR_HEIGHT) / tileHeight)
   const header = new THREE.Mesh(headerGeo, wallMaterial)
   header.position.set(
     windowLayout.westEndX - t / 2,
-    DOOR_HEIGHT + (cfg.height - DOOR_HEIGHT) / 2 - 0.05,
+    DOOR_HEIGHT + (cfg.height - DOOR_HEIGHT + 0.1) / 2,
     doorCenterZ
   )
   header.receiveShadow = true
