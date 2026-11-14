@@ -24,12 +24,15 @@ const SWING_LAMBDA = 2.2
  */
 const OPEN_ANGLE = -Math.PI / 2
 /**
- * The door opens whenever the player is within this distance of the doorway
- * plane — from EITHER side. Walk up from the hallway and it opens with
- * enough distance to see it first; step through and keep walking, and it
- * swings shut behind you once you are clear of its arc.
+ * Door proximity trigger with a dead zone (hysteresis). OPEN_AT opens the
+ * door as the player walks up (either side); CLOSE_AT shuts it once they
+ * are clear of the swing arc. Between the two distances the previous state
+ * is HELD — without the dead zone a player idling near the boundary flips
+ * the open target every frame, which re-baked the room lamp's cube shadow
+ * per frame (FPS plummet) and re-triggered the swing sounds.
  */
-const TRIGGER_MARGIN = 1.6
+const OPEN_AT = 1.5
+const CLOSE_AT = 2.0
 
 /** Leaf thickness. */
 const LEAF_T = 0.045
@@ -211,12 +214,16 @@ export function createHallDoor(): HallDoorRig {
   }
 
   let lastTarget: number | null = null
+  let openTargetState = false
   let open01 = 0
 
   function update(playerX: number, dt: number): void {
-    // Proximity from either side of the doorway wall (plane = band center).
-    const near = Math.abs(playerX - bandCenterX) < TRIGGER_MARGIN
-    const target = near ? 1 : 0
+    // Proximity from either side of the doorway wall (plane = band center),
+    // with the dead zone held between OPEN_AT and CLOSE_AT.
+    const dist = Math.abs(playerX - bandCenterX)
+    if (dist <= OPEN_AT) openTargetState = true
+    else if (dist >= CLOSE_AT) openTargetState = false
+    const target = openTargetState ? 1 : 0
     if (target !== lastTarget) {
       // Sound fires on the state change, not while held open/shut.
       if (lastTarget !== null) {
@@ -242,10 +249,10 @@ export function createHallDoor(): HallDoorRig {
       return Math.abs(open01 - (open01 < 0.5 ? 0 : 1)) > 0.001 && open01 > 0.001 && open01 < 0.999
     },
     get openTarget(): boolean {
-      return lastTarget === 1
+      return openTargetState
     },
     get sealed(): boolean {
-      return lastTarget !== 1 && open01 < 0.05
+      return !openTargetState && open01 < 0.05
     },
     dispose
   }

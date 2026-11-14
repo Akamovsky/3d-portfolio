@@ -66,6 +66,30 @@ describe('far-end hall door (opens into the bright room)', () => {
     rig.dispose()
   })
 
+  it('holds state inside the dead zone — no per-frame flapping at the boundary', () => {
+    const rig = createHallDoor()
+    const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
+
+    // Open the door, then idle INSIDE the dead zone (between OPEN_AT 1.5 and
+    // CLOSE_AT 2.0): the open target must hold — a boundary flicker would
+    // re-bake the room lamp cube shadow every frame (FPS plummet).
+    const openX = layout.westEndX + 0.5
+    for (let i = 0; i < 120; i++) rig.update(openX, i * 0.016)
+    expect(rig.openTarget).toBe(true)
+    const idleX = layout.westEndX + 1.75 // dead zone
+    for (let i = 0; i < 300; i++) rig.update(idleX, i * 0.016)
+    expect(rig.openTarget).toBe(true)
+    expect(rig.swingAnimating).toBe(false)
+
+    // From the closed side, idling in the dead zone must keep it shut too.
+    const rig2 = createHallDoor()
+    for (let i = 0; i < 300; i++) rig2.update(idleX, i * 0.016)
+    expect(rig2.openTarget).toBe(false)
+    expect(rig2.swingAnimating).toBe(false)
+    rig.dispose()
+    rig2.dispose()
+  })
+
   it('closes behind the player once they are clear of its arc', () => {
     const rig = createHallDoor()
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)

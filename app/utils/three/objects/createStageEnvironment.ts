@@ -127,6 +127,10 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   if (brightRoomShell) roomGroup.add(brightRoomShell)
   // Paper: lives on the desk section (update() re-attaches it to the stage
   // root while held, so it follows the camera across section boundaries).
+  // The mesh moves EVERY frame while held/held-returning (pose lerp +
+  // camera attach) — it must be flagged dynamic or the stage's static bake
+  // freezes its matrix and the pickup silently stops working.
+  paper.mesh.userData.dynamic = true
   hall1DeepGroup.add(paper.mesh)
 
   // Collision tags: desk box -> hall1Deep; tagged room boxes -> their sections.
