@@ -8,11 +8,12 @@ export interface RoomBuild {
   group: THREE.Group
   collisionBoxes: CollisionBox[]
   /**
-   * Light gate: the room stays dark until the player has actually entered
-   * it; stepping inside fades the ceiling lamp + panel up, stepping out
-   * fades them back down.
+   * Light gate, synced to the door: the lamp fades up while the door swings
+   * open (from either side — the room is lit through the doorway) and fades
+   * down in lockstep when the leaf starts closing, finishing behind the
+   * sealed door. `doorSealed` = the leaf fully blocks the frame.
    */
-  update: (playerX: number, dt: number) => void
+  update: (playerX: number, dt: number, doorSealed: boolean) => void
   /** The gated ceiling lamp (exposed for spatial tests). */
   roomLamp: THREE.PointLight
   /** Player x threshold marking "inside the bright room" (light gate + streaming). */
@@ -512,8 +513,12 @@ export function createRoom(): RoomBuild {
   const PANEL_EMISSIVE = 1.5
   const ENTER_X = roomXEast - 0.4 // "entered" = 0.4m inside the doorway
   let lit01 = 0
-  function updateLights(playerX: number, dt: number): void {
-    const target = playerX < ENTER_X ? 1 : 0
+  function updateLights(playerX: number, dt: number, doorSealed: boolean): void {
+    // The light RIDES THE DOOR: on while the leaf is open or swinging (the
+    // room reads as lit through the doorway from either side), fading down
+    // in lockstep with the closing swing and staying off behind the sealed
+    // leaf. The player standing inside keeps it on regardless.
+    const target = playerX < ENTER_X || !doorSealed ? 1 : 0
     // Fade rate matches the door swing (4.5): the lamp's up/down transition
     // takes the same time as the leaf's swing, so light and door stay in
     // lockstep at the doorway.

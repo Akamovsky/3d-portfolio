@@ -144,7 +144,7 @@ describe('bright room beyond the far doorway', () => {
     expect(panel).toBeDefined()
   })
 
-  it('lights up warm only after the player has entered the room', () => {
+  it('light rides the door: on while open/swinging, off behind the sealed leaf', () => {
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
     const room = createRoom()
     const lamps = room.group.children.filter((c) => (c as THREE.PointLight).isPointLight) as THREE.PointLight[]
@@ -156,17 +156,25 @@ describe('bright room beyond the far doorway', () => {
     // through every wall edge into the hallway.
     expect(lamp.castShadow).toBe(true)
 
-    // Outside the room: the light gate keeps the lamp OFF.
+    // Outside the room with the door SEALED: lamp off.
     const outsideX = layout.westEndX + 1
-    for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016)
+    for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, true)
     expect(lamp.intensity).toBe(0)
 
-    // Entered (0.4m+ inside the doorway): the lamp fades up and floods the
-    // room.
-    const insideX = layout.westEndX - 0.6
-    for (let i = 0; i < 300; i++) room.update(insideX, i * 0.016)
+    // Door open (or mid-swing) with the player still outside: the lamp fades
+    // up IN SYNC with the swing — the room reads as lit through the doorway.
+    for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, false)
     expect(lamp.intensity).toBeGreaterThanOrEqual(40)
-    room.update(layout.westEndX + 1, 0)
+
+    // The leaf seals with the player outside: fades back down behind it.
+    for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, true)
+    expect(lamp.intensity).toBe(0)
+
+    // Player entered (0.4m+ inside): lamp floods the room regardless of door.
+    const insideX = layout.westEndX - 0.6
+    for (let i = 0; i < 300; i++) room.update(insideX, i * 0.016, false)
+    expect(lamp.intensity).toBeGreaterThanOrEqual(40)
+    room.update(layout.westEndX + 1, 0, true)
   })
 
   it('room shell shares the hallway textures (wall + floor)', () => {

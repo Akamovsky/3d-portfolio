@@ -138,7 +138,7 @@ export function useThreeScene() {
     ctx.environment.frames.update(neonStore.fluorescent.value, elapsed, dt)
     ctx.environment.windows.update(ctx.player.body.x, elapsed, dt)
     ctx.environment.hallDoor.update(ctx.player.body.x, dt)
-    ctx.environment.room.update(ctx.player.body.x, dt)
+    ctx.environment.room.update(ctx.player.body.x, dt, ctx.environment.hallDoor.sealed)
     ctx.environment.updateSections(
       ctx.player.body.x,
       paperStore.paper.value === 'onDesk'
