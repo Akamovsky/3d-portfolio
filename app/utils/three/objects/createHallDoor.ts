@@ -9,6 +9,10 @@ export interface HallDoorRig {
   update: (playerX: number, dt: number) => void
   /** True while the leaf is mid-swing (drives the room shadow re-bake). */
   readonly swingAnimating: boolean
+  /** True while the door's target state is OPEN (swing may not have finished). */
+  readonly openTarget: boolean
+  /** True when the leaf fully blocks the doorway (closed and settled). */
+  readonly sealed: boolean
   dispose: () => void
 }
 
@@ -236,6 +240,12 @@ export function createHallDoor(): HallDoorRig {
     update,
     get swingAnimating(): boolean {
       return Math.abs(open01 - (open01 < 0.5 ? 0 : 1)) > 0.001 && open01 > 0.001 && open01 < 0.999
+    },
+    get openTarget(): boolean {
+      return lastTarget === 1
+    },
+    get sealed(): boolean {
+      return lastTarget !== 1 && open01 < 0.05
     },
     dispose
   }

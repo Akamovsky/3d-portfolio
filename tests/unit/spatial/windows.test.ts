@@ -400,12 +400,12 @@ describe('flashlight zone lock at the window gallery', () => {
 describe('room integration for the window corridor', () => {
   it('extends the hallway floor and ceiling to the window-driven length', () => {
     const room = createRoom()
-    const hall2Floor = room.group.children.find(
+    const hall2West = room.group.getObjectByName('hall2-west') as THREE.Group
+    const hall2Floor = hall2West.children.find(
       (c) =>
         (c as THREE.Mesh).isMesh &&
         (c as THREE.Mesh).rotation.x === -Math.PI / 2 &&
-        (c as THREE.Mesh).position.x < -2 &&
-        (c as THREE.Mesh).name !== 'bright-room-floor'
+        (c as THREE.Mesh).position.x < -2
     ) as THREE.Mesh
     expect(hall2Floor).toBeDefined()
 
@@ -432,9 +432,7 @@ describe('room integration for the window corridor', () => {
 
   it('builds sill, lintel and pier segments nested in a named subgroup', () => {
     const room = createRoom()
-    const subgroup = room.group.children.find(
-      (c) => c instanceof THREE.Group && c.name === 'hall2-window-walls'
-    ) as THREE.Group
+    const subgroup = room.group.getObjectByName('hall2-window-walls') as THREE.Group
     expect(subgroup).toBeDefined()
 
     // 1 sill + 1 lintel + (count + 1) piers
@@ -446,7 +444,7 @@ describe('room integration for the window corridor', () => {
     const stage = createStageEnvironment(new THREE.PerspectiveCamera())
     expect(stage.windows).toBeDefined()
     expect(stage.windows.windows).toHaveLength(windowItems.length)
-    expect(stage.root.children.some((c) => c.name === 'windows')).toBe(true)
+    expect(stage.root.getObjectByName('windows')).not.toBeUndefined()
     expect(() => stage.dispose()).not.toThrow()
   })
 })

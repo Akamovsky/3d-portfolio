@@ -5,6 +5,8 @@ export interface CollisionBox {
   minZ: number
   maxX: number
   maxZ: number
+  /** Streaming section this box belongs to (omitted = always-active core). */
+  section?: string
 }
 
 export interface CollisionWorld {

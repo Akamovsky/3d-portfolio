@@ -105,8 +105,8 @@ describe('bright room beyond the far doorway', () => {
   it('exists behind the west end wall with its own bright shell', () => {
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
     const room = createRoom()
-    const floor = room.group.children.find((c) => c.name === 'bright-room-floor') as THREE.Mesh
-    const ceiling = room.group.children.find((c) => c.name === 'bright-room-ceiling') as THREE.Mesh
+    const floor = room.group.getObjectByName('bright-room-floor') as THREE.Mesh
+    const ceiling = room.group.getObjectByName('bright-room-ceiling') as THREE.Mesh
     expect(floor).toBeDefined()
     expect(ceiling).toBeDefined()
 
@@ -147,12 +147,13 @@ describe('bright room beyond the far doorway', () => {
 
   it('room shell shares the hallway textures (wall + floor)', () => {
     const room = createRoom()
-    const floor = room.group.children.find((c) => c.name === 'bright-room-floor') as THREE.Mesh
+    const floor = room.group.getObjectByName('bright-room-floor') as THREE.Mesh
     const floorMat = floor.material as THREE.MeshStandardMaterial
     expect(floorMat.map).not.toBeNull() // ground.jpeg like the hallways
 
     // A room wall west of the end wall carries the hallway wallpaper.
-    const roomWall = room.group.children.find(
+    const shell = room.group.getObjectByName('bright-room-shell') as THREE.Group
+    const roomWall = shell.children.find(
       (c) =>
         (c as THREE.Mesh).isMesh &&
         (c as THREE.Mesh).material instanceof THREE.MeshStandardMaterial &&

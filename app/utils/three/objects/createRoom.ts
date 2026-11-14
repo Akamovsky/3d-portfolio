@@ -15,6 +15,8 @@ export interface RoomBuild {
   update: (playerX: number, dt: number) => void
   /** The gated ceiling lamp (exposed for spatial tests). */
   roomLamp: THREE.PointLight
+  /** Player x threshold marking "inside the bright room" (light gate + streaming). */
+  readonly roomEnterX: number
   /**
    * Flags the lamp's cube shadow map for a re-bake on the next frame. The
    * shadow renders ONCE otherwise (autoUpdate off) — re-bake only while a
@@ -83,6 +85,15 @@ export function createRoom(): RoomBuild {
   const hall2Length = windowLayout.corridorLength // 17.07m for the default 4 windows (+1/3)
   const hall2CenterX = -(2 + hall2Length / 2) // geometry center between x = -2 and the west wall
 
+  // Streaming subgroups — declared early so every area's meshes route into
+  // them at creation. The stage re-parents these into its section containers
+  // and hide/shows them as the player moves between areas.
+  const hall2WestGroup = new THREE.Group()
+  hall2WestGroup.name = 'hall2-west'
+  const brightRoomShell = new THREE.Group()
+  brightRoomShell.name = 'bright-room-shell'
+  group.add(hall2WestGroup, brightRoomShell)
+
   // -------------------------------------------------------------------------
   // 1. Floors (ground.jpeg) — one shared texture, UVs baked per mesh
   // -------------------------------------------------------------------------
@@ -119,6 +130,7 @@ export function createRoom(): RoomBuild {
   hallway2Floor.rotation.z = Math.PI / 2
   hallway2Floor.position.set(hall2CenterX, 0, hall2MidZ)
   hallway2Floor.receiveShadow = true
+  hall2WestGroup.add(hallway2Floor)
 
   // Architectural Floor Transition Sill (Expansion Joint at the Hallway T-junction)
   // — spans the full (widened) mouth
@@ -166,6 +178,7 @@ export function createRoom(): RoomBuild {
   hallway2Ceiling.rotation.z = Math.PI / 2
   hallway2Ceiling.position.set(hall2CenterX, cfg.height, hall2MidZ)
   hallway2Ceiling.receiveShadow = true
+  hall2WestGroup.add(hallway2Ceiling)
 
   // Architectural Ceiling Structural Beam at the Hallway T-junction — spans
   // the full (widened) mouth
@@ -251,6 +264,8 @@ export function createRoom(): RoomBuild {
     z: number
     exact?: boolean
     cast?: boolean
+    /** Streaming section: meshes+collision tagged for hide/show cycles. */
+    section?: 'hall2' | 'room'
   }> = [
     // Main Corridor Far End (North) Wall — MERGED with the hall2 arrow wall:
     // one continuous flush run from the window zone to the main corridor's
@@ -266,8 +281,9 @@ export function createRoom(): RoomBuild {
     // jamb); the end face carries a correct-scale wallpaper patch.
     { w: t, h: cfg.height, d: leftWallSouthLength, x: -cfg.width / 2 - t / 2, y: cfg.height / 2, z: leftWallSouthZ },
 
-    // Second Hallway North Wall — West textured segment (between window zone and west wall)
-    { w: northWestSegW, h: cfg.height, d: t, x: northWestSegX, y: cfg.height / 2, z: hall2NorthWallZ },
+    // Second Hallway North Wall — West textured segment (between window zone
+    // and west wall) — streams with the hall2 section.
+    { w: northWestSegW, h: cfg.height, d: t, x: northWestSegX, y: cfg.height / 2, z: hall2NorthWallZ, section: 'hall2' },
     // Second Hallway West End Wall — split around the doorway into the bright
     // room: two full-height jambs flank the 1.0m opening. The jambs span the
     // ROOM's full width (the room is wider than hall2 — a hall-width end wall
@@ -303,7 +319,7 @@ export function createRoom(): RoomBuild {
     // flush against it. Its east end tucks INTO the main left wall's volume
     // (end face buried, edge-to-edge with the left wall's flush north end);
     // its west end sits flush against the west end wall.
-    { w: hall2Length - 0.2, h: cfg.height, d: t, x: hall2CenterX - 0.1, y: cfg.height / 2, z: hall2SouthFaceZ + t / 2 }
+    { w: hall2Length - 0.2, h: cfg.height, d: t, x: hall2CenterX - 0.1, y: cfg.height / 2, z: hall2SouthFaceZ + t / 2, section: 'hall2' }
   ]
 
   const collisionBoxes: CollisionBox[] = []
@@ -324,14 +340,15 @@ export function createRoom(): RoomBuild {
     // `cast` walls (doorway jambs) shadow-block the room lamp at the boundary.
     wall.castShadow = def.cast === true
     wall.receiveShadow = true
-    group.add(wall)
+    ;(def.section === 'hall2' ? hall2WestGroup : group).add(wall)
     wallMeshes.push(wall)
 
     collisionBoxes.push({
       minX: def.x - def.w / 2,
       maxX: def.x + def.w / 2,
       minZ: def.z - def.d / 2,
-      maxZ: def.z + def.d / 2
+      maxZ: def.z + def.d / 2,
+      section: def.section
     })
   }
 
@@ -418,12 +435,13 @@ export function createRoom(): RoomBuild {
     wall.position.set(def.x, def.y, def.z)
     wall.castShadow = true // shadow boundary: keeps the lamp inside the room
     wall.receiveShadow = true
-    group.add(wall)
+    brightRoomShell.add(wall)
     collisionBoxes.push({
       minX: def.x - def.w / 2,
       maxX: def.x + def.w / 2,
       minZ: def.z - def.d / 2,
-      maxZ: def.z + def.d / 2
+      maxZ: def.z + def.d / 2,
+      section: 'room'
     })
   }
 
@@ -440,7 +458,7 @@ export function createRoom(): RoomBuild {
   roomFloor.rotation.x = -Math.PI / 2
   roomFloor.position.set(roomXMid, 0, roomZMid)
   roomFloor.receiveShadow = true
-  group.add(roomFloor)
+  brightRoomShell.add(roomFloor)
 
   const roomCeilingGeo = new THREE.PlaneGeometry(roomDepth + t * 2, roomWidth + t * 2)
   bakeUVs(
@@ -452,7 +470,7 @@ export function createRoom(): RoomBuild {
   roomCeiling.name = 'bright-room-ceiling'
   roomCeiling.rotation.x = Math.PI / 2
   roomCeiling.position.set(roomXMid, cfg.height, roomZMid)
-  group.add(roomCeiling)
+  brightRoomShell.add(roomCeiling)
 
   // Emissive ceiling panel (gentle bloom source, matched to the warm bulb
   // family) + one shadow-casting ceiling flood. Exactly one point light: the
@@ -465,7 +483,7 @@ export function createRoom(): RoomBuild {
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.2), panelMat)
   panel.rotation.x = Math.PI / 2 // face down
   panel.position.set(roomXMid, cfg.height - 0.02, roomZMid)
-  group.add(panel)
+  brightRoomShell.add(panel)
 
   const roomLamp = new THREE.PointLight(0xffd9a3, 0, 14, 2)
   roomLamp.position.set(roomXMid, cfg.height - 0.35, roomZMid)
@@ -521,7 +539,7 @@ export function createRoom(): RoomBuild {
   // -------------------------------------------------------------------------
   const hall2WindowWallGroup = new THREE.Group()
   hall2WindowWallGroup.name = 'hall2-window-walls'
-  group.add(hall2WindowWallGroup)
+  hall2WestGroup.add(hall2WindowWallGroup)
 
   const northWallZ = hall2NorthWallZ
   const zoneLen = windowLayout.zoneStartX - windowLayout.zoneEndX
@@ -584,7 +602,8 @@ export function createRoom(): RoomBuild {
     minX: windowLayout.zoneEndX,
     maxX: windowLayout.zoneStartX,
     minZ: hall2NorthFaceZ - t,
-    maxZ: hall2NorthFaceZ
+    maxZ: hall2NorthFaceZ,
+    section: 'hall2'
   })
 
   const ceilingY = cfg.height - 0.06 // 3.14m
@@ -649,12 +668,13 @@ export function createRoom(): RoomBuild {
     skirtingGroup.add(skirtingMesh)
   }
 
-  group.add(floor, hallway2Floor, floorSill, ceiling, hallway2Ceiling, ceilingBeam, skirtingGroup)
+  group.add(floor, floorSill, ceiling, ceilingBeam, skirtingGroup)
   return {
     group,
     collisionBoxes,
     update: updateLights,
     roomLamp,
+    roomEnterX: ENTER_X,
     requestShadowUpdate: () => {
       roomLamp.shadow.needsUpdate = true
     }

@@ -12,6 +12,26 @@ import { createHallDoor, type HallDoorRig } from './createHallDoor'
 import { createStarfield, type StarfieldRig } from './createStarfield'
 import type { CollisionBox } from '~/utils/three/collision'
 
+/** A streaming section: hideable/disposable GPU content + its collision. */
+export interface StageSection {
+  group: THREE.Group
+  /** True while the section's meshes are shown (and re-uploaded). */
+  shown: boolean
+  show(): void
+  hide(): void
+}
+
+export interface StageSections {
+  /** Desk + paper — occluded by the mouth geometry once deep in hall2. */
+  hall1Deep: StageSection
+  /** Frame gallery + fluorescent + first arrow — in the junction vista. */
+  hall1Vista: StageSection
+  /** Window gallery + rail/cart + second arrow + hall2's west architecture. */
+  hall2: StageSection
+  /** Bright room shell (the lamp itself stays in the core light set). */
+  room: StageSection
+}
+
 export interface StageEnvironment {
   root: THREE.Group
   collisionBoxes: CollisionBox[]
@@ -23,6 +43,13 @@ export interface StageEnvironment {
   windows: WindowSeriesRig
   hallDoor: HallDoorRig
   starfield: StarfieldRig
+  sections: StageSections
+  /**
+   * Streaming driver — hides/disposes sections the player cannot see and
+   * re-shows sections they are about to see, mutating collisionBoxes in
+   * place so the player's collision world stays in sync. Call per frame.
+   */
+  updateSections: (playerX: number, paperOnDesk: boolean) => void
   dispose: () => void
 }
 
@@ -59,6 +86,22 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const hallDoor = createHallDoor()
   const starfield = createStarfield()
 
+  // -------------------------------------------------------------------------
+  // Streaming sections. Each container holds the rigs whose GPU content can
+  // be unloaded while the player cannot see them. The light rigs stay put —
+  // their POINT LIGHTS are re-parented nowhere: hide() flips MESH visibility
+  // only, so the per-fragment light count (and the compiled shaders) never
+  // change mid-session.
+  // -------------------------------------------------------------------------
+  const hall1DeepGroup = new THREE.Group()
+  hall1DeepGroup.name = 'section-hall1-deep'
+  const hall1VistaGroup = new THREE.Group()
+  hall1VistaGroup.name = 'section-hall1-vista'
+  const hall2Group = new THREE.Group()
+  hall2Group.name = 'section-hall2'
+  const roomGroup = new THREE.Group()
+  roomGroup.name = 'section-room'
+
   root.add(
     starfield.group,
     room.group,
@@ -67,13 +110,98 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     neon2.group,
     frames.group,
     windows.group,
-    hallDoor.group
+    hallDoor.group,
+    hall1DeepGroup,
+    hall1VistaGroup,
+    hall2Group,
+    roomGroup
   )
 
-  // Static geometry: bake world matrices once and stop per-frame matrix updates.
-  // (materials modulate opacity/emissive in animation loop without needing transform recalculation)
-  // Objects flagged `userData.dynamic` (e.g. the moving broadcast cart, the
-  // door pivot) keep their per-frame transform updates.
+  // Membership: re-parent the rigs (identity transforms — world poses kept).
+  hall1DeepGroup.add(desk.group)
+  hall1VistaGroup.add(frames.group, neon.group)
+  hall2Group.add(windows.group, neon2.group)
+  const hall2West = room.group.getObjectByName('hall2-west')
+  const brightRoomShell = room.group.getObjectByName('bright-room-shell')
+  if (hall2West) hall2Group.add(hall2West)
+  if (brightRoomShell) roomGroup.add(brightRoomShell)
+  // Paper: lives on the desk section (update() re-attaches it to the stage
+  // root while held, so it follows the camera across section boundaries).
+  hall1DeepGroup.add(paper.mesh)
+
+  // Collision tags: desk box -> hall1Deep; tagged room boxes -> their sections.
+  // The master array IS the player's collision world (builtCollisionWorld
+  // holds this reference) — updateSections mutates it in place.
+  const sectionBoxes: Record<string, CollisionBox[]> = {
+    hall1Deep: desk.collisionBoxes.map((b) => ({ ...b, section: 'hall1Deep' })),
+    hall1Vista: [],
+    hall2: [],
+    room: []
+  }
+  const masterBoxes: CollisionBox[] = [...room.collisionBoxes, ...sectionBoxes.hall1Deep]
+  const coreBoxes: CollisionBox[] = []
+  for (const box of room.collisionBoxes) {
+    if (box.section === 'hall2') sectionBoxes.hall2.push(box)
+    else if (box.section === 'room') sectionBoxes.room.push(box)
+    else coreBoxes.push(box)
+  }
+
+  const textureKeys = [
+    'map',
+    'emissiveMap',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'aoMap',
+    'alphaMap'
+  ] as const
+
+  function makeSection(group: THREE.Group, boxes: CollisionBox[]): StageSection {
+    let shown = true
+    return {
+      group,
+      get shown() {
+        return shown
+      },
+      // hide: meshes vanish from the render list and their GPU content is
+      // freed. Lights inside the section stay visible (constant light count,
+      // no shader recompiles). show: three re-uploads automatically — the JS
+      // geometry/texture data is retained, so the re-show is synchronous and
+      // invisible (it always happens behind occlusion).
+      show() {
+        if (shown) return
+        shown = true
+        group.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) obj.visible = true
+        })
+      },
+      hide() {
+        if (!shown) return
+        shown = false
+        group.traverse((obj) => {
+          const mesh = obj as THREE.Mesh
+          if (!mesh.isMesh) return
+          mesh.visible = false
+          mesh.geometry.dispose()
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          for (const mat of mats as THREE.MeshStandardMaterial[]) {
+            for (const key of textureKeys) {
+              ;(mat[key] as THREE.Texture | undefined)?.dispose()
+            }
+          }
+        })
+      }
+    }
+  }
+
+  const sections: StageSections = {
+    hall1Deep: makeSection(hall1DeepGroup, sectionBoxes.hall1Deep),
+    hall1Vista: makeSection(hall1VistaGroup, sectionBoxes.hall1Vista),
+    hall2: makeSection(hall2Group, sectionBoxes.hall2),
+    room: makeSection(roomGroup, sectionBoxes.room)
+  }
+
+  // Static bake AFTER sectioning (all containers included).
   for (const staticGroup of [
     starfield.group,
     room.group,
@@ -82,7 +210,11 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     neon2.group,
     frames.group,
     windows.group,
-    hallDoor.group
+    hallDoor.group,
+    hall1DeepGroup,
+    hall1VistaGroup,
+    hall2Group,
+    roomGroup
   ]) {
     staticGroup.updateMatrixWorld(true)
     staticGroup.traverse((obj) => {
@@ -92,9 +224,59 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     staticGroup.matrixAutoUpdate = false
   }
 
+  // -------------------------------------------------------------------------
+  // Streaming triggers — every hide/show happens strictly behind occlusion:
+  // - hall1Deep (desk/paper): occluded by the mouth geometry from x < -8;
+  //   never while the paper is being carried.
+  // - hall1Vista + hall2: only inside the sealed room (door shut) — through
+  //   the open doorway both are in the player's view.
+  // - room: only out in the gallery with the door shut.
+  // - reload triggers fire at the door-open swing start (synchronous re-upload
+  //   completes while the gap is still zero) and well before re-entering.
+  // -------------------------------------------------------------------------
+  const HALL1_DEEP_HIDE_X = -8 // desk occluded from here west
+  const activeBoxes = [...coreBoxes]
+  function updateSections(playerX: number, paperOnDesk: boolean): void {
+    const inRoom = playerX < room.roomEnterX
+    const doorOpening = hallDoor.openTarget
+    const sealed = hallDoor.sealed
+
+    const want = {
+      hall1Deep: (playerX > HALL1_DEEP_HIDE_X || !paperOnDesk) && !(inRoom && sealed),
+      hall1Vista: !inRoom || doorOpening,
+      hall2: !inRoom || doorOpening,
+      room: inRoom || doorOpening
+    }
+
+    let changed = false
+    for (const key of Object.keys(sections) as (keyof StageSections)[]) {
+      const section = sections[key]
+      if (want[key] && !section.shown) {
+        section.show()
+        changed = true
+      } else if (!want[key] && section.shown) {
+        section.hide()
+        changed = true
+      }
+    }
+
+    // Collision follows visibility — the player never collides with
+    // unloaded geometry.
+    if (changed) {
+      const next = [...coreBoxes]
+      for (const key of Object.keys(sections) as (keyof StageSections)[]) {
+        if (sections[key].shown) next.push(...sectionBoxes[key])
+      }
+      masterBoxes.length = 0
+      masterBoxes.push(...next)
+      // Section changes alter the room lamp's shadow content near the doorway.
+      room.requestShadowUpdate()
+    }
+  }
+
   return {
     root,
-    collisionBoxes: [...room.collisionBoxes, ...desk.collisionBoxes],
+    collisionBoxes: masterBoxes,
     room,
     paper,
     neon,
@@ -103,6 +285,8 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     windows,
     hallDoor,
     starfield,
+    sections,
+    updateSections,
     dispose() {
       desk.dispose()
       neon.dispose()
