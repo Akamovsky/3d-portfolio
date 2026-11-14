@@ -4,7 +4,7 @@ import { createRoomBoxes } from '~/utils/three/objects/createRoomBoxes'
 import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
 import { createFlashlight } from '~/utils/three/player/flashlight'
 import { createRoom } from '~/utils/three/objects/createRoom'
-import { roomBoxItems } from '~/config/content/roomBoxes.config'
+import { projectsConfig } from '~/config/content/projects.config'
 import { environmentConfig } from '~/config/three/environment.config'
 
 describe('room archive boxes', () => {
@@ -16,17 +16,23 @@ describe('room archive boxes', () => {
 
   it('builds one raycastable crate per config entry, inside the room', () => {
     const rig = createRoomBoxes(layout)
-    expect(rig.boxes).toHaveLength(roomBoxItems.length)
+    expect(rig.boxes).toHaveLength(projectsConfig.length)
     rig.boxes.forEach((crate, i) => {
       expect(crate.mesh.userData.boxIndex).toBe(i)
       const p = crate.mesh.position
       expect(p.x).toBeGreaterThan(layout.xWest)
       expect(p.x).toBeLessThan(layout.xEast)
-      expect(p.z).toBeGreaterThan(layout.zMin - 0.2)
-      expect(p.z).toBeLessThan(layout.zMax + 0.2)
-      expect(p.y).toBeGreaterThan(0)
+      expect(p.z).toBeGreaterThan(layout.zMin)
+      expect(p.z).toBeLessThan(layout.zMax)
+      // Side-by-side: every crate sits on the floor at the same height.
+      expect(p.y).toBeCloseTo(0.22, 2)
     })
-    expect(rig.pickTargets).toHaveLength(roomBoxItems.length)
+    // Tight run: crates spaced at crate depth + one gap, no overlaps.
+    const zs = rig.boxes.map((b) => b.mesh.position.z).sort((a, b) => a - b)
+    for (let i = 1; i < zs.length; i++) {
+      expect(zs[i] - zs[i - 1]).toBeCloseTo(0.7, 3)
+    }
+    expect(rig.pickTargets).toHaveLength(projectsConfig.length)
     rig.dispose()
   })
 

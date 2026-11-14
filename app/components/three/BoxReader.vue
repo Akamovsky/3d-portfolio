@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useBoxReader, closeBoxReader } from '~/stores/boxReader'
-import { roomBoxItems } from '~/config/content/roomBoxes.config'
+import { projectsConfig } from '~/config/content/projects.config'
 
 /**
  * Laser-pointer crate reader panel: opens when the player clicks a targeted
@@ -12,7 +12,7 @@ const { open } = useBoxReader()
 
 const content = computed(() => {
   if (open.value === null) return null
-  return roomBoxItems[open.value] ?? null
+  return projectsConfig[open.value] ?? null
 })
 </script>
 

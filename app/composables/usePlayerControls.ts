@@ -9,6 +9,7 @@ import {
   restoreFlashlightAfterInspection
 } from '~/stores/flashlightState'
 import { tryPickUpPaper, returnPaperToDesk, useInteractionState } from '~/stores/interactionState'
+import { openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
 import { activateArrow1 } from '~/stores/neonState'
 import { resumeAudio } from '~/utils/audio/sfx'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
@@ -50,6 +51,10 @@ export function usePlayerControls(
     }
 
     if (event.code === playerConfig.interactKey && !event.repeat) {
+      if (useBoxReader().open.value !== null) {
+        closeBoxReader()
+        return
+      }
       if (document.pointerLockElement !== target.value) return
       if (!tryPickUpPaper()) {
         if (returnPaperToDesk()) {
@@ -95,6 +100,14 @@ export function usePlayerControls(
 
     const { paper } = useInteractionState()
     if (paper.value === 'held') return
+
+    // Laser pointer: clicking a targeted crate opens its reader panel.
+    const { hovered } = useBoxReader()
+    if (hovered.value !== null) {
+      openBoxReader(hovered.value)
+      document.exitPointerLock()
+      return
+    }
 
     toggleFlashlight()
   }

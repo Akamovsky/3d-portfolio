@@ -11,6 +11,9 @@ import { createStageEnvironment, type StageEnvironment } from '~/utils/three/obj
 import { createLights, addLightsToScene, type SceneLights } from '~/utils/three/createLights'
 import { createPlayer, type Player } from '~/utils/three/player/createPlayer'
 import { createFlashlight, type FlashlightRig } from '~/utils/three/player/flashlight'
+import { createLaserPointer, type LaserPointerRig } from '~/utils/three/player/createLaserPointer'
+import { setBoxHovered, openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
+import { playFlashlightClick } from '~/utils/audio/sfx'
 import { buildCollisionWorld } from '~/utils/three/collision'
 import {
   useFlashlightState,
@@ -150,6 +153,16 @@ export function useThreeScene() {
     if (ctx.environment.hallDoor.swingAnimating) {
       ctx.environment.room.requestShadowUpdate()
     }
+
+    // Flashlight <-> laser pointer swap at the room boundary. Equipping the
+    // laser drops the flashlight out of view and fades its beam.
+    const insideRoom = ctx.player.body.x < ctx.environment.room.roomEnterX
+    if (insideRoom !== ctx.laser.equipped) playFlashlightClick(insideRoom)
+    ctx.flashlight.setHolstered(insideRoom)
+    ctx.laser.setEquipped(insideRoom)
+    const aim = ctx.laser.update(dt, ctx.camera, ctx.laserTargets)
+    setBoxHovered(aim?.boxIndex ?? null)
+
     ctx.environment.starfield.update(elapsed)
 
     // The flashlight is dead inside the window gallery and returns to its
@@ -191,7 +204,36 @@ export function useThreeScene() {
         flashlightConfig.handOffset.z
       )
 
-      instance.value = { scene, camera, renderer, post, lights, environment, player, flashlight }
+      const laser = createLaserPointer()
+      camera.add(laser.group)
+      laser.group.position.set(
+        flashlightConfig.handOffset.x - 0.06,
+        flashlightConfig.handOffset.y - 0.36,
+        flashlightConfig.handOffset.z + 0.04
+      )
+
+      // Laser raycast targets: the crates plus the room's shell surfaces,
+      // so the beam terminates realistically on walls and floor.
+      const laserTargets: THREE.Object3D[] = [...environment.roomBoxes.pickTargets]
+      const shell = environment.root.getObjectByName('bright-room-shell')
+      if (shell) {
+        shell.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) laserTargets.push(obj as THREE.Mesh)
+        })
+      }
+
+      instance.value = {
+        scene,
+        camera,
+        renderer,
+        post,
+        lights,
+        environment,
+        player,
+        flashlight,
+        laser,
+        laserTargets
+      }
 
       handleResize()
       applyCurrentPixelRatio()
