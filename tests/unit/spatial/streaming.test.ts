@@ -10,8 +10,10 @@ const roomEnterX = layout.westEndX - 0.2 - 0.4 // doorway wall band center - gat
 
 function driveTo(env: ReturnType<typeof createStageEnvironment>, x: number, frames = 60): void {
   for (let i = 0; i < frames; i++) {
-    env.hallDoor.update(x, i * 0.016)
-    env.room.update(x, i * 0.016)
+    // Constant dt per frame — passing i * 0.016 would replay cumulative time
+    // (24 frames = 4.4 simulated seconds), snapping the swing shut instantly.
+    env.hallDoor.update(x, 0.016)
+    env.room.update(x, 0.016)
     env.updateSections(x, true)
   }
 }
@@ -103,6 +105,29 @@ describe('dynamic section streaming', () => {
     // Same spot, but the paper is in the player's hands: stays shown.
     env.updateSections(layout.zoneStartX - 4, false)
     expect(env.sections.hall1Deep.shown).toBe(true)
+    env.dispose()
+  })
+
+  it('keeps hall2 visible while the door is mid-close-swing behind the player', () => {
+    const env = createStageEnvironment(new THREE.PerspectiveCamera())
+    // Open the door from inside, then walk deep: the target flips to close
+    // and the leaf is mid-swing (not yet sealed).
+    driveTo(env, layout.westEndX - 0.3, 120)
+    driveTo(env, layout.westEndX - 2.5, 24) // ~0.4s into the closing swing
+    expect(env.hallDoor.openTarget).toBe(false)
+    expect(env.hallDoor.swingAnimating).toBe(true)
+    // The doorway is still open — hall2 must remain visible until sealed.
+    expect(env.sections.hall2.shown).toBe(true)
+    expect(env.sections.hall1Vista.shown).toBe(true)
+    expect(env.sections.room.shown).toBe(true)
+
+    // Once the leaf seals the frame: hall2 + the vista unload behind it.
+    // The room itself stays shown — the player is standing inside it.
+    driveTo(env, layout.westEndX - 2.5, 150)
+    expect(env.hallDoor.sealed).toBe(true)
+    expect(env.sections.hall2.shown).toBe(false)
+    expect(env.sections.hall1Vista.shown).toBe(false)
+    expect(env.sections.room.shown).toBe(true)
     env.dispose()
   })
 

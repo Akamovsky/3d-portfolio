@@ -281,7 +281,9 @@ export function createHallDoor(): HallDoorRig {
       return openTargetState
     },
     get sealed(): boolean {
-      return !openTargetState && open01 < 0.05
+      // Fully blocking the frame: the remaining gap is a 2cm sliver — any
+      // wider and the streaming unload would be visible through it.
+      return !openTargetState && open01 <= 0.02
     },
     dispose
   }

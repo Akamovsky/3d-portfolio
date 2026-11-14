@@ -245,11 +245,16 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     const doorOpening = hallDoor.openTarget
     const sealed = hallDoor.sealed
 
+    // Unload timing follows the LEAF, not the trigger: while the door is
+    // still swinging shut (not yet sealed) the sections stay visible —
+    // unloading at the trigger flip would black out the doorway while the
+    // leaf is visibly wide open. Show fires at the swing start (the
+    // synchronous re-upload completes while the gap is still zero).
     const want = {
       hall1Deep: (playerX > HALL1_DEEP_HIDE_X || !paperOnDesk) && !(inRoom && sealed),
-      hall1Vista: !inRoom || doorOpening,
-      hall2: !inRoom || doorOpening,
-      room: inRoom || doorOpening
+      hall1Vista: !inRoom || doorOpening || !sealed,
+      hall2: !inRoom || doorOpening || !sealed,
+      room: inRoom || doorOpening || !sealed
     }
 
     let changed = false

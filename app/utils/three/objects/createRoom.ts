@@ -514,7 +514,10 @@ export function createRoom(): RoomBuild {
   let lit01 = 0
   function updateLights(playerX: number, dt: number): void {
     const target = playerX < ENTER_X ? 1 : 0
-    lit01 = THREE.MathUtils.damp(lit01, target, 3, dt)
+    // Fade rate matches the door swing (4.5): the lamp's up/down transition
+    // takes the same time as the leaf's swing, so light and door stay in
+    // lockstep at the doorway.
+    lit01 = THREE.MathUtils.damp(lit01, target, 4.5, dt)
     if (Math.abs(lit01 - target) < 0.001) lit01 = target
     roomLamp.intensity = ROOM_LAMP_INTENSITY * lit01
     panelMat.emissiveIntensity = PANEL_EMISSIVE * lit01
