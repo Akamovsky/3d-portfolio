@@ -87,26 +87,31 @@ export function createHallDoor(): HallDoorRig {
   // mid-tone slab, darker recessed fields and lighter stile/rail frames so
   // the panel seams read at any light level.
   // -------------------------------------------------------------------------
+  // All wood surfaces are MATTE (roughness >= 0.8): the flashlight and room
+  // lamp are strong point lights, and any glossier finish throws harsh
+  // specular blobs across the panels.
   const slabMaterial = new THREE.MeshStandardMaterial({
     color: 0x2e261e,
-    roughness: 0.62,
-    metalness: 0.04
+    roughness: 0.84,
+    metalness: 0.02
   })
   const fieldMaterial = new THREE.MeshStandardMaterial({
     color: 0x231c15,
-    roughness: 0.72,
-    metalness: 0.03
+    roughness: 0.88,
+    metalness: 0.02
   })
   const stripMaterial = new THREE.MeshStandardMaterial({
-    color: 0x41352a,
-    roughness: 0.5,
-    metalness: 0.05
+    color: 0x46392c,
+    roughness: 0.78,
+    metalness: 0.03
   })
   const casingMaterial = new THREE.MeshLambertMaterial({ color: 0x242426 })
+  // Aged brass hardware — metalness held low (no env map: full metal reads
+  // black) with a warm tint carrying the brass look.
   const metalMaterial = new THREE.MeshStandardMaterial({
-    color: 0x4a4f57,
-    roughness: 0.35,
-    metalness: 0.5
+    color: 0x8a6f3f,
+    roughness: 0.45,
+    metalness: 0.3
   })
   materials.push(slabMaterial, fieldMaterial, stripMaterial, casingMaterial, metalMaterial)
 
@@ -199,18 +204,42 @@ export function createHallDoor(): HallDoorRig {
     addBox(fieldGeoBottom, fieldMaterial, pivot, fieldX, (lowerY0 + lowerY1) / 2, fieldZMid, false)
   }
 
-  // Hardware: rose plate + knob through the leaf, both faces.
+  // Hardware: vintage knob set on both faces — octagonal rosette, tapered
+  // shank, collar and an egg-shaped brass knob, with a keyhole escutcheon
+  // plate beneath it.
   const knobY = leafBottom + leafH * 0.46
   const knobZ = DOOR_WIDTH - 0.12
-  const roseGeo = box(0.012, 0.12, 0.05)
-  const knobStemGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.026, 10).rotateZ(Math.PI / 2)
-  const knobGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.03, 12).rotateZ(Math.PI / 2)
-  geometries.push(knobStemGeo, knobGeo)
+  const rosetteGeo = new THREE.CylinderGeometry(0.034, 0.038, 0.014, 8).rotateZ(Math.PI / 2)
+  const shankGeo = new THREE.CylinderGeometry(0.011, 0.015, 0.022, 10).rotateZ(Math.PI / 2)
+  const collarGeo = new THREE.CylinderGeometry(0.02, 0.025, 0.016, 12).rotateZ(Math.PI / 2)
+  const knobGeo = new THREE.SphereGeometry(0.026, 12, 8)
+  knobGeo.scale(1.3, 1, 1) // egg-shaped, pointing out of the door
+  const keyholePlateGeo = box(0.01, 0.11, 0.042)
+  const keyholeGeo = box(0.014, 0.048, 0.014)
+  geometries.push(rosetteGeo, shankGeo, collarGeo, knobGeo, keyholePlateGeo, keyholeGeo)
+  const keyholeMaterial = new THREE.MeshStandardMaterial({
+    color: 0x0c0b09,
+    roughness: 0.9,
+    metalness: 0.0
+  })
+  materials.push(keyholeMaterial)
+
   for (const side of [1, -1]) {
     const face = side * faceX
-    addBox(roseGeo, metalMaterial, pivot, face + side * 0.006, knobY, knobZ, false)
-    addBox(knobStemGeo, metalMaterial, pivot, face + side * 0.012, knobY, knobZ, false)
-    addBox(knobGeo, metalMaterial, pivot, face + side * 0.026, knobY, knobZ, false)
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.position.set(x, y, z)
+      mesh.castShadow = false
+      mesh.receiveShadow = false
+      pivot.add(mesh)
+      return mesh
+    }
+    add(rosetteGeo, metalMaterial, face + side * 0.004, knobY, knobZ)
+    add(shankGeo, metalMaterial, face + side * 0.018, knobY, knobZ)
+    add(collarGeo, metalMaterial, face + side * 0.03, knobY, knobZ)
+    add(knobGeo, metalMaterial, face + side * 0.044, knobY, knobZ)
+    add(keyholePlateGeo, metalMaterial, face + side * 0.004, knobY - 0.11, knobZ)
+    add(keyholeGeo, keyholeMaterial, face + side * 0.011, knobY - 0.11, knobZ)
   }
 
   let lastTarget: number | null = null
