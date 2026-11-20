@@ -5,7 +5,10 @@ import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { degToRad } from '~/utils/three/math'
 
 export interface FlashlightRig {
+  /** The device meshes — mount/unmount this on the swap. */
   group: THREE.Group
+  /** The spotlight + target — mounted ONCE, never removed (constant light count). */
+  lightGroup: THREE.Group
   light: THREE.SpotLight
   lensMaterial: THREE.MeshStandardMaterial
   update: (state: 'off' | 'on', time: number, dt: number) => void
@@ -15,6 +18,15 @@ export interface FlashlightRig {
    * (the laser pointer swap in the bright room). Re-call with false to raise.
    */
   setHolstered: (holstered: boolean) => void
+  /** Removes the device meshes from the scene graph (strict XOR swap). */
+  unmount: () => void
+  /** Re-attaches the device meshes under `parent` (immediately or staged). */
+  mount: (parent: THREE.Object3D) => void
+  /**
+   * Stages a re-mount under `parent` after `delay` seconds. Armed ONCE —
+   * calling it every frame while waiting does not postpone the re-mount.
+   */
+  scheduleMount: (parent: THREE.Object3D, delay: number) => void
   dispose: () => void
 }
 
@@ -159,7 +171,13 @@ export function createFlashlight(): FlashlightRig {
   for (const child of [...group.children]) {
     if (child !== holder) holder.add(child)
   }
-  holder.add(light, target)
+  // The spotlight lives in its own PERSISTENT group, mounted separately from
+  // the meshes: removing the device from the hand must not remove the light
+  // from the graph (a changing light count recompiles every shader).
+  const lightGroup = new THREE.Group()
+  lightGroup.name = 'flashlight-light'
+  lightGroup.add(light, target)
+  group.add(holder, lightGroup)
   light.target = target
 
   let level = 0
@@ -171,7 +189,10 @@ export function createFlashlight(): FlashlightRig {
   // Holster animation: 0 = in hand, 1 = put away (dropped + beam off).
   let holstered = false
   let holstered01 = 0
-  const HOLSTER_LAMBDA = 7
+  const HOLSTER_LAMBDA = 10
+  // Re-equip delay: when un-holstering, the device waits this long before
+  // rising — so the OTHER device (laser lowering) leaves the view first.
+  let reEquipDelay = 0
 
   function applyLevel() {
     // Perf: visibility flips only when crossing the epsilon so cached shader
@@ -196,11 +217,23 @@ export function createFlashlight(): FlashlightRig {
     const goal = state === 'on' ? 1 : 0
     level = THREE.MathUtils.damp(level, goal, cfg.transition.speed, dt)
     if (Math.abs(level - goal) < 0.001) level = goal
-    // Holster drop: the device sinks below the screen and rolls away.
-    holstered01 = THREE.MathUtils.damp(holstered01, holstered ? 1 : 0, 7, dt)
-    if (Math.abs(holstered01 - (holstered ? 1 : 0)) < 0.001) holstered01 = holstered ? 1 : 0
-    holder.position.y = -0.36 * holstered01
+    // Holster drop: the device sinks well below the screen and rolls away.
+    if (reEquipDelay > 0) reEquipDelay = Math.max(0, reEquipDelay - dt)
+    if (remountDelay > 0) {
+      remountDelay = Math.max(0, remountDelay - dt)
+      if (remountDelay <= 0 && mountedParent && !mountedParent.children.includes(group)) {
+        mountedParent.add(group)
+      }
+    }
+    const holsteredGoal = holstered || reEquipDelay > 0 || remountDelay > 0 ? 1 : 0
+    holstered01 = THREE.MathUtils.damp(holstered01, holsteredGoal, HOLSTER_LAMBDA, dt)
+    if (Math.abs(holstered01 - holsteredGoal) < 0.001) holstered01 = holsteredGoal
+    holder.position.y = -0.55 * holstered01
     holder.rotation.z = -0.9 * holstered01
+    // STRICT exclusivity: once the drop finishes, the flashlight is removed
+    // from the render entirely — the laser pointer and the flashlight can
+    // never be visible at the same time, even for a frame.
+    holder.visible = holstered01 < 0.9
     applyLevel()
   }
 
@@ -210,7 +243,33 @@ export function createFlashlight(): FlashlightRig {
   }
 
   function setHolstered(next: boolean): void {
+    if (holstered === next) return
     holstered = next
+    // Staged swap: rising back is delayed so the laser finishes lowering first.
+    if (!next) reEquipDelay = 0.28
+  }
+
+  let mountedParent: THREE.Object3D | null = null
+  let remountDelay = 0
+
+  function unmount(): void {
+    mountedParent?.remove(group)
+  }
+
+  function mount(parent: THREE.Object3D): void {
+    mountedParent = parent
+    if (remountDelay <= 0) {
+      parent.add(group)
+    }
+  }
+
+  /** Convenience for the swap: stage a re-mount after the laser lowers. */
+  function scheduleMount(parent: THREE.Object3D, delay: number): void {
+    mountedParent = parent
+    // Arm ONCE: the tick calls this every frame while the player is outside —
+    // resetting the countdown per frame would postpone the re-mount forever.
+    if (remountDelay <= 0 && !group.parent) remountDelay = delay
+    group.visible = holstered01 < 0.9 // stays hidden until raised
   }
 
   function dispose() {
@@ -219,5 +278,17 @@ export function createFlashlight(): FlashlightRig {
     light.dispose()
   }
 
-  return { group, light, lensMaterial, update, setBrightness, setHolstered, dispose }
+  return {
+    group,
+    lightGroup,
+    light,
+    lensMaterial,
+    update,
+    setBrightness,
+    setHolstered,
+    unmount,
+    mount,
+    scheduleMount,
+    dispose
+  }
 }

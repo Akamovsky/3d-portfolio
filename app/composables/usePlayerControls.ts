@@ -102,10 +102,15 @@ export function usePlayerControls(
     if (paper.value === 'held') return
 
     // Laser pointer: clicking a targeted crate opens its reader panel.
-    const { hovered } = useBoxReader()
+    // POINTER LOCK STAYS ENGAGED — the player keeps looking around while
+    // reading; E (or another click) closes the panel.
+    const { hovered, open } = useBoxReader()
+    if (open.value !== null) {
+      closeBoxReader()
+      return
+    }
     if (hovered.value !== null) {
       openBoxReader(hovered.value)
-      document.exitPointerLock()
       return
     }
 

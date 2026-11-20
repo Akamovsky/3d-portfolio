@@ -21,6 +21,11 @@ export function useBoxReader(): BoxReaderState {
   return state
 }
 
+/** Hint visibility: the hover prompt hides while the reader panel is open. */
+export function useBoxHintVisible(): { open: Ref<number | null> } {
+  return useBoxReader()
+}
+
 export function setBoxHovered(index: number | null): void {
   useBoxReader().hovered.value = index
 }

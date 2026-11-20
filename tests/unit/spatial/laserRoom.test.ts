@@ -3,7 +3,9 @@ import * as THREE from 'three'
 import { createRoomBoxes } from '~/utils/three/objects/createRoomBoxes'
 import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
 import { createFlashlight } from '~/utils/three/player/flashlight'
+import { flashlightConfig } from '~/config/three/flashlight.config'
 import { createRoom } from '~/utils/three/objects/createRoom'
+import { createStageEnvironment } from '~/utils/three/objects/createStageEnvironment'
 import { projectsConfig } from '~/config/content/projects.config'
 import { environmentConfig } from '~/config/three/environment.config'
 
@@ -19,16 +21,17 @@ describe('room archive boxes', () => {
     expect(rig.boxes).toHaveLength(projectsConfig.length)
     rig.boxes.forEach((crate, i) => {
       expect(crate.mesh.userData.boxIndex).toBe(i)
-      const p = crate.mesh.position
+      // The crates are group-wrapped (hover lift) — read the group placement.
+      const p = crate.group.position
       expect(p.x).toBeGreaterThan(layout.xWest)
       expect(p.x).toBeLessThan(layout.xEast)
       expect(p.z).toBeGreaterThan(layout.zMin)
       expect(p.z).toBeLessThan(layout.zMax)
       // Side-by-side: every crate sits on the floor at the same height.
-      expect(p.y).toBeCloseTo(0.22, 2)
+      expect(crate.baseY).toBe(0)
     })
     // Tight run: crates spaced at crate depth + one gap, no overlaps.
-    const zs = rig.boxes.map((b) => b.mesh.position.z).sort((a, b) => a - b)
+    const zs = rig.boxes.map((b) => b.group.position.z).sort((a, b) => a - b)
     for (let i = 1; i < zs.length; i++) {
       expect(zs[i] - zs[i - 1]).toBeCloseTo(0.7, 3)
     }
@@ -123,6 +126,116 @@ describe('laser pointer', () => {
     for (let i = 0; i < 90; i++) rig.update(0.016, camera, [])
     expect(rig.update(0.016, camera, [])).toBeNull()
     rig.dispose()
+  })
+})
+
+describe('flashlight <-> laser strict XOR swap', () => {
+  it('entering the room removes the flashlight from the graph entirely; exiting restores it after the laser settles', () => {
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.set(-24.5, 1.55, -7.33)
+    const env = createStageEnvironment(camera)
+    scene.add(env.root)
+    scene.add(camera)
+
+    const laser = createLaserPointer()
+    laser.mount(camera)
+    scene.add(laser.beamGroup)
+    const flashlight = createFlashlight()
+    camera.add(flashlight.lightGroup)
+    flashlight.mount(camera)
+
+    const driveTo = (x: number, frames: number) => {
+      for (let i = 0; i < frames; i++) {
+        env.hallDoor.update(x, 0.016)
+        env.room.update(x, 0.016, env.hallDoor.sealed)
+        env.updateSections(x, true)
+        const insideRoom = x < env.room.roomEnterX
+        if (insideRoom) flashlight.unmount()
+        else flashlight.scheduleMount(camera, 0.7)
+        flashlight.setHolstered(insideRoom)
+        flashlight.update('on', i * 0.016, 0.016)
+        if (insideRoom) {
+          if (laser.group.parent !== camera) laser.mount(camera)
+          laser.setEquipped(true)
+        } else {
+          laser.setEquipped(false)
+        }
+        laser.update(0.016, camera, [])
+      }
+    }
+
+    // Inside the room: the flashlight is REMOVED from the scene graph.
+    driveTo(env.room.roomEnterX - 2, 180)
+    expect(flashlight.group.parent).toBeNull()
+    expect(laser.group.parent).not.toBeNull()
+    expect(laser.equipped01).toBe(1)
+
+    // Back out into the gallery: the laser lowers, self-unmounts once it has
+    // settled below view, and the flashlight re-mounts. Never both attached.
+    driveTo(env.room.bounds.xEast + 2.5, 240)
+    expect(laser.group.parent).toBeNull()
+    expect(flashlight.group.parent).not.toBeNull()
+    env.dispose()
+  })
+})
+
+describe('flashlight <-> laser exclusivity', () => {
+  it('never renders both devices: holstering removes the flashlight from the render entirely', () => {
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.set(-24.5, 1.55, -7.33)
+    const env = createStageEnvironment(camera)
+    scene.add(env.root)
+    scene.add(camera)
+
+    const laser = createLaserPointer()
+    camera.add(laser.group)
+    scene.add(laser.beamGroup)
+    const flashlight = createFlashlight()
+    camera.add(flashlight.group)
+    flashlight.group.position.set(
+      flashlightConfig.handOffset.x,
+      flashlightConfig.handOffset.y,
+      flashlightConfig.handOffset.z
+    )
+
+    const playerX = env.room.roomEnterX - 1.5
+    const insideRoom = playerX < env.room.roomEnterX
+    const laserTargets: THREE.Object3D[] = [...env.roomBoxes.pickTargets]
+    const shell = env.root.getObjectByName('bright-room-shell')
+    if (shell) shell.traverse((o) => { if ((o as THREE.Mesh).isMesh) laserTargets.push(o as THREE.Mesh) })
+
+    for (let i = 0; i < 90; i++) {
+      env.hallDoor.update(playerX, 0.016)
+      env.room.update(playerX, 0.016, env.hallDoor.sealed)
+      env.updateSections(playerX, true)
+      flashlight.setHolstered(insideRoom)
+      flashlight.update('on', i * 0.016, 0.016)
+      laser.setEquipped(insideRoom)
+      laser.update(0.016, camera, laserTargets)
+    }
+
+    // Laser equipped: the flashlight's holder is invisible — zero meshes
+    // participate in the render. The two devices can never co-exist.
+    expect(laser.equipped01).toBe(1)
+    const holder = flashlight.group.getObjectByName('flashlight-holder')
+    expect(holder!.visible).toBe(false)
+    let renderable = 0
+    flashlight.group.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      let vis = true
+      o.traverseAncestors((a) => { vis = vis && a.visible })
+      if (m.visible && vis) renderable++
+    })
+    expect(renderable).toBe(0)
+
+    // The beam renders in world space inside the room.
+    const beam = laser.beamGroup.children[0] as THREE.Mesh
+    expect(beam.visible).toBe(true)
+
+    env.dispose()
   })
 })
 

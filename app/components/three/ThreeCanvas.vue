@@ -8,6 +8,7 @@ import SceneStatus from '~/components/three/SceneStatus.vue'
 import HudControls from '~/components/three/HudControls.vue'
 import TouchNotice from '~/components/three/TouchNotice.vue'
 import BoxReader from '~/components/three/BoxReader.vue'
+import BoxHint from '~/components/three/BoxHint.vue'
 
 const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -27,6 +28,7 @@ onBeforeUnmount(dispose)
 <template>
   <div ref="containerRef" class="three-canvas">
     <canvas ref="canvasRef" />
+    <BoxHint />
     <BoxReader />
     <InteractionPrompt />
     <SceneStatus />

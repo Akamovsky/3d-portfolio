@@ -154,14 +154,29 @@ export function useThreeScene() {
       ctx.environment.room.requestShadowUpdate()
     }
 
-    // Flashlight <-> laser pointer swap at the room boundary. Equipping the
-    // laser drops the flashlight out of view and fades its beam.
+    // STRICT XOR swap at the room boundary: entering the room REMOVES the
+    // flashlight from the scene graph and mounts the laser; exiting lowers
+    // the laser first, then stages the flashlight's re-mount. The two devices
+    // are never in the hand at the same time.
     const insideRoom = ctx.player.body.x < ctx.environment.room.roomEnterX
     if (insideRoom !== ctx.laser.equipped) playFlashlightClick(insideRoom)
+    if (insideRoom) {
+      ctx.flashlight.unmount()
+      ctx.laser.setEquipped(true)
+    } else {
+      // Exiting: the laser lowers, and the flashlight re-mounts once the
+      // pointer has settled out of view (staged by the flashlight rig).
+      ctx.laser.setEquipped(false)
+      ctx.flashlight.scheduleMount(ctx.camera, 1.6) // > the laser's full settle time
+    }
     ctx.flashlight.setHolstered(insideRoom)
-    ctx.laser.setEquipped(insideRoom)
     const aim = ctx.laser.update(dt, ctx.camera, ctx.laserTargets)
     setBoxHovered(aim?.boxIndex ?? null)
+    // 3D hover feedback (emissive glow + label brighten + lift). The DOM hint
+    // above is a separate store path — without these two calls the crates
+    // themselves never react to the beam.
+    ctx.environment.roomBoxes.setHovered(aim?.boxIndex ?? null)
+    ctx.environment.roomBoxes.update(dt)
 
     ctx.environment.starfield.update(elapsed)
 
@@ -197,7 +212,8 @@ export function useThreeScene() {
       scene.add(camera)
 
       const flashlight = createFlashlight()
-      camera.add(flashlight.group)
+      camera.add(flashlight.lightGroup) // spotlight: mounted once, never streamed
+      flashlight.mount(camera) // device meshes: mounted via the rig (unmount works)
       flashlight.group.position.set(
         flashlightConfig.handOffset.x,
         flashlightConfig.handOffset.y,
@@ -205,7 +221,8 @@ export function useThreeScene() {
       )
 
       const laser = createLaserPointer()
-      camera.add(laser.group)
+      laser.mount(camera)
+      scene.add(laser.beamGroup) // beam + dot live in world space
       laser.group.position.set(
         flashlightConfig.handOffset.x - 0.06,
         flashlightConfig.handOffset.y - 0.36,
@@ -310,6 +327,7 @@ export function useThreeScene() {
       })
       instance.value.environment.dispose?.()
       instance.value.flashlight.dispose?.()
+      instance.value.laser.dispose?.()
       instance.value.lights.dispose()
       instance.value.post.dispose()
       instance.value.renderer.dispose()

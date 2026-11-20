@@ -5,8 +5,9 @@ import { projectsConfig } from '~/config/content/projects.config'
 
 /**
  * Laser-pointer crate reader panel: opens when the player clicks a targeted
- * crate, showing the archive contents. Pointer lock is released while open;
- * the close button (or E) returns to the walkthrough.
+ * crate, showing the archive contents. Pointer lock is KEPT while open —
+ * E or another click closes the panel and returns to the walkthrough. (The
+ * close button is only reachable after Esc releases the lock.)
  */
 const { open } = useBoxReader()
 
