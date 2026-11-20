@@ -38,8 +38,6 @@ describe('laser beam + dot (world space)', () => {
     rig.beamGroup.children[1] as THREE.Mesh
   const spriteOf = (rig: ReturnType<typeof createLaserPointer>) =>
     rig.beamGroup.children[2] as THREE.Sprite
-  const discOf = (rig: ReturnType<typeof createLaserPointer>) =>
-    rig.beamGroup.children[3] as THREE.Mesh
   const equip = (rig: ReturnType<typeof createLaserPointer>, camera: THREE.Camera, targets: THREE.Object3D[], frames = 90) => {
     rig.setEquipped(true)
     for (let i = 0; i < frames; i++) rig.update(0.016, camera, targets)
@@ -65,7 +63,6 @@ describe('laser beam + dot (world space)', () => {
     expect(beamOf(rig).visible).toBe(true)
     expect(glowOf(rig).visible).toBe(true)
     expect(spriteOf(rig).visible).toBe(true)
-    expect(discOf(rig).visible).toBe(true)
     rig.dispose()
   })
 
@@ -90,8 +87,7 @@ describe('laser beam + dot (world space)', () => {
     expect(rig.beamGroup.parent).toBe(scene)
     expect(rig.group.parent).toBe(camera)
     // Dot sits just off the struck surface, at the hit point.
-    expect(spriteOf(rig).position.z).toBeCloseTo(-1.73, 2)
-    expect(discOf(rig).position.z).toBeCloseTo(-1.746, 2)
+    expect(spriteOf(rig).position.z).toBeCloseTo(-1.735, 2)
     rig.dispose()
   })
 
@@ -113,7 +109,6 @@ describe('laser beam + dot (world space)', () => {
     expect(aim).not.toBeNull()
     expect(aim!.boxIndex).toBeNull()
     expect(spriteOf(rig).visible).toBe(true)
-    expect(discOf(rig).visible).toBe(true)
     rig.dispose()
   })
 
@@ -126,7 +121,36 @@ describe('laser beam + dot (world space)', () => {
     expect(beamOf(rig).scale.z).toBeGreaterThan(8)
     expect(beamOf(rig).scale.z).toBeLessThan(9.5)
     expect(spriteOf(rig).visible).toBe(false)
-    expect(discOf(rig).visible).toBe(false)
+    rig.dispose()
+  })
+
+  it('aims the device along the beam when looking steeply down', () => {
+    const { scene, rig, camera } = makeScene()
+    // Tilt the camera down and put a target low — the barrel must follow
+    // the beam, not stay horizontal (the original alignment bug).
+    camera.rotation.order = 'YXZ'
+    camera.rotation.x = -0.55
+    const low = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 0.5, 2),
+      new THREE.MeshStandardMaterial({ color: 0x3d382f })
+    )
+    low.position.set(0, 0.2, -1.8)
+    low.userData.boxIndex = 1
+    scene.add(low)
+    scene.updateMatrixWorld(true)
+    equip(rig, camera, [low])
+    const aim = rig.update(0.016, camera, [low])
+    expect(aim).not.toBeNull()
+    // Device forward (-z in world) vs the actual beam direction.
+    const tip = rig.group.children.find((c) => c.type === 'Object3D')!
+    const tipWorld = new THREE.Vector3()
+    tip.getWorldPosition(tipWorld)
+    const beamDir = aim!.point.clone().sub(tipWorld).normalize()
+    const deviceForward = new THREE.Vector3(0, 0, -1)
+      .applyQuaternion(rig.group.getWorldQuaternion(new THREE.Quaternion()))
+    const angleDeg =
+      (Math.acos(Math.min(1, Math.max(-1, deviceForward.dot(beamDir)))) * 180) / Math.PI
+    expect(angleDeg).toBeLessThan(2)
     rig.dispose()
   })
 })

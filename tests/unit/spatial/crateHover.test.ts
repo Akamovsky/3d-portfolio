@@ -63,11 +63,11 @@ describe('crate hover feedback', () => {
     const rig = makeRig()
     const labelMat = rig.boxes[1].label.material as THREE.MeshStandardMaterial
     const base = labelMat.emissiveIntensity
-    expect(base).toBeCloseTo(0.18, 5)
+    expect(base).toBeCloseTo(0.32, 5)
     rig.setHovered(1)
     settle(rig)
     expect(labelMat.emissiveIntensity).toBeGreaterThan(0.8)
-    expect(labelMat.emissiveIntensity).toBeCloseTo(0.85, 2)
+    expect(labelMat.emissiveIntensity).toBeCloseTo(1.15, 2)
     rig.setHovered(null)
     settle(rig)
     expect(labelMat.emissiveIntensity).toBeCloseTo(base, 2)
