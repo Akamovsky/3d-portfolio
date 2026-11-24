@@ -5,7 +5,29 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: commit `f1dc183`, 2026-11-20.
+Last verified: commit `957677f`, 2026-11-20.
+
+## DONE — follow-up fixes (commit `957677f`, 2026-11-20)
+
+1. **Laser beam clipped through the door wall** — the laser target list held
+   only crate bodies + the bright-room shell; the corridor shell (which owns
+   the wall the hall door is set into) was missing, so the ray passed through
+   it into the corridor. Fix: the raycast targets now also include every mesh
+   of `environment.room.group` and `environment.hallDoor.group` (the door leaf
+   itself must block the beam too). Regression test: `laserRoom.test.ts`
+   "stops on the wall the hall door is set into" — camera inside the room,
+   facing a wall section off the doorway axis; asserts a real hit at <4 m
+   instead of the full 9 m beam.
+2. **Static crate shadows while lifting** — the bright-room lamp's cube shadow
+   map bakes ONCE (`shadow.autoUpdate = false`) and only re-baked on the door
+   swing, so a lifting crate's shadow stayed on the floor. Fix:
+   `roomBoxes.update(dt)` now returns true while any `hover01` is still
+   changing, and the tick calls `environment.room.requestShadowUpdate()` on
+   those frames (same mechanism the door uses). Test: "reports animation
+   activity so the tick can re-bake the frozen shadow map".
+3. **Crate hint too high** — `BoxHint.vue` used `top: 56%`; the paper prompt
+   (`InteractionPrompt.vue`) uses `bottom: 8%`. The crate hint now uses
+   `bottom: 8%` too, so both HUD prompts share one vertical slot.
 
 ## DONE — user-requested fixes (commit `f1dc183`, 2026-11-20)
 

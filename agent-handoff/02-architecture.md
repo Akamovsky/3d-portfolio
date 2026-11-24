@@ -49,6 +49,15 @@ Caveat: the bake skips the flagged object but STILL freezes its CHILDREN —
 child raycast matrices lag a lifted group by the lift height (currently 6 cm;
 acceptable today, see on-hold item 5 in doc 05).
 
+**Shadow-map policy (same trap, different mechanism):** the bright-room lamp
+is a point light with a CUBE shadow map and `shadow.autoUpdate = false` (baked
+once for perf). It re-bakes only when `room.requestShadowUpdate()` is called —
+which the tick does while the door leaf is mid-swing
+(`hallDoor.swingAnimating`) AND while any crate's hover animation is moving
+(`roomBoxes.update(dt)` returns true). Any NEW moving shadow caster under that
+lamp must request a re-bake the same way, or its shadow freezes in place
+(exactly the bug fixed in 957677f).
+
 ## Flashlight rig (player/flashlight.ts)
 
 - Spotlight `lightGroup` is added to the camera ONCE at init and never
@@ -66,11 +75,12 @@ acceptable today, see on-hold item 5 in doc 05).
 - `group` is parented to the camera at the laser hand offset; equip animation
   raises it from EQUIP_DROP 0.34 below over EQUIP_DELAY 0.28 s.
 - Aiming per frame: `tipAnchor.getWorldPosition(tip)` → raycast from camera
-  through screen center against `laserTargets` (crate bodies + room shell) →
-  `end` = hit point (or tip + forward * BEAM_RANGE 9) → orient the device so
-  its barrel axis points tip→end (lookAt matrix converted to camera-local
-  quaternion), plus a small residual "raise" tilt (+0.10 rad — re-evaluate
-  when fixing alignment, doc 05).
+  through screen center against `laserTargets` (crate bodies + bright-room
+  shell + corridor shell `environment.room.group` + door leaf) → `end` = hit
+  point (or tip + forward * BEAM_RANGE 9) → orient the device so its barrel
+  axis points tip→end (lookAt matrix converted to camera-local quaternion).
+  **The corridor shell must stay in the target list** — without it the beam
+  clipped through the wall the hall door is set into (fixed 957677f).
 - **Beam + dot live in WORLD space**: `beamGroup` is added to the scene (not
   the camera) at init; beam mesh spans tip→end, dot sits at the hit. This is
   why the beam stays glued to world targets while the camera moves.

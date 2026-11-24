@@ -5,17 +5,17 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: commit `f1dc183`, 2026-11-20.
+Last verified: commit `957677f`, 2026-11-20.
 
 ## Git
 
 - Branch: `master`. **No remote configured** — commits are local only.
-- Working tree: clean at last verify (except the untracked `agent-handoff/`
-  folder itself, until it is committed).
+- Working tree: clean at last verify.
 - Full history (newest first, actual `git log` subjects):
 
 | Commit | Subject |
 |---|---|
+| `957677f` | fix: beam stops on corridor shell, crate shadows re-bake while lifting, crate hint aligned with paper prompt |
 | `f1dc183` | fix: laser barrel in world space, untinted crates without coplanar faces, compact labels. All three user-reported issues fixed + verified (doc 05). |
 | `b8df0ef` | fix: laser alignment, beam rendering and crate/label redesign. ⚠️ The re-measured barrel/aperture constants landed in the WRONG coordinate space (node-local vs world) — root cause + corrected values in doc 04. |
 | `dd71bbb` | fix: crate hover feedback wiring + laser swap typing, expand unit coverage (the "tests green but nothing in app" bug class: hover was never called from the tick; +56 tests). |
@@ -65,6 +65,14 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   white/emissive 0 (no tint, no hover glow); label glow + lift intact.
 - **Labels (f1dc183)**: 512×160 canvas, 90.1% parchment / 9.04% ink / 0%
   saturated color, title only, centered, 0.32×0.10 m plane.
+- **Beam wall stop (957677f)**: unit test on the real stage environment —
+  aiming at a wall section off the doorway axis hits at <4 m instead of the
+  full 9 m range. Door leaf blocks too.
+- **Shadow re-bake (957677f)**: `roomBoxes.update()` reports motion; the tick
+  calls `requestShadowUpdate()` on those frames, so crate shadows follow the
+  lift. At rest no re-bakes (perf preserved).
+- **HUD prompts (957677f)**: crate hint and paper prompt both sit at
+  `bottom: 8%` (BoxHint.vue / InteractionPrompt.vue).
 - Click / E on hovered crate opens BoxReader with the project's lines.
 
 ## Known limitations / not done
