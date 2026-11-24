@@ -53,11 +53,13 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: commit `957677f` (master), 2026-11-20, working tree clean.
-- 242 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-11-20, latest fix commit (flashlight toggle gated while
+  the laser is equipped).
+- 245 unit tests passing / 30 files. Build green. 49 pre-existing typecheck errors.
 - Latest: the three user-reported issues (laser alignment, crate z-fighting +
   tint, label redesign) are FIXED, plus follow-ups (beam stops on the door
   wall, crate shadows re-bake while lifting, crate hint aligned with the paper
-  prompt) — details in `05-pending-work.md`.
+  prompt, no flashlight switch sound on empty-space clicks in the room) —
+  details in `05-pending-work.md`.
 - Next: the on-hold audit items in `05-pending-work.md` (do not start without
   the user asking).

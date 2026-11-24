@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: commit `957677f`, 2026-11-20.
+Last verified: 2026-11-20 (latest: flashlight toggle gating while the laser is equipped).
 
 ## Git
 
@@ -15,6 +15,7 @@ Last verified: commit `957677f`, 2026-11-20.
 
 | Commit | Subject |
 |---|---|
+| *(this commit)* | fix: flashlight toggle inert while the laser is equipped (no switch sound on empty-space clicks / F in the archive room) |
 | `957677f` | fix: beam stops on corridor shell, crate shadows re-bake while lifting, crate hint aligned with paper prompt |
 | `f1dc183` | fix: laser barrel in world space, untinted crates without coplanar faces, compact labels. All three user-reported issues fixed + verified (doc 05). |
 | `b8df0ef` | fix: laser alignment, beam rendering and crate/label redesign. ⚠️ The re-measured barrel/aperture constants landed in the WRONG coordinate space (node-local vs world) — root cause + corrected values in doc 04. |
@@ -36,9 +37,9 @@ Last verified: commit `957677f`, 2026-11-20.
 | `e7d6d2e` | chore: reconcile lockfile after dropping rolldown binding |
 | `4b94ace` | chore: initial commit — restore point before Phase 0 cleanup |
 
-## Health metrics (measured at f1dc183)
+## Health metrics (measured at the latest commit)
 
-- `npm test`: **240 passing / 33 files**, 0 failures.
+- `npm test`: **245 passing / 30 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -73,6 +74,9 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   lift. At rest no re-bakes (perf preserved).
 - **HUD prompts (957677f)**: crate hint and paper prompt both sit at
   `bottom: 8%` (BoxHint.vue / InteractionPrompt.vue).
+- **Flashlight toggle gating (this commit)**: empty-space clicks and F are
+  inert while the laser is equipped — no switch sound in the archive room.
+  Regression: tests/unit/player/controls.test.ts.
 - Click / E on hovered crate opens BoxReader with the project's lines.
 
 ## Known limitations / not done

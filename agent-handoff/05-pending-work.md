@@ -5,7 +5,21 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: commit `957677f`, 2026-11-20.
+Last verified: 2026-11-20 (fix: flashlight toggle gated while the laser is equipped).
+
+## DONE — flashlight switch sound in the archive room (this commit, 2026-11-20)
+
+- **Symptom**: with the laser equipped, a left-click on empty space played the
+  flashlight's on/off switch sound (and F did the same) — the holstered
+  flashlight was being toggled invisibly.
+- **Cause**: `usePlayerControls.onPointerDown` fell through to
+  `toggleFlashlight()` when the click hit no crate, and the KeyF handler
+  toggled unconditionally. `toggleFlashlight()` always plays the switch sound.
+- **Fix**: both paths now call `flashlightInHand()` (false while
+  `laser.equipped`); empty-space clicks and F are inert in the room. Exiting
+  the room re-enables them the moment the laser is unequipped.
+- **Test**: `tests/unit/player/controls.test.ts` (3 cases: equipped click is
+  inert, unequipped click toggles, F gated the same way).
 
 ## DONE — follow-up fixes (commit `957677f`, 2026-11-20)
 
@@ -84,8 +98,11 @@ commands.
 3. **Placeholder tests**: tests/unit/spatial/laserRoom.test.ts still has
    `void beam` no-assertion placeholders (the old body-emissive test was
    replaced in f1dc183) — remove or strengthen.
-4. **Reader UX**: close button unreachable while pointer-locked; clicking in
-   the room without aiming at a crate falls through to toggleFlashlight().
+4. **Reader UX**: empty-space click fallthrough — FIXED (flashlight toggle
+   now gated while the laser is equipped; see DONE above). Remaining: the
+   reader's close button is unreachable while pointer-locked — the panel
+   closes with E or another click instead; decide whether to surface the
+   cursor or drop the button.
 5. **Bake freezes crate CHILD meshes**: raycast matrices lag the visual by the
    6 cm lift. Acceptable today; if lift grows, flag children dynamic too.
 6. **renderer.info.autoReset**: composer makes info show only the final pass

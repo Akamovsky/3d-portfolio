@@ -64,6 +64,10 @@ lamp must request a re-bake the same way, or its shadow freezes in place
   unmounted (only intensity toggles); device meshes mount/unmount via the rig.
 - `scheduleMount(camera, delay)` stages the re-mount after the laser settles.
 - Brightness steps via store (0.35–2); lens emissive blooms in the composer.
+- **Input gating**: while the laser is equipped the flashlight is holstered, so
+  its toggles are dead — empty-space left-clicks and F are ignored
+  (`flashlightInHand()` in usePlayerControls.ts). Otherwise a click in the
+  room flipped the invisible flashlight and played its switch sound.
 
 ## Laser pointer rig (player/createLaserPointer.ts)
 

@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  240 tests / 33 files at last verify. Fast; run after every change.
+  245 tests / 30 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing

@@ -29,6 +29,15 @@ export function usePlayerControls(
 ): void {
   let attached = false
 
+  /**
+   * The flashlight is holstered while the laser is in hand — its toggle
+   * (left-click on empty space, or F) must be dead then: no invisible state
+   * flip and, most importantly, no switch click sounding in the archive room.
+   */
+  function flashlightInHand(): boolean {
+    return !instance.value?.laser.equipped
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     resumeAudio()
 
@@ -44,6 +53,7 @@ export function usePlayerControls(
 
     if (event.code === 'KeyF' && !event.repeat) {
       if (document.pointerLockElement !== target.value) return
+      if (!flashlightInHand()) return
       const { paper } = useInteractionState()
       if (paper.value === 'held') return
       toggleFlashlight()
@@ -113,6 +123,11 @@ export function usePlayerControls(
       openBoxReader(hovered.value)
       return
     }
+
+    // Empty-space click: with the laser equipped the flashlight is holstered,
+    // so this click must be silent and inert (it used to toggle the invisible
+    // flashlight and play its switch sound in the archive room).
+    if (!flashlightInHand()) return
 
     toggleFlashlight()
   }
