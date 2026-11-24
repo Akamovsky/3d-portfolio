@@ -1,0 +1,78 @@
+# 03 — Current State (git, health, verified behavior)
+
+> ⚠️ MANDATORY: This file must be updated whenever the codebase changes
+> (every commit changes the git state; test/typecheck/build counts must be
+> re-measured, not guessed). Update the "Last verified" line in the same
+> commit as the change. See README.md.
+
+Last verified: commit `f1dc183`, 2026-11-20.
+
+## Git
+
+- Branch: `master`. **No remote configured** — commits are local only.
+- Working tree: clean at last verify (except the untracked `agent-handoff/`
+  folder itself, until it is committed).
+- Full history (newest first, actual `git log` subjects):
+
+| Commit | Subject |
+|---|---|
+| `f1dc183` | fix: laser barrel in world space, untinted crates without coplanar faces, compact labels. All three user-reported issues fixed + verified (doc 05). |
+| `b8df0ef` | fix: laser alignment, beam rendering and crate/label redesign. ⚠️ The re-measured barrel/aperture constants landed in the WRONG coordinate space (node-local vs world) — root cause + corrected values in doc 04. |
+| `dd71bbb` | fix: crate hover feedback wiring + laser swap typing, expand unit coverage (the "tests green but nothing in app" bug class: hover was never called from the tick; +56 tests). |
+| `40f4dbd` | fix: crates from the projects dataset, tight side-by-side row + restore lost laser wiring |
+| `5dcbee6` | feat: laser pointer swap + interactive archive crates in the bright room |
+| `75aa7d0` | fix: room light gate rides the door state (synced reveal at the doorway) |
+| `357dbcc` | fix: section unload timed to the leaf seal, not the close trigger |
+| `e7da3b7` | feat: matte wood finish + vintage knob set for the hall door |
+| `f70d1bf` | fix: door leaf clipped through down-shifted header + snappier swing |
+| `03921e9` | fix: paper pickup frozen by static bake + door trigger hysteresis (FPS) |
+| `d5bcc08` | feat: dynamic section streaming with occlusion-gated GPU unloading |
+| `9f4d9a6` | feat: far-door bright room + procedural door + perf shadow passes |
+| `cac80f2` | feat: swap in optimized GLB flashlight + vintage incandescent lighting |
+| `463e2c8` | fix: TV frame invisible (metalness, not colour) and redundant light behind frames |
+| `e0959ee` | fix: restore 4 fluorescent segment lights and make the TV frame visible |
+| `862609e` | perf: cut light budget 15->9 and fix desk proximity frame drop |
+| `c445bc6` | perf: stop preloading 1.3MB of unused Draco decoder |
+| `e7d6d2e` | chore: reconcile lockfile after dropping rolldown binding |
+| `4b94ace` | chore: initial commit — restore point before Phase 0 cleanup |
+
+## Health metrics (measured at f1dc183)
+
+- `npm test`: **240 passing / 33 files**, 0 failures.
+- `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
+- `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
+  `npm run build` does not typecheck, so these don't block builds):
+  - 29 × `createWindows.ts` — strict indexed-access (`noUncheckedIndexedAccess`)
+    on array/record lookups.
+  - 9 × `process` references — need `@types/node` or migration to `import.meta.env`.
+  - 11 × possibly-undefined strict-null issues scattered.
+  - Fixing these is on-hold item 1 (doc 05). Do not "fix" them incidentally
+    inside unrelated commits.
+
+## Runtime-verified behaviors (headless Chromium walkthrough, 2026-11-20)
+
+Verified end-to-end in the built app (see doc 06 for the recipe):
+- Spawn → corridor walk → bend → window gallery → hall door opens on approach.
+- Flashlight ON at spawn; brightness steps work; lens blooms.
+- Room boundary crossing: flashlight unmounts, laser equips (and reverse on
+  exit, staged so they never overlap). Click SFX plays on swap.
+- Laser beam renders tip→target in world space; dot lands on crate faces.
+- **Laser alignment (f1dc183)**: verified numerically in-page against the real
+  GLB — nozzle maps exactly to (0,0,−1), tip on the barrel axis (0.7 mm),
+  det +1 — and by pixel audit: the beam runs from the device's lens to the
+  crosshair, no detached beam.
+- **Crates (f1dc183)**: 0 coplanar face pairs on the real built rig; body
+  white/emissive 0 (no tint, no hover glow); label glow + lift intact.
+- **Labels (f1dc183)**: 512×160 canvas, 90.1% parchment / 9.04% ink / 0%
+  saturated color, title only, centered, 0.32×0.10 m plane.
+- Click / E on hovered crate opens BoxReader with the project's lines.
+
+## Known limitations / not done
+
+- No remote, no CI, no Playwright/e2e suite (unit tests only; tick wiring is
+  covered by hand-mimic tests, not real-frame tests — on-hold item 2).
+- Headless rendering runs on SwiftShader at 2–5 FPS (environmental, not an app
+  bug); dt clamps to 0.05 so simulation runs ~15% realtime in headless walks.
+- `renderer.info` stats are misleading under the composer (on-hold item 6).
+- Placeholder assertions in `tests/unit/spatial/laserRoom.test.ts`
+  (`void beam`, no expectations) — on-hold item 3.

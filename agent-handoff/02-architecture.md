@@ -1,0 +1,120 @@
+# 02 — Architecture & Conventions
+
+> ⚠️ MANDATORY: This file must be updated whenever the codebase changes in ways
+> that affect it (new systems, changed wiring, new conventions, renamed files).
+> Update the "Last verified" line in the same commit as the change. See README.md.
+
+Last verified: commit `b8df0ef`, 2026-11-20.
+
+## Entry chain
+
+`app.vue` → `components/three/ThreeCanvas.vue` (hosts the WebGL canvas + HUD
+overlays) → `composables/useThreeScene.ts` (creates renderer/scene/camera/
+composer/lights/environment/player rigs; owns the frame tick and disposal) +
+`composables/usePlayerControls.ts` (input). Pinia stores bridge 3D state ↔ Vue
+HUD (flashlightState, boxReader, interactionState, neonState, rendererState).
+
+## The tick (useThreeScene.ts) — the single wiring point
+
+Per frame, roughly in order:
+1. Player movement/look/collision (`createPlayer` + `body.ts` + `collision.ts`).
+2. Flashlight brightness from store; `flashlight.update(enabled ? 'on':'off', …)`.
+3. **Device XOR swap**: `insideRoom = player.body.x < environment.room.roomEnterX`.
+   On boundary crossing (edge-triggered, plays click SFX):
+   - entering: `flashlight.unmount()` + `laser.setEquipped(true)`
+   - exiting: `laser.setEquipped(false)` + `flashlight.scheduleMount(camera, 1.6)`
+     (delay > laser's full settle time, so the devices never overlap)
+   - `flashlight.setHolstered(insideRoom)` every frame.
+4. `const aim = laser.update(dt, camera, laserTargets)` — returns the hovered
+   crate index (or null) from the beam's raycast.
+5. `environment.roomBoxes.setHovered(aim?.boxIndex ?? null)` + `roomBoxes.update(dt)`.
+6. Interaction (E / click) → paper inspection or crate reader (stores).
+7. Composer render (bloom on emissives, then tone-map to sRGB).
+
+**Convention that causes silent bugs:** rig-level unit tests drive rigs
+directly and hand-mimic the tick; they do NOT catch missing call sites in
+`useThreeScene.tick`. When a feature "tests green but does nothing in app",
+grep the tick for the rig's update/setters FIRST. (This exact bug class was
+fixed in dd71bbb: crate hover was never wired.)
+
+## Static bake & the `userData.dynamic` convention
+
+`createStageEnvironment` bakes static geometry: it sets
+`matrixAutoUpdate = false` on static objects (and freezes their world matrices)
+to save per-frame matrix work, and streams/dedupes where possible.
+
+**Anything that MOVES must set `userData.dynamic = true`** or the bake freezes
+it. Current compliers: hall-door pivot, TV cart, paper, crate groups.
+Caveat: the bake skips the flagged object but STILL freezes its CHILDREN —
+child raycast matrices lag a lifted group by the lift height (currently 6 cm;
+acceptable today, see on-hold item 5 in doc 05).
+
+## Flashlight rig (player/flashlight.ts)
+
+- Spotlight `lightGroup` is added to the camera ONCE at init and never
+  unmounted (only intensity toggles); device meshes mount/unmount via the rig.
+- `scheduleMount(camera, delay)` stages the re-mount after the laser settles.
+- Brightness steps via store (0.35–2); lens emissive blooms in the composer.
+
+## Laser pointer rig (player/createLaserPointer.ts)
+
+- Viewmodel: `laser_pointer.glb` loaded with GLTFLoader (+meshopt/DRACO),
+  normalized: `scale = DEVICE_LENGTH(0.17) / rawLength`, centered by bbox
+  center, rotated so the barrel aims down -Z. **All constants must be in
+  gltf.scene WORLD space (full node hierarchy), NOT node-local space —
+  see doc 04 for the verified measurements and the current mismatch bug.**
+- `group` is parented to the camera at the laser hand offset; equip animation
+  raises it from EQUIP_DROP 0.34 below over EQUIP_DELAY 0.28 s.
+- Aiming per frame: `tipAnchor.getWorldPosition(tip)` → raycast from camera
+  through screen center against `laserTargets` (crate bodies + room shell) →
+  `end` = hit point (or tip + forward * BEAM_RANGE 9) → orient the device so
+  its barrel axis points tip→end (lookAt matrix converted to camera-local
+  quaternion), plus a small residual "raise" tilt (+0.10 rad — re-evaluate
+  when fixing alignment, doc 05).
+- **Beam + dot live in WORLD space**: `beamGroup` is added to the scene (not
+  the camera) at init; beam mesh spans tip→end, dot sits at the hit. This is
+  why the beam stays glued to world targets while the camera moves.
+- `update()` returns `{ boxIndex } | null` for crate hover.
+
+## Crate rig (objects/createRoomBoxes.ts)
+
+- One group per project (`archive-crate-i`, `userData.dynamic = true`),
+  positioned along the west wall: x = bounds.xWest + 0.62, z centered run with
+  pitch = CRATE_D + CRATE_GAP (0.70).
+- Each crate: body mesh (raycast target, `userData.boxIndex`), overhanging lid,
+  4 corner posts, dark backing plate + paper label plane on the +x face.
+- `update(dt)`: damped `hover01` (λ=9) drives the label emissive (0.32→1.15)
+  and the group lift (0→0.06 m). **No body glow, ever**: the crate body is
+  plain untinted wood (white multiplier, emissive black, intensity 0) — hover
+  feedback is the label glow + lift only.
+- Procedural textures: seeded mulberry32 wood grain (512²), label canvas
+  512×160 drawing ONLY the project title in a semibold system sans-serif
+  (shrink-to-fit, centered), anisotropy 8. No accent bar / archive number.
+- Geometry rule (hard-won): **never leave two faces coplanar** — flush lid and
+  flush posts caused z-fighting. Lid is embedded 1 mm into the body, posts are
+  5 mm proud. Any new trim piece must respect this.
+
+## Other systems (brief)
+
+- `createWindows` + `windowLayout`: gallery windows with per-item title
+  textures; the source of most pre-existing typecheck errors (doc 03).
+- `createHallDoor`: proximity-triggered pivot door (dynamic-flagged).
+- `createPaper` + `createInspectionLight`: desk paper inspection pose + warm
+  reading light; interaction gated by range 2.2 m + aim tolerance 14°.
+- `createNeon`: two arrow signs with faint red glow lights; neonState store.
+- `createStarfield`, `createPictureFrames`: corridor dressing.
+- `createComposer`: bloom pass + tone mapping; `renderer.info` only shows the
+  final pass (calls=1) unless `autoReset=false` (on-hold item 6, doc 05).
+- `createDracoLoader`: note three's DRACOLoader exposes `decoderPaths.{js,wasm}`
+  (not `decoderPath`).
+
+## Test architecture
+
+- `tests/unit/**` mirrors app structure; vitest + jsdom; alias `~` → `app/`
+  via vitest.config.ts. Test files sit OUTSIDE the Nuxt tsconfig, so LSP
+  errors about `~` imports in tests are noise, not real.
+- jsdom here has NO canvas 2d/WebGL and no usable localStorage: texture
+  generators guard `if (ctx)`; rigs use a VITEST proxy mesh; modules reading
+  localStorage at load need `vi.hoisted` stubs (pattern: tests/unit/audio/mute.test.ts).
+- Rig tests assert both the rig behavior AND the bake/dynamic contract
+  (e.g. crateHover.test.ts pins the dynamic flag and the lift).

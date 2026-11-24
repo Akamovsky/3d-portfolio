@@ -1,0 +1,95 @@
+# 06 — Verification Workflow (build, test, headless visual checks)
+
+> ⚠️ MANDATORY: This file must be updated whenever the codebase or environment
+> changes in ways that affect verification (commands, ports, hooks, test
+> conventions, browser quirks). Update the "Last verified" line in the same
+> commit as the change. See README.md.
+
+Last verified: commit `b8df0ef`, 2026-11-20.
+
+All commands run from the project root (quote the path — it contains spaces):
+`cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
+
+## Unit tests
+
+- `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
+  240 tests / 33 files at last verify. Fast; run after every change.
+- jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
+  experimental warning). Texture generators guard `if (ctx)`; rigs use a
+  VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing
+  modules that read it at load (pattern: tests/unit/audio/mute.test.ts).
+- Test files live outside the Nuxt tsconfig → LSP errors about `~` imports in
+  tests are noise.
+- Rig tests drive rigs directly and hand-mimic the tick; they do NOT prove
+  the tick calls the rig. After wiring changes, grep useThreeScene.ts.
+
+## Type gate
+
+- `npx nuxi typecheck` — 49 pre-existing errors (breakdown in doc 03).
+  `npm run build` does NOT typecheck. Compare error COUNT against the
+  baseline; don't chase pre-existing errors inside unrelated work.
+
+## Build & serve
+
+```bash
+npm run build
+PORT=3111 node .output/server/index.mjs
+```
+
+- **RESTART the server after EVERY rebuild.** Nitro caches the asset manifest
+  at startup; otherwise the new hashed entry JS 404s — the page loads with an
+  empty body and NO console error (very confusing).
+- Nuxt SPA: index.html is NOT in .output/public (nitro generates it) — a plain
+  static file server shows a directory listing. Always use nitro.
+
+## Headless browser verification (browser_exec / Chromium)
+
+Environment quirks:
+- Renders via SwiftShader at 2–5 FPS — environmental, NOT an app bug. dt
+  clamps to 0.05, so sim runs ~15% realtime; hold movement keys longer.
+- Keep each browser call under ~50 s or the daemon websocket dies; persist
+  walk state (position/yaw) between calls instead of re-walking.
+- Pointer lock needs a TRUSTED click: `cdp('Input.dispatchMouseEvent', …)`
+  pressed+released at canvas center. Synthetic JS clicks are rejected.
+- Steer with cdp `mouseMoved` steps; events coalesce — verify the resulting
+  yaw/position, don't assume exact deltas.
+
+Walking route (from spawn to the crates):
+1. Spawn (x 0, z 8.2), faces −z (yaw≈0; forward = (−sin yaw, −cos yaw)).
+2. Sprint W to z ≈ −8.9 (the bend).
+3. Steer left ~712 px of mouse movement (yaw −= movementX * 0.0021) to face
+   −x; sprint to x ≈ −21.4 (end wall).
+4. Strafe to the doorway z ≈ −7.33 ± 0.6 (at yaw 90°: A = +z, D = −z).
+5. Enter the room (crosses roomEnterX → device swap); crates at x ≈ −27.8.
+
+Diagnostics hook: `window.__THREE_GAME_DIAGNOSTICS__` exposes frame/player/
+state (NOT the scene). For scene inspection, hook the GameEngine chunk via
+dynamic import. `renderer.info` shows only the composer's final pass
+(calls=1) unless autoReset=false.
+
+Visual checks: `capture_screenshot()` → `vision_analyze` on the saved path.
+For the laser fix: verify the beam emerges from the lens disc at several aim
+angles; for crates: verify no shimmering faces (z-fighting), neutral wood
+color, compact clean labels.
+
+Standalone three.js debug pages (if needed): three.module.js re-exports
+three.core.js — copy BOTH. Chrome's per-document module map caches failed
+imports: after fixing a missing dep, navigate fresh (query-busting the parent
+does not refresh its bare-URL deps).
+
+## GLB asset measurements
+
+`node agent-handoff/scripts/laser_measure.mjs` — decodes laser_pointer.glb
+(meshopt) and prints hierarchy, bboxes, axes, lens plane in both coordinate
+spaces, and compares against the code constants. Details + current numbers:
+doc 04. Re-run after any asset or loader change.
+
+## Commit checklist
+
+1. `npm test` green (update tests whose contracts you changed).
+2. `npm run build` green; typecheck error count ≤ baseline (49).
+3. Visual verification for anything user-visible (recipe above).
+4. Update affected agent-handoff docs + their "Last verified" lines —
+   MANDATORY, same commit (README.md rule).
+5. Commit locally with a focused message (no remote configured).
+6. Report to the user: what changed, file paths, exact commands to re-test.
