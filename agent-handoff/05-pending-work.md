@@ -5,9 +5,39 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-20 (fix: flashlight toggle gated while the laser is equipped).
+Last verified: 2026-11-21 (fix: door-approach FPS drop — shadow re-bake policy).
 
-## DONE — flashlight switch sound in the archive room (this commit, 2026-11-20)
+## DONE — door-approach FPS drop (this commit, 2026-11-21)
+
+- **Symptom**: FPS collapsed to ~25 whenever the player approached/passed the
+  door (60 elsewhere).
+- **Root cause**: the room lamp's cube-shadow re-bake (six depth passes over
+  every caster) was requested on EVERY frame of the door swing (~90 bakes per
+  swing in the original design; ~15 with the interim 10 Hz throttle). Each
+  bake costs 20-40 ms on a real GPU, so the whole approach ran at bake-frame
+  speed — measured: bake frames were the only 200-500 ms outliers in
+  long-task traces; ordinary door frames cost ~30% more only.
+- **Also found**: (a) the door area paid a cold shader-compile/texture-upload
+  stall at the trigger (the door fills the screen exactly then, but the
+  warm-up only covered the room view); (b) the section-change handler
+  requested an extra bake at the trigger, and the room section was disposed
+  while hidden so its reveal re-uploaded synchronously.
+- **Fix (all in this commit)**:
+  1. Shadow re-bakes now fire ONLY on settle: exactly one per door swing
+     (+ one per swing when it closes). Never during the swing.
+  2. Crate hover bakes at 4 Hz + settle.
+  3. Section visibility flips no longer request a bake.
+  4. Room lamp shadow camera far 14 → 8 (corridor behind the doorway wall
+     never enters the cube passes).
+  5. Warm-up renders at init for BOTH the doorway and inside-room views.
+  6. Room section `keepResident: true` — hide = visibility only.
+- **Verified**: long-task traces through the doorway no longer show bake
+  storms during the swing (the remaining single tasks are the settle bake and
+  one-off compiles/audio); frame-time medians hold through the doorway.
+- **Trade-off**: during a 0.5s swing the leaf shadow lags until the settle
+  bake — masked by the lamp ramping in lockstep with the door.
+
+## DONE — flashlight switch sound in the archive room (commit `dbda1ff`, 2026-11-20)
 
 - **Symptom**: with the laser equipped, a left-click on empty space played the
   flashlight's on/off switch sound (and F did the same) — the holstered

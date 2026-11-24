@@ -51,12 +51,26 @@ acceptable today, see on-hold item 5 in doc 05).
 
 **Shadow-map policy (same trap, different mechanism):** the bright-room lamp
 is a point light with a CUBE shadow map and `shadow.autoUpdate = false` (baked
-once for perf). It re-bakes only when `room.requestShadowUpdate()` is called —
-which the tick does while the door leaf is mid-swing
-(`hallDoor.swingAnimating`) AND while any crate's hover animation is moving
-(`roomBoxes.update(dt)` returns true). Any NEW moving shadow caster under that
-lamp must request a re-bake the same way, or its shadow freezes in place
-(exactly the bug fixed in 957677f).
+once at load). Its re-bake is THE most expensive frame in the scene (six depth
+passes over every caster), so it fires on a strict budget:
+- **Door leaf: exactly ONE bake when the swing settles** — never during the
+  swing. Re-baking every swing frame was a sustained ~25 FPS through the whole
+  door approach on real GPUs (the "FPS drops at the door" report). A settle
+  bake keeps the leaf's shadow correct without the storm; the lamp's intensity
+  ramps in lockstep with the door, masking the in-swing lag.
+- **Crates: 4 Hz while the lift animates + one settle bake.**
+- **Section visibility flips do NOT re-bake** (visibility doesn't move a
+  caster; the room's casters were always in the map). Baking at the door
+  trigger was a guaranteed stall in the exact frame the door opened.
+- Caster range: shadow camera `far = 8` (~the room's diagonal from the lamp),
+  so the corridor behind the doorway wall never enters the six cube passes.
+
+**Streaming warm-up:** `init()` renders two throwaway frames with ALL sections
+shown (doorway view + inside-room view) while the loading overlay is up, so
+shader compiles and texture uploads happen at load, not at the first door
+reveal. The ROOM section also uses `keepResident: true` (hide = visibility
+only, no GPU dispose) — its reveal happens in front of the player, so it must
+never pay a synchronous re-upload.
 
 ## Flashlight rig (player/flashlight.ts)
 

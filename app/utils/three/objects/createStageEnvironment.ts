@@ -165,7 +165,12 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     'alphaMap'
   ] as const
 
-  function makeSection(group: THREE.Group, boxes: CollisionBox[]): StageSection {
+  function makeSection(
+    group: THREE.Group,
+    boxes: CollisionBox[],
+    options: { keepResident?: boolean } = {}
+  ): StageSection {
+    const keepResident = options.keepResident === true
     let shown = true
     return {
       group,
@@ -191,6 +196,11 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
           const mesh = obj as THREE.Mesh
           if (!mesh.isMesh) return
           mesh.visible = false
+          // keepResident: visibility-only hide. Disposing here made the first
+          // door-approach pay a synchronous GPU re-upload (a measured stall
+          // in the frame the doorway opened) — the room is small, so keeping
+          // its buffers resident is the better trade.
+          if (keepResident) return
           mesh.geometry.dispose()
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
           for (const mat of mats as THREE.MeshStandardMaterial[]) {
@@ -207,7 +217,10 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     hall1Deep: makeSection(hall1DeepGroup, sectionBoxes.hall1Deep),
     hall1Vista: makeSection(hall1VistaGroup, sectionBoxes.hall1Vista),
     hall2: makeSection(hall2Group, sectionBoxes.hall2),
-    room: makeSection(roomGroup, sectionBoxes.room)
+    // The room is visible the moment the door swings — the player is already
+    // at the threshold. Keep its GPU buffers resident so the reveal is a
+    // visibility flip, never a synchronous re-upload in front of the player.
+    room: makeSection(roomGroup, sectionBoxes.room, { keepResident: true })
   }
 
   // Static bake AFTER sectioning (all containers included).
@@ -283,8 +296,10 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
       }
       masterBoxes.length = 0
       masterBoxes.push(...next)
-      // Section changes alter the room lamp's shadow content near the doorway.
-      room.requestShadowUpdate()
+      // NO shadow re-bake here: visibility flips do not move any caster (the
+      // room's casters were always in the lamp's map), and the cube re-bake
+      // is the most expensive frame in the scene — requesting it at the door
+      // trigger was a guaranteed stall exactly when the player opens the door.
     }
   }
 

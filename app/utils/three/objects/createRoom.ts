@@ -498,7 +498,11 @@ export function createRoom(): RoomBuild {
   roomLamp.castShadow = true
   roomLamp.shadow.mapSize.set(512, 512)
   roomLamp.shadow.camera.near = 0.3
-  roomLamp.shadow.camera.far = 14
+  // far 8, not 14: the room's far corner sits ~5.4m from the lamp, so every
+  // wall/leaf/crate that must cast for containment is inside 8m. The old 14
+  // pulled ~6m of corridor geometry BEHIND the doorway wall into all six cube
+  // passes — pure waste on every re-bake (the door-approach FPS drop).
+  roomLamp.shadow.camera.far = 8
   roomLamp.shadow.normalBias = 0.02
   roomLamp.shadow.bias = -0.0002
   roomLamp.shadow.camera.updateProjectionMatrix()

@@ -60,6 +60,12 @@ export function useThreeScene() {
   let fpsFrames = 0
   let fpsElapsed = 0
   let lastFpsTime: number | null = null
+  // Room-lamp cube-shadow re-bake policy state. A bake is the single most
+  // expensive frame in the scene (six depth passes), so it fires ONLY on
+  // motion settle — never every frame of a swing.
+  let shadowRebakeCooldown = 0
+  let doorSwingPrev = false
+  let cratesPrev = false
 
   function applyCurrentPixelRatio() {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
@@ -76,6 +82,33 @@ export function useThreeScene() {
     instance.value.post.setSize(width, height)
     updateCameraAspect(instance.value.camera, width, height)
     setViewport({ width, height })
+  }
+
+  /**
+   * Room-lamp shadow re-bake policy. A cube re-bake is the most expensive
+   * frame in the scene (six depth passes over every caster), so:
+   *  - the door leaf gets exactly ONE bake when its swing settles (baking
+   *    during the swing turned the whole approach into ~25 FPS on real GPUs);
+   *  - a lifting crate gets a low-rate trail (4 Hz) so its shadow follows,
+   *    plus one final bake at settle.
+   * Returns nothing; holds only the cooldown/transition state above.
+   */
+  function updateRoomShadow(dt: number, doorSwinging: boolean, cratesAnimating: boolean): void {
+    const ctx = instance.value
+    if (!ctx) return
+    const request = (): void => ctx.environment.room.requestShadowUpdate()
+    if (doorSwingPrev && !doorSwinging) request()
+    shadowRebakeCooldown = Math.max(0, shadowRebakeCooldown - dt)
+    if (cratesAnimating) {
+      if (shadowRebakeCooldown === 0) {
+        request()
+        shadowRebakeCooldown = 0.25 // 4 Hz
+      }
+    } else if (cratesPrev) {
+      request()
+    }
+    doorSwingPrev = doorSwinging
+    cratesPrev = cratesAnimating
   }
 
   function tick(time: number) {
@@ -148,11 +181,8 @@ export function useThreeScene() {
       ctx.player.body.x,
       paperStore.paper.value === 'onDesk'
     )
-    // The room lamp's shadow bakes once (autoUpdate off) — re-bake only while
-    // the door leaf is mid-swing (the one moving shadow caster in its range).
-    if (ctx.environment.hallDoor.swingAnimating) {
-      ctx.environment.room.requestShadowUpdate()
-    }
+    // Shadow re-bakes for the room lamp are throttled by requestShadowRebake()
+    // below (the door swing alone would request one every frame otherwise).
 
     // STRICT XOR swap at the room boundary: entering the room REMOVES the
     // flashlight from the scene graph and mounts the laser; exiting lowers
@@ -176,12 +206,11 @@ export function useThreeScene() {
     // above is a separate store path — without these two calls the crates
     // themselves never react to the beam.
     ctx.environment.roomBoxes.setHovered(aim?.boxIndex ?? null)
-    // The room lamp's shadow map bakes once (autoUpdate off): while a crate
-    // is mid-lift or mid-settle its shadow must follow the motion, so request
-    // a re-bake every frame the hover animation is still moving.
-    if (ctx.environment.roomBoxes.update(dt)) {
-      ctx.environment.room.requestShadowUpdate()
-    }
+    const cratesAnimating = ctx.environment.roomBoxes.update(dt)
+    // Moving casters under the room lamp: the door leaf and/or a crate
+    // mid-lift. Bake on settle only (see updateRoomShadow) — a per-frame or
+    // even 10 Hz cube re-bake was the severe FPS drop at the door.
+    updateRoomShadow(dt, ctx.environment.hallDoor.swingAnimating, cratesAnimating)
 
     ctx.environment.starfield.update(elapsed)
 
@@ -267,6 +296,28 @@ export function useThreeScene() {
 
       handleResize()
       applyCurrentPixelRatio()
+
+      // Warm-up renders with every streamed section visible, while the
+      // loading overlay is still up. Shader programs compile and section
+      // textures upload HERE — not in the frame the player first opens the
+      // door (measured as a ~0.5s stall at the trigger; the door fills the
+      // whole screen exactly then, so BOTH views must be warmed).
+      // The player rig re-poses the camera on the first tick, so none of
+      // this is visible on screen.
+      for (const section of Object.values(environment.sections)) section.show()
+      const b = environment.room.bounds
+      const roomMidX = (b.xWest + b.xEast) / 2
+      const roomMidZ = (b.zMin + b.zMax) / 2
+      // (a) doorway approach — door leaf, jambs, casing, doorway wall
+      camera.position.set(b.xEast + 2.2, 1.65, roomMidZ)
+      camera.lookAt(b.xEast - 1, 1.3, roomMidZ)
+      camera.updateMatrixWorld(true)
+      post.composer.render(0)
+      // (b) inside the room — shell, crates, labels, ceiling panel
+      camera.position.set(roomMidX + 2.6, 1.65, roomMidZ)
+      camera.lookAt(roomMidX - 1.5, 1.1, roomMidZ)
+      camera.updateMatrixWorld(true)
+      post.composer.render(0)
 
       resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(container)

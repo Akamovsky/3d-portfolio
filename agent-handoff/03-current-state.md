@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-11-20 (latest: flashlight toggle gating while the laser is equipped).
+Last verified: 2026-11-21 (latest: door-approach FPS fix — shadow re-bake policy).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-11-20 (latest: flashlight toggle gating while the laser is e
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: flashlight toggle inert while the laser is equipped (no switch sound on empty-space clicks / F in the archive room) |
+| *(this commit)* | fix: door-approach FPS drop — settle-only room shadow re-bakes, no trigger bake, warmer init, resident room section |
+| `dbda1ff` | fix: flashlight toggle inert while the laser is equipped — no switch sound in the archive room |
 | `957677f` | fix: beam stops on corridor shell, crate shadows re-bake while lifting, crate hint aligned with paper prompt |
 | `f1dc183` | fix: laser barrel in world space, untinted crates without coplanar faces, compact labels. All three user-reported issues fixed + verified (doc 05). |
 | `b8df0ef` | fix: laser alignment, beam rendering and crate/label redesign. ⚠️ The re-measured barrel/aperture constants landed in the WRONG coordinate space (node-local vs world) — root cause + corrected values in doc 04. |
@@ -74,9 +75,14 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   lift. At rest no re-bakes (perf preserved).
 - **HUD prompts (957677f)**: crate hint and paper prompt both sit at
   `bottom: 8%` (BoxHint.vue / InteractionPrompt.vue).
-- **Flashlight toggle gating (this commit)**: empty-space clicks and F are
+- **Flashlight toggle gating (dbda1ff)**: empty-space clicks and F are
   inert while the laser is equipped — no switch sound in the archive room.
   Regression: tests/unit/player/controls.test.ts.
+- **Door-approach FPS (this commit)**: the room lamp's cube shadow re-bakes
+  only when the door swing settles (never during it), crate hover at 4 Hz,
+  no bake at section flips; shadow far 8; two warm-up renders at init (doorway
+  + room); room section stays GPU-resident. Long-task traces through the
+  doorway show no bake storms during the swing.
 - Click / E on hovered crate opens BoxReader with the project's lines.
 
 ## Known limitations / not done
