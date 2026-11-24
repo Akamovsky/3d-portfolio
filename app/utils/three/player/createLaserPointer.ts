@@ -40,16 +40,18 @@ const EQUIP_DROP = 0.34
 /** Swap staging: the pointer rises only after the flashlight finished dropping. */
 const EQUIP_DELAY = 0.28
 /**
- * Measured from the GLB's decoded vertex data (meshopt + quantized): the
- * barrel is NOT axis-aligned — it runs ~27° off the model's X axis, and the
- * NOZZLE is the -X end (the +X end is the flat tail cap with the button).
- * Mapping the bbox's longest axis onto the beam (the old approach) left the
- * pointer flipped AND tilted 27° away from the beam. This is the barrel
- * axis pointing toward the TAIL, in model space.
+ * Measured from the GLB's decoded vertex data (meshopt + quantized), in
+ * gltf.scene WORLD space — the FULL node hierarchy, including the Sketchfab
+ * wrapper's −90° X rotation and 1.633× scale. Measuring these in the mesh
+ * node's local space left the beam 40.5° off the barrel: node-local ≠ world.
+ * The barrel is NOT axis-aligned (~27° off the model's X axis), nozzle at the
+ * −X end; the +X end is the flat tail cap with the button.
+ * BARREL_AXIS_TO_TAIL points toward the TAIL; nozzle dir = its negation.
+ * See agent-handoff/04-laser-asset-measurements.md before changing these.
  */
-const BARREL_AXIS_TO_TAIL = new THREE.Vector3(1, 0.5084, -0.0527).normalize()
-/** Center of the nozzle aperture, model space (mean of the rim vertices). */
-const NOZZLE_APERTURE = new THREE.Vector3(-1.0427, -0.5049, 0.3248)
+const BARREL_AXIS_TO_TAIL = new THREE.Vector3(0.8901, -0.1178, -0.4403).normalize()
+/** Center of the nozzle aperture rim (21-vertex planar fit), world space. */
+const NOZZLE_APERTURE = new THREE.Vector3(-1.528, 0.5375, 0.7442)
 
 /**
  * Lengthwise brightness mask for the beam cylinders (v=0 at the muzzle,

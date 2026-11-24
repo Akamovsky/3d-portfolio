@@ -39,18 +39,27 @@ describe('room archive boxes', () => {
     rig.dispose()
   })
 
-  it('ramps the hovered crate emissive and clears the others', () => {
+  it('keeps the crate body untinted and unlit — no color, not even on hover', () => {
     const rig = createRoomBoxes(layout)
     rig.setHovered(1)
     for (let i = 0; i < 120; i++) rig.update(0.016)
-    const hoveredMat = rig.boxes[1].mesh.material as THREE.MeshStandardMaterial
-    const idleMat = rig.boxes[0].mesh.material as THREE.MeshStandardMaterial
-    expect(hoveredMat.emissiveIntensity).toBeGreaterThan(0.4)
-    expect(idleMat.emissiveIntensity).toBe(0)
+    // The wood texture alone carries the color: every crate shares a plain
+    // white multiplier (no per-crate tint) and the body never glows — not
+    // even while hovered. Hover feedback is the label glow + lift only.
+    for (const crate of rig.boxes) {
+      const mat = crate.mesh.material as THREE.MeshStandardMaterial
+      expect(mat.color.r).toBe(1)
+      expect(mat.color.g).toBe(1)
+      expect(mat.color.b).toBe(1)
+      expect(mat.emissiveIntensity).toBe(0)
+      expect(mat.emissive.getHex()).toBe(0x000000)
+    }
+    // The label still brightens on hover (lift is pinned in crateHover.test.ts).
+    const labelMat = rig.boxes[1].label.material as THREE.MeshStandardMaterial
+    expect(labelMat.emissiveIntensity).toBeGreaterThan(0.8)
     rig.setHovered(null)
     for (let i = 0; i < 120; i++) rig.update(0.016)
-    // Damped fade-out — near zero is the contract (it snaps only at 0.001).
-    expect(hoveredMat.emissiveIntensity).toBeLessThan(0.01)
+    expect(labelMat.emissiveIntensity).toBeCloseTo(0.32, 2)
     rig.dispose()
   })
 })

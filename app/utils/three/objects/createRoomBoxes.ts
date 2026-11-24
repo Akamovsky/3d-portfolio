@@ -39,7 +39,6 @@ const CRATE_GAP = 0.14
 /** Label glow at rest — high enough to READ in the dim room. */
 const LABEL_BASE = 0.32
 const LABEL_HOVER = 1.15
-const SLAB_HOVER_EMISSIVE = 0.55
 const HOVER_LIFT = 0.06
 /** Texture anisotropy: keeps label text sharp at grazing angles. */
 const TEX_ANISOTROPY = 8
@@ -125,41 +124,30 @@ function makeWoodTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Label plate: bright parchment, the project's accent bar, a LARGE title
- * (shrunk to fit, never truncated) and a small archive number. 1024×256 +
- * anisotropy keeps it legible from across the room.
+ * Label plate: warm parchment with ONLY the project title in a soft, clean
+ * sans-serif — shrink-to-fit, centered, generous padding. No accent bar,
+ * no archive number, no footer: the paper label is the quiet element.
  */
-function makeLabelTexture(title: string, accentColor: string, index: number): THREE.CanvasTexture {
+function makeLabelTexture(title: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 256
+  canvas.width = 512
+  canvas.height = 160
   const ctx = canvas.getContext('2d')
   if (ctx) {
     ctx.fillStyle = '#e8e0cb'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
-    // Accent bar top + hairline bottom.
-    ctx.fillStyle = accentColor
-    ctx.fillRect(0, 0, canvas.width, 16)
-    ctx.globalAlpha = 0.55
-    ctx.fillRect(0, canvas.height - 8, canvas.width, 8)
-    ctx.globalAlpha = 1
-    // Title: shrink-to-fit instead of slicing characters off.
-    ctx.fillStyle = '#241d14'
+    // Soft-ink title, semibold rather than heavy: legible without shouting.
+    ctx.fillStyle = '#2b241b'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    let size = 92
-    ctx.font = `bold ${size}px Georgia, serif`
-    while (ctx.measureText(title).width > canvas.width - 100 && size > 48) {
-      size -= 4
-      ctx.font = `bold ${size}px Georgia, serif`
+    const FONT_STACK = '"Segoe UI", "SF Pro Text", "Helvetica Neue", Arial, sans-serif'
+    let size = 62
+    ctx.font = `600 ${size}px ${FONT_STACK}`
+    while (ctx.measureText(title).width > canvas.width - 64 && size > 28) {
+      size -= 2
+      ctx.font = `600 ${size}px ${FONT_STACK}`
     }
-    ctx.fillText(title, canvas.width / 2, 112)
-    // Archive number footer.
-    ctx.fillStyle = '#6b5f4d'
-    ctx.font = '27px Georgia, serif'
-    const num = String(index + 1).padStart(2, '0')
-    const total = String(projectsConfig.length).padStart(2, '0')
-    ctx.fillText(`A R C H I V E   N o . ${num} / ${total}`, canvas.width / 2, 208)
+    ctx.fillText(title, canvas.width / 2, canvas.height / 2 + 1)
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
@@ -169,10 +157,10 @@ function makeLabelTexture(title: string, accentColor: string, index: number): TH
 
 /**
  * Archive crates in the bright room — ONE PER PROJECT, generated from the
- * projects dataset. Wooden crates (plank bodies, overhanging lid, corner
- * posts) stand side by side along the west wall with a tight, even gap;
- * each label plate carries the project title and its hover/click feedback
- * uses the project's accent color.
+ * projects dataset. Untinted wooden crates (plank bodies, overhanging lid,
+ * corner posts) stand side by side along the west wall with a tight, even
+ * gap; each compact label plate carries ONLY the project title. Hover
+ * feedback = label glow + lift (the body never takes a color).
  */
 export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
   const group = new THREE.Group()
@@ -197,8 +185,8 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
   const crateGeo = new THREE.BoxGeometry(CRATE_W, CRATE_H, CRATE_D)
   const lidGeo = new THREE.BoxGeometry(CRATE_W + 0.04, 0.035, CRATE_D + 0.04)
   const postGeo = new THREE.BoxGeometry(0.034, CRATE_H + 0.035, 0.034)
-  const labelGeo = new THREE.PlaneGeometry(0.46, 0.2)
-  const plateGeo = new THREE.BoxGeometry(0.01, 0.22, 0.48)
+  const labelGeo = new THREE.PlaneGeometry(0.32, 0.1)
+  const plateGeo = new THREE.BoxGeometry(0.01, 0.115, 0.345)
   geometries.push(crateGeo, lidGeo, postGeo, labelGeo, plateGeo)
 
   // Shared lid/post materials (darker wood family).
@@ -226,20 +214,18 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
   for (let i = 0; i < count; i++) {
     const project = projectsConfig[i]
     if (!project) continue
-    const accent = new THREE.Color(project.accentColor)
     const z = runStart + i * pitch
 
-    // Subtle per-crate tone variation — uniform twins read fake.
-    const tint = 0.9 + ((i * 37) % 100) / 100 * 0.16
+    // Untinted wood: the texture alone carries the color — no per-crate
+    // tint, no accent glow. Hover feedback is the label glow + lift only.
     const bodyMaterial = new THREE.MeshStandardMaterial({
       map: woodTexture,
-      color: new THREE.Color(tint, tint * 0.98, tint * 0.95),
+      color: 0xffffff,
       roughness: 0.82,
       metalness: 0.04,
-      emissive: accent.clone().multiplyScalar(0.55),
-      emissiveIntensity: 0 // ramps up when the laser hovers
+      emissiveIntensity: 0 // explicit: the body never glows, hover or not
     })
-    const labelTexture = makeLabelTexture(project.title, project.accentColor, i)
+    const labelTexture = makeLabelTexture(project.title)
     textures.push(labelTexture)
     const labelMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -268,20 +254,23 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     mesh.userData.boxIndex = i
     crateGroup.add(mesh)
 
-    // Overhanging lid, flush on top of the body.
+    // Overhanging lid, EMBEDDED 1 mm into the body top: a flush lid left its
+    // bottom face exactly coplanar with the body's top face (z-fighting).
     const lid = new THREE.Mesh(lidGeo, lidMaterial)
-    lid.position.set(0, CRATE_H + 0.0175, 0)
+    lid.position.set(0, CRATE_H + 0.0175 - 0.001, 0)
     lid.castShadow = true
     lid.receiveShadow = true
     crateGroup.add(lid)
 
-    // Corner posts: full-height reinforcements, classic crate silhouette.
+    // Corner posts: full-height reinforcements, proud by 5 mm. Flush posts
+    // had their outer faces exactly coplanar with the body's side faces —
+    // z-fighting along every vertical edge.
     for (const [bx, bz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
       const post = new THREE.Mesh(postGeo, postMaterial)
       post.position.set(
-        bx * (CRATE_W / 2 - 0.017),
+        bx * (CRATE_W / 2 - 0.012),
         (CRATE_H + 0.035) / 2 - 0.005,
-        bz * (CRATE_D / 2 - 0.017)
+        bz * (CRATE_D / 2 - 0.012)
       )
       post.castShadow = false
       post.receiveShadow = true
@@ -317,8 +306,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     for (const crate of boxes) {
       const target = hovered === crate.index ? 1 : 0
       crate.hover01 = THREE.MathUtils.damp(crate.hover01, target, 9, dt)
-      const slabMat = crate.mesh.material as THREE.MeshStandardMaterial
-      slabMat.emissiveIntensity = SLAB_HOVER_EMISSIVE * crate.hover01
+      // No body glow — the crate reads as raw wood even under the beam.
       const labelMat = crate.label.material as THREE.MeshStandardMaterial
       labelMat.emissiveIntensity =
         LABEL_BASE + (LABEL_HOVER - LABEL_BASE) * crate.hover01
