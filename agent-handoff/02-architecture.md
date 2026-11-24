@@ -26,9 +26,14 @@ Per frame, roughly in order:
      (delay > laser's full settle time, so the devices never overlap)
    - `flashlight.setHolstered(insideRoom)` every frame.
 4. `const aim = laser.update(dt, camera, laserTargets)` — returns the hovered
-   crate index (or null) from the beam's raycast.
-5. `environment.roomBoxes.setHovered(aim?.boxIndex ?? null)` + `roomBoxes.update(dt)`.
-6. Interaction (E / click) → paper inspection or crate reader (stores).
+   crate index AND social-plaque index (either or both null) from the beam's
+   raycast.
+5. Hover stores + 3D feedback:
+   `setBoxHovered(aim?.boxIndex)` + `roomBoxes.setHovered/update(dt)`;
+   `setSocialLinkHovered(aim?.socialIndex)` + `socialSigns.setHovered/update(dt)`
+   (label glow). Both DOM hints (BoxHint / SocialHint) read the stores.
+6. Interaction (E / click) → paper inspection, crate reader, or a social-plaque
+   click (`window.open(url, '_blank', 'noopener,noreferrer')`).
 7. Composer render (bloom on emissives, then tone-map to sRGB).
 
 **Convention that causes silent bugs:** rig-level unit tests drive rigs
@@ -107,7 +112,34 @@ and must never pay a synchronous re-upload in front of the player.
 - **Beam + dot live in WORLD space**: `beamGroup` is added to the scene (not
   the camera) at init; beam mesh spans tip→end, dot sits at the hit. This is
   why the beam stays glued to world targets while the camera moves.
-- `update()` returns `{ boxIndex } | null` for crate hover.
+- `update()` returns `{ boxIndex, socialIndex } | null` — crate hover and
+  social-plaque hover in one payload (dot enlarges on either).
+
+## Social plaques (objects/createSocialSigns.ts)
+
+- **Data-driven**: `app/config/content/socialLinks.config.ts` →
+  `SocialLinkItem { id, label, url, enabled }`. The rig builds ONE plaque per
+  entry in `enabledSocialLinks()` — a disabled entry does not exist in 3D, is
+  not raycastable and has no hint/click path. Indexes are positions in the
+  ENABLED list; the rig, the hint and the click handler all key off them.
+- Placement: west wall of the bright room, above the crate row —
+  `x = bounds.xWest + 0.03`, `y = 1.95`, z centred on the crate row with
+  `SIGN_PITCH = 0.95`. Plate 0.62 × 0.30 × 0.012 m, dark board + thin border
+  canvas (512×220) with only the link's label; label plane 1 cm proud, rotated
+  `y = π/2` so it faces +x. Never coplanar with the plate (matches the crate
+  z-fighting rule).
+- Raycast: plate + label both carry `userData.socialIndex`; both are in
+  `socialSigns.pickTargets`, which the tick appends to `laserTargets`.
+- Hover: label emissive 0.28 → 1.05 (damped λ=10) via `setHovered/update(dt)`;
+  the DOM `SocialHint.vue` shows `LEFT CLICK — VISIT — <label>` in the same
+  bottom-8% HUD slot as BoxHint (hidden while a crate reader is open).
+- Click (`usePlayerControls.onPointerDown`): after the crate-reader branch,
+  `enabledSocialLinks()[social.hovered]` → `window.open(url, '_blank',
+  'noopener,noreferrer')` inside the pointerdown gesture. Empty-space clicks
+  stay inert in the room (never toggle the holstered flashlight).
+- The plaque group is a child of the ROOM streaming section (built in
+  `createStageEnvironment`) — it shows/hides with the room and is GPU-resident.
+- ⚠️ Telegram/LinkedIn URLs in the config are placeholders — fill them in.
 
 ## Crate rig (objects/createRoomBoxes.ts)
 

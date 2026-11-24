@@ -53,13 +53,13 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-11-21, latest fix commit (shadow responsiveness: 15 Hz +
-  settle re-bakes, 1024² flashlight shadow, resident desk/room sections).
-- 245 unit tests passing / 30 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-11-24, latest feature commit (data-driven social plaques
+  above the crates: laser hover hint + click opens the link in a new tab).
+- 251 unit tests passing / 31 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS
-  (shadow re-bake storm), and shadow responsiveness + desk shadow — details
-  in `05-pending-work.md`.
+  (shadow re-bake storm), shadow responsiveness + desk shadow, and the social
+  plaques — details in `05-pending-work.md`.
 - Next: the on-hold audit items in `05-pending-work.md` (do not start without
   the user asking).

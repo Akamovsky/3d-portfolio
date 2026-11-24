@@ -99,6 +99,11 @@ agent-handoff/                # THIS folder
   `lines` feed the reader panel; `accentColor` is used by BoxReader.vue
   (`--accent` CSS var) and currently by crate labels/hover (the crate usage is
   slated for removal — see doc 05).
+- `socialLinks.config.ts` — wall plaques above the crates:
+  `SocialLinkItem { id, label, url, enabled }` (Telegram / GitHub / LinkedIn).
+  `enabled: false` removes the plaque completely — 3D rig, hover hint and the
+  click path all read `enabledSocialLinks()`, so display is controlled purely
+  from data. Telegram/LinkedIn URLs are placeholders — fill in real profiles.
 - `windows.config.ts` — gallery window entries (title, content, accentColor).
 - `techStack.config.ts` — tech poster items (accentColor optional).
 - `about.config.ts` — about-panel text.

@@ -15,7 +15,9 @@ Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: shadow responsiveness restored (15 Hz + settle re-bakes), flashlight shadow 1024², desk section resident |
+| *(this commit)* | feat: data-driven social plaques (Telegram/GitHub/LinkedIn) above the crates — laser hover hint + click opens a new tab |
+| `5c38642` | fix: desk shadow reads at caster size — wider flashlight cone (33°), tight contact biases, 1024 shadow map |
+| `dd6e62a` | fix: responsive shadows (15 Hz + settle), sharper flashlight shadow (1024), resident desk section |
 | `579a4dc` | fix: door-approach FPS drop — settle-only room shadow re-bakes, no trigger bake, warmer init, resident room section |
 | `dbda1ff` | fix: flashlight toggle inert while the laser is equipped — no switch sound in the archive room |
 | `957677f` | fix: beam stops on corridor shell, crate shadows re-bake while lifting, crate hint aligned with paper prompt |
@@ -88,6 +90,12 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   GPU-resident. Isolated two-renderer test confirms the desk+flashlight shadow
   pipeline renders.
 - Click / E on hovered crate opens BoxReader with the project's lines.
+- **Social plaques (this commit)**: three plaques (Telegram/GitHub/LinkedIn) on
+  the room's west wall above the crates; `enabled: false` in
+  `socialLinks.config.ts` removes a plaque from 3D + hint + click path. Laser
+  hover returns `socialIndex`, glows the label and shows
+  "LEFT CLICK — VISIT — <label>"; clicking opens the URL in a new tab.
+  Covered by tests/unit/spatial/socialSigns.test.ts.
 
 ## Known limitations / not done
 

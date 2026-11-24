@@ -10,6 +10,7 @@ import { createPictureFrames, type PictureFramesRig } from './createPictureFrame
 import { createWindowSeries, type WindowSeriesRig } from './createWindows'
 import { createHallDoor, type HallDoorRig } from './createHallDoor'
 import { createRoomBoxes, type RoomBoxesRig } from './createRoomBoxes'
+import { createSocialSigns, type SocialSignsRig } from './createSocialSigns'
 import { createStarfield, type StarfieldRig } from './createStarfield'
 import type { CollisionBox } from '~/utils/three/collision'
 
@@ -45,6 +46,7 @@ export interface StageEnvironment {
   hallDoor: HallDoorRig
   starfield: StarfieldRig
   roomBoxes: RoomBoxesRig
+  socialSigns: SocialSignsRig
   sections: StageSections
   /**
    * Streaming driver — hides/disposes sections the player cannot see and
@@ -87,6 +89,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const windows = createWindowSeries()
   const hallDoor = createHallDoor()
   const roomBoxes = createRoomBoxes(room.bounds)
+  const socialSigns = createSocialSigns(room.bounds)
   const starfield = createStarfield()
 
   // -------------------------------------------------------------------------
@@ -118,14 +121,15 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     hall1VistaGroup,
     hall2Group,
     roomGroup,
-    roomBoxes.group
+    roomBoxes.group,
+    socialSigns.group
   )
 
   // Membership: re-parent the rigs (identity transforms — world poses kept).
   hall1DeepGroup.add(desk.group)
   hall1VistaGroup.add(frames.group, neon.group)
   hall2Group.add(windows.group, neon2.group)
-  roomGroup.add(roomBoxes.group)
+  roomGroup.add(roomBoxes.group, socialSigns.group)
   const hall2West = room.group.getObjectByName('hall2-west')
   const brightRoomShell = room.group.getObjectByName('bright-room-shell')
   if (hall2West) hall2Group.add(hall2West)
@@ -319,6 +323,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     hallDoor,
     starfield,
     roomBoxes,
+    socialSigns,
     sections,
     updateSections,
     dispose() {

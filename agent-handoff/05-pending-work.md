@@ -5,9 +5,30 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-21 (shadow responsiveness + desk shadow).
+Last verified: 2026-11-24 (social plaques above the crates).
 
-## DONE — shadow responsiveness + desk shadow (this commit, 2026-11-21)
+## DONE — data-driven social plaques (this commit, 2026-11-24)
+
+- Three plaques (Telegram / GitHub / LinkedIn) on the bright room's WEST wall
+  above the crate row. `app/config/content/socialLinks.config.ts` is the single
+  source of truth: one `SocialLinkItem { id, label, url, enabled }` per plaque.
+  **`enabled: false` removes that plaque entirely** — 3D rig, laser hover and
+  the click path all read `enabledSocialLinks()`, so display is data-driven.
+- Laser hover: `createLaserPointer.update()` now returns
+  `{ boxIndex, socialIndex }`; the hovered plaque's label glows (emissive
+  0.28→1.05) and `SocialHint.vue` shows `LEFT CLICK — VISIT — <label>` in the
+  same bottom-8% HUD slot as the crate hint.
+- Click: `usePlayerControls.onPointerDown` opens
+  `enabledSocialLinks()[social.hovered].url` via
+  `window.open(url, '_blank', 'noopener,noreferrer')` inside the gesture.
+  Empty-space clicks stay inert (never toggle the holstered flashlight).
+- Tests: `tests/unit/spatial/socialSigns.test.ts` — toggle removes the plaque
+  everywhere, wall placement above the crates, raycast targets carry
+  `userData.socialIndex`, hover glow ramp, laser returns `socialIndex`.
+  Suite 251/251, build green, typecheck at the 49 baseline.
+- ⚠️ Telegram/LinkedIn URLs are placeholders in the config — fill them in.
+
+## DONE — shadow responsiveness + desk shadow (commit `dd6e62a` + `5c38642`, 2026-11-21/24)
 
 - **Symptom**: after the door-FPS fix the room's shadows visibly stepped/lagged
   (the door leaf and the crates), and the desk had no visible shadow.

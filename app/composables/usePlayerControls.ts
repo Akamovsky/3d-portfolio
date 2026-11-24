@@ -10,6 +10,8 @@ import {
 } from '~/stores/flashlightState'
 import { tryPickUpPaper, returnPaperToDesk, useInteractionState } from '~/stores/interactionState'
 import { openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
+import { useSocialLinkState } from '~/stores/socialLinkState'
+import { enabledSocialLinks } from '~/config/content/socialLinks.config'
 import { activateArrow1 } from '~/stores/neonState'
 import { resumeAudio } from '~/utils/audio/sfx'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
@@ -121,6 +123,15 @@ export function usePlayerControls(
     }
     if (hovered.value !== null) {
       openBoxReader(hovered.value)
+      return
+    }
+
+    // Social plaques: a click while the beam rests on one opens its URL in a
+    // NEW tab. window.open stays inside the user gesture (pointerdown).
+    const social = useSocialLinkState()
+    if (social.hovered.value !== null) {
+      const link = enabledSocialLinks()[social.hovered.value]
+      if (link) window.open(link.url, '_blank', 'noopener,noreferrer')
       return
     }
 

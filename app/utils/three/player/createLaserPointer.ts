@@ -6,6 +6,8 @@ import { flashlightConfig } from '~/config/three/flashlight.config'
 export interface LaserAimResult {
   /** Index of the hovered room box, or null when aiming at shell/void. */
   boxIndex: number | null
+  /** Index of the hovered social plaque (enabled list), or null. */
+  socialIndex: number | null
   point: THREE.Vector3
   distance: number
 }
@@ -385,10 +387,12 @@ export function createLaserPointer(): LaserPointerRig {
       dotSprite.visible = true
       dotSprite.position.copy(hit.point).addScaledVector(normal, 0.015)
       const onBox = typeof hit.object.userData.boxIndex === 'number'
-      dotSprite.scale.setScalar(onBox ? 0.07 : 0.05)
+      const rawSocial = hit.object.userData.socialIndex
+      const socialIndex = typeof rawSocial === 'number' ? rawSocial : null
+      dotSprite.scale.setScalar(onBox || socialIndex !== null ? 0.07 : 0.05)
       const boxIndex = onBox ? (hit.object.userData.boxIndex as number) : null
       hoveredBoxIndex = boxIndex
-      return { boxIndex, point: hit.point.clone(), distance: hit.distance }
+      return { boxIndex, socialIndex, point: hit.point.clone(), distance: hit.distance }
     }
     dotSprite.visible = false
     hoveredBoxIndex = null

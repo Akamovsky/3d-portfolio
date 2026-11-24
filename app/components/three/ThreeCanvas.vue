@@ -9,6 +9,7 @@ import HudControls from '~/components/three/HudControls.vue'
 import TouchNotice from '~/components/three/TouchNotice.vue'
 import BoxReader from '~/components/three/BoxReader.vue'
 import BoxHint from '~/components/three/BoxHint.vue'
+import SocialHint from '~/components/three/SocialHint.vue'
 
 const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -29,6 +30,7 @@ onBeforeUnmount(dispose)
   <div ref="containerRef" class="three-canvas">
     <canvas ref="canvasRef" />
     <BoxHint />
+    <SocialHint />
     <BoxReader />
     <InteractionPrompt />
     <SceneStatus />

@@ -13,6 +13,7 @@ import { createPlayer, type Player } from '~/utils/three/player/createPlayer'
 import { createFlashlight, type FlashlightRig } from '~/utils/three/player/flashlight'
 import { createLaserPointer, type LaserPointerRig } from '~/utils/three/player/createLaserPointer'
 import { setBoxHovered, openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
+import { setSocialLinkHovered } from '~/stores/socialLinkState'
 import { playFlashlightClick } from '~/utils/audio/sfx'
 import { buildCollisionWorld } from '~/utils/three/collision'
 import {
@@ -199,11 +200,15 @@ export function useThreeScene() {
     ctx.flashlight.setHolstered(insideRoom)
     const aim = ctx.laser.update(dt, ctx.camera, ctx.laserTargets)
     setBoxHovered(aim?.boxIndex ?? null)
+    setSocialLinkHovered(aim?.socialIndex ?? null)
     // 3D hover feedback (emissive glow + label brighten + lift). The DOM hint
     // above is a separate store path — without these two calls the crates
     // themselves never react to the beam.
     ctx.environment.roomBoxes.setHovered(aim?.boxIndex ?? null)
     const cratesAnimating = ctx.environment.roomBoxes.update(dt)
+    // Same for the wall plaques above the crates (glow only, no lift/shadow).
+    ctx.environment.socialSigns.setHovered(aim?.socialIndex ?? null)
+    ctx.environment.socialSigns.update(dt)
     // Moving casters under the room lamp: the door leaf and/or a crate
     // mid-lift. Bake on settle only (see updateRoomShadow) — a per-frame or
     // even 10 Hz cube re-bake was the severe FPS drop at the door.
@@ -265,7 +270,10 @@ export function useThreeScene() {
       // (environment.room.group) is essential: without it the beam ran
       // straight through the wall the hall door is set into. The door leaf
       // is included too — a closed door must block the beam.
-      const laserTargets: THREE.Object3D[] = [...environment.roomBoxes.pickTargets]
+      const laserTargets: THREE.Object3D[] = [
+        ...environment.roomBoxes.pickTargets,
+        ...environment.socialSigns.pickTargets
+      ]
       const shell = environment.root.getObjectByName('bright-room-shell')
       if (shell) {
         shell.traverse((obj) => {
