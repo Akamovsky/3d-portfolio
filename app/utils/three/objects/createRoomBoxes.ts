@@ -27,7 +27,8 @@ export interface RoomBoxesRig {
   /** Meshes the laser ray may hit (bodies; the shell is added by the caller). */
   pickTargets: THREE.Mesh[]
   setHovered: (index: number | null) => void
-  update: (dt: number) => void
+  /** Advances the hover animation; returns true while any crate is still moving. */
+  update: (dt: number) => boolean
   dispose: () => void
 }
 
@@ -302,10 +303,13 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     hovered = index
   }
 
-  function update(dt: number): void {
+  function update(dt: number): boolean {
+    let animating = false
     for (const crate of boxes) {
       const target = hovered === crate.index ? 1 : 0
+      const before = crate.hover01
       crate.hover01 = THREE.MathUtils.damp(crate.hover01, target, 9, dt)
+      if (Math.abs(crate.hover01 - before) > 1e-5) animating = true
       // No body glow — the crate reads as raw wood even under the beam.
       const labelMat = crate.label.material as THREE.MeshStandardMaterial
       labelMat.emissiveIntensity =
@@ -314,6 +318,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
       // back down when the laser moves away.
       crate.group.position.y = crate.baseY + HOVER_LIFT * crate.hover01
     }
+    return animating
   }
 
   function dispose(): void {

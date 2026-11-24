@@ -28,7 +28,9 @@ const project = computed(() => {
 .box-hint {
   position: fixed;
   left: 50%;
-  top: 56%;
+  /* Same vertical slot as the paper's "Press E" prompt (InteractionPrompt
+     uses bottom: 8%) — the two hints read as one consistent HUD line. */
+  bottom: 8%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;

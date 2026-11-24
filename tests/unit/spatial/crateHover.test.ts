@@ -101,6 +101,23 @@ describe('crate hover feedback', () => {
     env.dispose()
   })
 
+  it('reports animation activity so the tick can re-bake the frozen shadow map', () => {
+    const rig = makeRig()
+    // At rest nothing moves -> the lamp's shadow map stays cached.
+    expect(rig.update(0.016)).toBe(false)
+    // Hover starts the lift: the tick must re-bake while it moves.
+    rig.setHovered(0)
+    expect(rig.update(0.016)).toBe(true)
+    settle(rig)
+    expect(rig.update(0.016)).toBe(false)
+    // Settling back down also counts as motion.
+    rig.setHovered(null)
+    expect(rig.update(0.016)).toBe(true)
+    settle(rig)
+    expect(rig.update(0.016)).toBe(false)
+    rig.dispose()
+  })
+
   it('hover01 stays bounded in [0, 1] through arbitrary hover switching', () => {
     const rig = makeRig()
     for (let i = 0; i < 200; i++) {

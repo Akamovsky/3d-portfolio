@@ -176,7 +176,12 @@ export function useThreeScene() {
     // above is a separate store path — without these two calls the crates
     // themselves never react to the beam.
     ctx.environment.roomBoxes.setHovered(aim?.boxIndex ?? null)
-    ctx.environment.roomBoxes.update(dt)
+    // The room lamp's shadow map bakes once (autoUpdate off): while a crate
+    // is mid-lift or mid-settle its shadow must follow the motion, so request
+    // a re-bake every frame the hover animation is still moving.
+    if (ctx.environment.roomBoxes.update(dt)) {
+      ctx.environment.room.requestShadowUpdate()
+    }
 
     ctx.environment.starfield.update(elapsed)
 
@@ -229,12 +234,20 @@ export function useThreeScene() {
         flashlightConfig.handOffset.z + 0.04
       )
 
-      // Laser raycast targets: the crates plus the room's shell surfaces,
-      // so the beam terminates realistically on walls and floor.
+      // Laser raycast targets: the crates plus every shell surface, so the
+      // beam terminates realistically on walls and floor. The corridor shell
+      // (environment.room.group) is essential: without it the beam ran
+      // straight through the wall the hall door is set into. The door leaf
+      // is included too — a closed door must block the beam.
       const laserTargets: THREE.Object3D[] = [...environment.roomBoxes.pickTargets]
       const shell = environment.root.getObjectByName('bright-room-shell')
       if (shell) {
         shell.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) laserTargets.push(obj as THREE.Mesh)
+        })
+      }
+      for (const groupRoot of [environment.room.group, environment.hallDoor.group]) {
+        groupRoot.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) laserTargets.push(obj as THREE.Mesh)
         })
       }

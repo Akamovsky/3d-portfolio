@@ -138,6 +138,48 @@ describe('laser pointer', () => {
   })
 })
 
+describe('laser beam vs the corridor shell', () => {
+  it('stops on the wall the hall door is set into (no pass-through)', () => {
+    const camera = new THREE.PerspectiveCamera()
+    const env = createStageEnvironment(camera)
+    const scene = new THREE.Scene()
+    scene.add(env.root)
+    scene.add(camera)
+    // Same target set the app builds: crates + shell + corridor + door leaf.
+    const targets: THREE.Object3D[] = [...env.roomBoxes.pickTargets]
+    const shell = env.root.getObjectByName('bright-room-shell')
+    if (shell) shell.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) targets.push(o) })
+    for (const root of [env.room.group, env.hallDoor.group]) {
+      root.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) targets.push(o) })
+    }
+    const laser = createLaserPointer()
+    laser.mount(camera)
+    scene.add(laser.beamGroup)
+
+    // Stand inside the bright room, off the doorway axis, facing the east
+    // wall (the wall the door is set into) — not the doorway hole.
+    const b = env.room.bounds
+    camera.position.set(b.xEast - 1.5, 1.55, b.zMin + 1.2)
+    camera.rotation.order = 'YXZ'
+    camera.rotation.y = -Math.PI / 2 // forward = +x
+    camera.updateMatrixWorld(true)
+    scene.updateMatrixWorld(true)
+
+    laser.setEquipped(true)
+    let aim: ReturnType<typeof laser.update> = null
+    for (let i = 0; i < 90; i++) aim = laser.update(0.016, camera, targets)
+    expect(aim).not.toBeNull()
+    // The beam must terminate on the wall (~1.5m), NOT run its full 9m range
+    // through the wall into the corridor.
+    expect(aim!.distance).toBeLessThan(4)
+    expect(aim!.boxIndex).toBeNull()
+    const beam = laser.beamGroup.children[0] as THREE.Mesh
+    expect(beam.scale.z).toBeLessThan(4)
+    env.dispose()
+    laser.dispose()
+  })
+})
+
 describe('flashlight <-> laser strict XOR swap', () => {
   it('entering the room removes the flashlight from the graph entirely; exiting restores it after the laser settles', () => {
     const scene = new THREE.Scene()
