@@ -22,15 +22,88 @@ export interface SocialSignsRig {
 /** Plaque plate: 0.62 × 0.30 m on the west wall. */
 const PLATE_W = 0.62
 const PLATE_H = 0.3
+/** Plate thickness — the plaque reads as a mounted board, not a decal. */
+const PLATE_T = 0.012
+/** Sits ~2 mm proud of the wall (was 24 mm — the float made it look pasted on). */
+const WALL_GAP = 0.002
+/** Soft contact-shadow plane between the wall and the plate. */
+const AO_GAP = 0.0012
 /** Height above the crate row (crates top out at ~0.48 m). */
 const SIGN_Y = 2.1
 /** Spacing between enabled plaques along the wall. */
 const SIGN_PITCH = 0.95
-const LABEL_BASE = 0.28
-const LABEL_HOVER = 1.05
+/**
+ * Label emissive: the base is low so the ROOM LAMP lights the plaque like a
+ * painted board — the old 0.28 uniform glow read as a lit UI sticker. Hover
+ * still brightens it (that is interaction feedback, not decoration).
+ */
+const LABEL_BASE = 0.15
+const LABEL_HOVER = 0.95
 const TEX_ANISOTROPY = 8
 
-/** Plaque canvas: dark board, warm title, thin border — matches the room. */
+/** Low-contrast painted-board map: grain + a lit top edge, no flat plastic fill. */
+function makeBoardTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#1c1712'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    // Sparse grain so the board is not a perfectly uniform rectangle.
+    let seed = 0x9e3779b9
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd() * canvas.width
+      const y = rnd() * canvas.height
+      const v = 20 + Math.floor(rnd() * 16)
+      ctx.fillStyle = `rgba(${v + 6}, ${v + 3}, ${v}, ${0.06 + rnd() * 0.1})`
+      ctx.fillRect(x, y, 1 + rnd() * 2, 1)
+    }
+    // Bevel hint: room light falls from above, so the top edge catches it.
+    ctx.fillStyle = 'rgba(120, 108, 88, 0.28)'
+    ctx.fillRect(0, 0, canvas.width, 2)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+    ctx.fillRect(0, canvas.height - 2, canvas.width, 2)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = TEX_ANISOTROPY
+  return tex
+}
+
+/**
+ * Soft contact shadow painted onto the wall around the plate: dark core (hidden
+ * behind the plate) fading to transparent. This is the ambient occlusion that
+ * makes a mounted object sit ON the wall instead of hovering in front of it.
+ */
+function makeContactShadowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 300
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const plateW = (PLATE_W / (PLATE_W + 0.16)) * canvas.width
+    const plateH = (PLATE_H / (PLATE_H + 0.16)) * canvas.height
+    const x = (canvas.width - plateW) / 2
+    // Slight downward bias — the room lamp is overhead.
+    const y = (canvas.height - plateH) / 2 + canvas.height * 0.012
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'
+    ctx.shadowBlur = 26
+    ctx.shadowOffsetY = 6
+    ctx.fillStyle = 'rgba(0, 0, 0, 1)'
+    ctx.fillRect(x, y, plateW, plateH)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = TEX_ANISOTROPY
+  return tex
+}
+
+/** Plaque label canvas: dark board, warm title, thin border — matches the room. */
 function makePlaqueTexture(label: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 512
@@ -80,24 +153,46 @@ export function createSocialSigns(bounds: RoomBoxBounds): SocialSignsRig {
 
   const links = enabledSocialLinks()
   const zMid = (bounds.zMin + bounds.zMax) / 2
-  const signX = bounds.xWest + 0.03 // just proud of the wall face
+  // Plate centre: back face WALL_GAP off the wall, front face toward the room.
+  const signX = bounds.xWest + WALL_GAP + PLATE_T / 2
+  const labelX = signX + PLATE_T / 2 + 0.001
   const runStart = zMid - ((links.length - 1) * SIGN_PITCH) / 2
 
-  const plateGeo = new THREE.BoxGeometry(0.012, PLATE_H, PLATE_W)
+  const plateGeo = new THREE.BoxGeometry(PLATE_T, PLATE_H, PLATE_W)
   const labelGeo = new THREE.PlaneGeometry(PLATE_W - 0.06, PLATE_H - 0.06)
-  geometries.push(plateGeo, labelGeo)
+  const aoGeo = new THREE.PlaneGeometry(PLATE_W + 0.16, PLATE_H + 0.16)
+  geometries.push(plateGeo, labelGeo, aoGeo)
+
+  const boardTexture = makeBoardTexture()
+  const contactShadowTexture = makeContactShadowTexture()
+  textures.push(boardTexture, contactShadowTexture)
 
   const plateMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1a1611,
-    roughness: 0.7,
-    metalness: 0.25
+    map: boardTexture,
+    color: 0xffffff,
+    roughness: 0.85,
+    metalness: 0
   })
-  materials.push(plateMaterial)
+  const aoMaterial = new THREE.MeshBasicMaterial({
+    map: contactShadowTexture,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.85
+  })
+  materials.push(plateMaterial, aoMaterial)
 
   for (let i = 0; i < links.length; i++) {
     const link = links[i]
     if (!link) continue
     const z = runStart + i * SIGN_PITCH
+
+    // Wall-mounted board: contact shadow first, then plate, then label.
+    const ao = new THREE.Mesh(aoGeo, aoMaterial)
+    ao.rotation.y = Math.PI / 2 // face +x, like the plate
+    ao.position.set(bounds.xWest + AO_GAP, SIGN_Y - 0.005, z)
+    ao.renderOrder = 1
+    group.add(ao)
+
     const plate = new THREE.Mesh(plateGeo, plateMaterial)
     plate.position.set(signX, SIGN_Y, z)
     plate.castShadow = false
@@ -110,7 +205,7 @@ export function createSocialSigns(bounds: RoomBoxBounds): SocialSignsRig {
     textures.push(labelTexture)
     const labelMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.8,
+      roughness: 0.85,
       metalness: 0,
       map: labelTexture,
       emissive: 0xffffff,
@@ -120,7 +215,7 @@ export function createSocialSigns(bounds: RoomBoxBounds): SocialSignsRig {
     materials.push(labelMaterial)
     const label = new THREE.Mesh(labelGeo, labelMaterial)
     label.rotation.y = Math.PI / 2 // face the room (+x)
-    label.position.set(signX + 0.008, SIGN_Y, z)
+    label.position.set(labelX, SIGN_Y, z)
     label.userData.socialIndex = i
     group.add(label)
     pickTargets.push(label)

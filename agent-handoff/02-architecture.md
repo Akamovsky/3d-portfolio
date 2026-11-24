@@ -123,15 +123,22 @@ and must never pay a synchronous re-upload in front of the player.
   not raycastable and has no hint/click path. Indexes are positions in the
   ENABLED list; the rig, the hint and the click handler all key off them.
 - Placement: west wall of the bright room, above the crate row —
-  `x = bounds.xWest + 0.03`, `y = 2.1`, z centred on the crate row with
-  `SIGN_PITCH = 0.95`. Plate 0.62 × 0.30 × 0.012 m, dark board + thin border
-  canvas (512×220) with only the link's label; label plane 1 cm proud, rotated
-  `y = π/2` so it faces +x. Never coplanar with the plate (matches the crate
-  z-fighting rule).
+  `x = bounds.xWest + 0.002 + PLATE_T/2` (2 mm off the wall; the old 24 mm
+  float read as pasted-on), `y = 2.1`, z centred on the crate row with
+  `SIGN_PITCH = 0.95`. Plate 0.62 × 0.30 × 0.012 m with a low-contrast board
+  map (grain + lit top edge; metalness 0, roughness 0.85 — no plastic sheen),
+  label plane 1 mm proud rotated `y = π/2` so it faces +x. Never coplanar with
+  the plate (matches the crate z-fighting rule).
+- **Contact shadow (what makes it sit on the wall)**: a 0.78 × 0.46 m plane
+  1.2 mm off the wall behind each plate, MeshBasicMaterial + canvas shadow
+  (transparent, depthWrite false, downward-biased for the overhead lamp).
+  It is NOT in pickTargets.
 - Raycast: plate + label both carry `userData.socialIndex`; both are in
   `socialSigns.pickTargets`, which the tick appends to `laserTargets`.
-- Hover: label emissive 0.28 → 1.05 (damped λ=10) via `setHovered/update(dt)`;
-  the DOM `SocialHint.vue` shows `LEFT CLICK — VISIT — <label>` in the same
+- Hover: label emissive 0.15 → 0.95 (damped λ=10) via `setHovered/update(dt)`.
+  The low base keeps the plaque lamp-lit (a higher base glowed like a screen);
+  the hover lift is interaction feedback. The DOM `SocialHint.vue` shows
+  `LEFT CLICK — VISIT — <label>` in the same
   bottom-8% HUD slot as BoxHint (hidden while a crate reader is open).
 - Click (`usePlayerControls.onPointerDown`): after the crate-reader branch,
   `enabledSocialLinks()[social.hovered]` → `window.open(url, '_blank',

@@ -5,9 +5,25 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-24 (social plaques above the crates).
+Last verified: 2026-11-24 (social plaques: natural wall mounting).
 
-## DONE — data-driven social plaques (this commit, 2026-11-24)
+## DONE — plaques look natural on the wall (this commit, 2026-11-24)
+
+- **Symptom**: the plaques read as artificial — flat UI cards pasted on the
+  wall.
+- **Cause**: (1) the plate's back face sat 24 mm off the wall with no contact
+  shadow, so it floated; (2) the board was a perfectly uniform dark box with
+  metalness 0.25 (plastic sheen); (3) the label's emissive base (0.28) made it
+  self-lit like a screen regardless of the room lamp.
+- **Fix (design unchanged)**: plate seated 2 mm off the wall; a soft canvas
+  contact-shadow plane (0.78 × 0.46 m, downward-biased) behind each plaque
+  grounds it; board gets a subtle grain + lit-top-edge map with metalness 0 /
+  roughness 0.85; label emissive base 0.15 so the lamp lights the text (hover
+  still ramps to 0.95).
+- **Verification**: suite 251/251 (signs tests unchanged and green), build
+  green.
+
+## DONE — data-driven social plaques (commit `f4cb97b` + `32d1571`, 2026-11-24)
 
 - Three plaques (Telegram / GitHub / LinkedIn) on the bright room's WEST wall
   above the crate row. `app/config/content/socialLinks.config.ts` is the single
