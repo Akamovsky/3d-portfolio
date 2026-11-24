@@ -23,7 +23,7 @@ export interface SocialSignsRig {
 const PLATE_W = 0.62
 const PLATE_H = 0.3
 /** Height above the crate row (crates top out at ~0.48 m). */
-const SIGN_Y = 1.95
+const SIGN_Y = 2.1
 /** Spacing between enabled plaques along the wall. */
 const SIGN_PITCH = 0.95
 const LABEL_BASE = 0.28

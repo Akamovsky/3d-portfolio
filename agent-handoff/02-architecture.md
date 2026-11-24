@@ -123,7 +123,7 @@ and must never pay a synchronous re-upload in front of the player.
   not raycastable and has no hint/click path. Indexes are positions in the
   ENABLED list; the rig, the hint and the click handler all key off them.
 - Placement: west wall of the bright room, above the crate row —
-  `x = bounds.xWest + 0.03`, `y = 1.95`, z centred on the crate row with
+  `x = bounds.xWest + 0.03`, `y = 2.1`, z centred on the crate row with
   `SIGN_PITCH = 0.95`. Plate 0.62 × 0.30 × 0.012 m, dark board + thin border
   canvas (512×220) with only the link's label; label plane 1 cm proud, rotated
   `y = π/2` so it faces +x. Never coplanar with the plate (matches the crate
