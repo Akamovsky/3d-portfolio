@@ -64,7 +64,10 @@ passes over every caster), so it fires on a budget:
   so the corridor behind the doorway wall never enters the six cube passes.
 
 **Flashlight shadow:** the spot's map is 1024² (raised from 512² — the desk,
-door and paper contact shadows were unreadably coarse on the dark floor).
+door and paper contact shadows were unreadably coarse on the dark floor), the
+cone is 33° (was 27° — the narrow pool cramped the desk's shadow), and the
+biases are bias −0.0002 / normalBias 0.0004 (tight contact; the old 1 mm
+normalBias detached small shadows into mini-blobs).
 It re-renders every frame by design (the light rides the camera).
 
 **Streaming warm-up:** `init()` renders two throwaway frames with ALL sections

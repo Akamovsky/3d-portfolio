@@ -48,7 +48,10 @@ describe('dynamic shadow system', () => {
   })
 
   it('bias stays small so shadows remain grounded', () => {
-    expect(flashlightConfig.shadow.bias).toBe(0)
+    // A small NEGATIVE depth bias is allowed (tightens contact shadows —
+    // the desk/paper report); it must stay tiny so shadows cannot detach.
+    expect(flashlightConfig.shadow.bias).toBeLessThanOrEqual(0)
+    expect(Math.abs(flashlightConfig.shadow.bias)).toBeLessThanOrEqual(0.001)
     expect(flashlightConfig.shadow.normalBias).toBeLessThanOrEqual(0.01)
   })
 

@@ -4,7 +4,10 @@ export const flashlightConfig: FlashlightConfig = {
   color: 0xffd9a3, // vintage incandescent beam
   intensity: 7,
   distance: 30,
-  angleDeg: 27,
+  // 33° (was 27°): the narrow cone left only a small pool around the desk,
+  // so the desk's cast shadow read as a cramped patch instead of a
+  // desk-sized silhouette. A slightly wider beam gives the shadow room.
+  angleDeg: 33,
   penumbra: 0.65,
   decay: 2,
   lens: { color: 0xffe3b3, emissiveIntensity: 6 },
@@ -22,11 +25,13 @@ export const flashlightConfig: FlashlightConfig = {
   shadow: {
     // 1024² (was 512²): the corridor's contact shadows — the desk, the door,
     // the paper's edge — were too coarse to read at 512² on the dark floor.
-    // This pass covers only the flashlight's 54° cone with ~30 casters, so
-    // the extra texels are cheap next to the room lamp's cube map.
     mapSize: 1024,
-    bias: 0,
-    normalBias: 0.001,
+    // Tight contact: the old normalBias (1mm) pushed small-caster shadows
+    // (paper on the desk, desk feet) into detached mini-blobs — the
+    // "shadow is too small and doesn't fit" report. A small depth bias keeps
+    // the silhouette tight to its caster.
+    bias: -0.0002,
+    normalBias: 0.0004,
     near: 0.15,
     far: 40
   }

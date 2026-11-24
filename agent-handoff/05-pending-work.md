@@ -27,6 +27,12 @@ Last verified: 2026-11-21 (shadow responsiveness + desk shadow).
      so the desk and its shadow are there the instant you look back.
 - **Trade-off**: 15 Hz during a ~0.5 s swing is ~6-8 bakes — far cheaper than
   per-frame but not free; the FPS issue is explicitly parked by the user.
+- **Follow-up tuning (same commit series, 2026-11-24)**: the desk-area shadow
+  still read as a cramped, detached blob. Flashlight cone 27° → 33° (the
+  narrow pool left the desk's silhouette no room to read) and shadow biases
+  tightened (bias −0.0002, normalBias 0.0004) so contact shadows hug their
+  caster instead of shrinking away from it. shadow-system.test.ts updated to
+  allow a small negative bias (still bounded at ≤0.001).
 - **Verification**: 245/245 tests, build green, typecheck at the 49 baseline;
   an isolated two-renderer test confirms the desk + flashlight shadow pipeline
   renders (the weak contrast was resolution/beam-falloff, not a dead pipeline).
