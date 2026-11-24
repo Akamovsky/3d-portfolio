@@ -35,7 +35,9 @@ describe('room archive boxes', () => {
     for (let i = 1; i < zs.length; i++) {
       expect(zs[i] - zs[i - 1]).toBeCloseTo(0.7, 3)
     }
-    expect(rig.pickTargets).toHaveLength(projectsConfig.length)
+    // Four raycastable meshes per crate — body, lid (the visible top), label
+    // plate and label — so the beam stops on the surface you actually see.
+    expect(rig.pickTargets).toHaveLength(projectsConfig.length * 4)
     rig.dispose()
   })
 

@@ -53,8 +53,8 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-11-24, latest feature commit (data-driven social plaques
-  above the crates: laser hover hint + click opens the link in a new tab).
+- Last verified: 2026-11-25, latest fix commit (thin doorway wall to frame
+  depth, laser red light, crate-top raycast hits, per-frame door shadows).
 - 251 unit tests passing / 31 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD

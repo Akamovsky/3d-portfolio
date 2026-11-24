@@ -47,7 +47,16 @@ describe('laser beam + dot (world space)', () => {
     const { rig, camera, crate, wall } = makeScene()
     rig.setEquipped(false)
     for (let i = 0; i < 60; i++) rig.update(0.016, camera, [crate, wall])
-    for (const child of rig.beamGroup.children) expect(child.visible).toBe(false)
+    for (const child of rig.beamGroup.children) {
+      if ((child as THREE.Light).isLight) continue // lights stay in-graph, dark
+      expect(child.visible).toBe(false)
+    }
+    // The laser's red lights exist but emit nothing while unequipped.
+    const lights = rig.beamGroup.children.filter(
+      (c) => (c as THREE.Light).isLight
+    ) as THREE.PointLight[]
+    expect(lights.length).toBe(2)
+    for (const l of lights) expect(l.intensity).toBe(0)
     expect(rig.update(0.016, camera, [crate, wall])).toBeNull()
     rig.dispose()
   })

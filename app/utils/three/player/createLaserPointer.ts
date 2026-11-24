@@ -275,6 +275,16 @@ export function createLaserPointer(): LaserPointerRig {
   dotSprite.visible = false
   beamGroup.add(dotSprite)
 
+  // RED LIGHT EMISSION: real point lights ride the beam — a strong one at the
+  // impact point and a softer fill along the barrel — so the laser paints its
+  // surroundings red. They stay in the graph permanently with intensity 0 when
+  // idle: toggling visibility would recompile every shader on first equip.
+  const impactLight = new THREE.PointLight(0xff2a24, 0, 2.4, 2)
+  impactLight.name = 'laser-impact-light'
+  const beamLight = new THREE.PointLight(0xff2a24, 0, 3.6, 2)
+  beamLight.name = 'laser-beam-light'
+  beamGroup.add(impactLight, beamLight)
+
   const raycaster = new THREE.Raycaster()
   raycaster.far = BEAM_RANGE
   const CENTER = new THREE.Vector2(0, 0)
@@ -342,6 +352,8 @@ export function createLaserPointer(): LaserPointerRig {
       beamGlow.visible = false
       dotSprite.visible = false
       hoveredBoxIndex = null
+      impactLight.intensity = 0
+      beamLight.intensity = 0
       return null
     }
 
@@ -386,6 +398,11 @@ export function createLaserPointer(): LaserPointerRig {
         : new THREE.Vector3(0, 1, 0)
       dotSprite.visible = true
       dotSprite.position.copy(hit.point).addScaledVector(normal, 0.015)
+      // Red spill onto the surface: bright at the impact, softer along the beam.
+      impactLight.position.copy(hit.point).addScaledVector(normal, 0.05)
+      impactLight.intensity = 2.4
+      beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
+      beamLight.intensity = 0.8
       const onBox = typeof hit.object.userData.boxIndex === 'number'
       const rawSocial = hit.object.userData.socialIndex
       const socialIndex = typeof rawSocial === 'number' ? rawSocial : null
@@ -396,6 +413,10 @@ export function createLaserPointer(): LaserPointerRig {
     }
     dotSprite.visible = false
     hoveredBoxIndex = null
+    // Aiming into the void: the beam itself still glows, the impact does not.
+    impactLight.intensity = 0
+    beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
+    beamLight.intensity = 0.35
     return null
   }
 

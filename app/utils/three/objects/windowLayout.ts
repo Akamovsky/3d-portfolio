@@ -44,6 +44,13 @@ export const CORRIDOR_EXTENSION_FACTOR = 4 / 3
 /** Far-end doorway into the bright room. */
 export const DOOR_WIDTH = 1.0
 export const DOOR_HEIGHT = 2.1
+/**
+ * Thickness of the wall band the door is set into. It MATCHES the door
+ * frame's depth (jamb liner 0.1 + room-side stop 0.025): the wall around the
+ * doorway is built this thin instead of thickening the frame out to a 0.2 m
+ * wall. createRoom's doorway band and createHallDoor's liner share this.
+ */
+export const DOOR_BAND_THICKNESS = 0.125
 
 export function computeWindowLayout(
   items: WindowItem[],

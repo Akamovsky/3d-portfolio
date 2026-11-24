@@ -261,7 +261,12 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     lid.position.set(0, CRATE_H + 0.0175 - 0.001, 0)
     lid.castShadow = true
     lid.receiveShadow = true
+    // The lid is the crate's VISIBLE top: it must be a raycast target, or the
+    // beam stops on the body's top face 3.4 cm inside the lid and reads as
+    // passing through the crate.
+    lid.userData.boxIndex = i
     crateGroup.add(lid)
+    pickTargets.push(lid)
 
     // Corner posts: full-height reinforcements, proud by 5 mm. Flush posts
     // had their outer faces exactly coplanar with the body's side faces —
@@ -284,14 +289,18 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     plate.position.set(CRATE_W / 2 - 0.002, CRATE_H * 0.55, 0)
     plate.castShadow = false
     plate.receiveShadow = true
+    plate.userData.boxIndex = i
     crateGroup.add(plate)
+    pickTargets.push(plate)
 
     const label = new THREE.Mesh(labelGeo, labelMaterial)
     label.rotation.y = Math.PI / 2
     label.position.set(CRATE_W / 2 + 0.006, CRATE_H * 0.55, 0)
     label.castShadow = false
     label.receiveShadow = false
+    label.userData.boxIndex = i
     crateGroup.add(label)
+    pickTargets.push(label)
 
     boxes.push({ index: i, mesh, label, group: crateGroup, baseY: 0, hover01: 0 })
     pickTargets.push(mesh)

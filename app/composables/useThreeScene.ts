@@ -62,9 +62,8 @@ export function useThreeScene() {
   let fpsElapsed = 0
   let lastFpsTime: number | null = null
   // Room-lamp cube-shadow re-bake state. The bake is heavy (six depth passes),
-  // so it runs on a short interval while a caster moves and once more on
-  // settle — responsive without a per-frame storm.
-  let shadowRebakeCooldown = 0
+  // but while a caster moves it must run EVERY frame — slower rates made the
+  // leaf's self-shadow step/hatch across the door.
   let doorSwingPrev = false
   let cratesPrev = false
 
@@ -86,23 +85,23 @@ export function useThreeScene() {
   }
 
   /**
-   * Room-lamp shadow re-bake driver. The cube bake is heavy (six depth
-   * passes), so it is NOT requested per frame; instead it updates at 15 Hz
-   * while a caster moves (door swing, crate lift) and once more the frame the
-   * motion settles (exact rest pose). 15 Hz keeps the shadow tracking the
-   * motion smoothly while cutting the swing's bake count ~4x versus the old
-   * per-frame requests.
+   * Room-lamp shadow re-bake driver. The cube bake is heavy (six depth passes),
+   * so it only runs while a caster actually moves: every frame during a door
+   * swing or crate lift (slow rates hatched the door's self-shadow), then once
+   * more the frame the motion settles (exact rest pose). Idle frames bake
+   * nothing.
    */
-  function updateRoomShadow(dt: number, doorSwinging: boolean, cratesAnimating: boolean): void {
+  function updateRoomShadow(doorSwinging: boolean, cratesAnimating: boolean): void {
     const ctx = instance.value
     if (!ctx) return
     const request = (): void => ctx.environment.room.requestShadowUpdate()
     const moving = doorSwinging || cratesAnimating
-    shadowRebakeCooldown = Math.max(0, shadowRebakeCooldown - dt)
-    if (moving && shadowRebakeCooldown === 0) {
-      request()
-      shadowRebakeCooldown = 1 / 15
-    }
+    // EVERY frame while a caster moves. The old 15 Hz throttle re-baked the
+    // cube only ~7 times per swing: the leaf's self-shadow alternated between
+    // stale and fresh poses, which read as hatched/striped shimmer across the
+    // door for the duration of the swing. This only runs the ~0.5 s a swing or
+    // lift lasts; idle frames still bake nothing.
+    if (moving) request()
     if (doorSwingPrev && !doorSwinging) request()
     if (cratesPrev && !cratesAnimating) request()
     doorSwingPrev = doorSwinging
@@ -210,9 +209,9 @@ export function useThreeScene() {
     ctx.environment.socialSigns.setHovered(aim?.socialIndex ?? null)
     ctx.environment.socialSigns.update(dt)
     // Moving casters under the room lamp: the door leaf and/or a crate
-    // mid-lift. Bake on settle only (see updateRoomShadow) — a per-frame or
-    // even 10 Hz cube re-bake was the severe FPS drop at the door.
-    updateRoomShadow(dt, ctx.environment.hallDoor.swingAnimating, cratesAnimating)
+    // mid-lift. Re-bake EVERY frame while they move (slow rates hatched the
+    // leaf), plus one exact bake at settle — see updateRoomShadow.
+    updateRoomShadow(ctx.environment.hallDoor.swingAnimating, cratesAnimating)
 
     ctx.environment.starfield.update(elapsed)
 

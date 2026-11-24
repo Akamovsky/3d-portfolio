@@ -58,10 +58,12 @@ acceptable today, see on-hold item 5 in doc 05).
 is a point light with a CUBE shadow map and `shadow.autoUpdate = false` (baked
 once at load). Its re-bake is THE most expensive frame in the scene (six depth
 passes over every caster), so it fires on a budget:
-- **Door swing / crate lift: 15 Hz while the caster moves, plus one exact
-  bake when it settles.** Per-frame bakes were the door-approach FPS drop;
-  settle-only bakes made the shadows visibly step. 15 Hz + settle is the
-  middle: smooth tracking at ~1/4 of the per-frame bake count.
+- **Door swing / crate lift: re-bake EVERY frame while a caster moves**, plus
+  one exact bake when it settles. The 15 Hz throttle (≈7 bakes per swing) left
+  the leaf's self-shadow alternating between stale and fresh poses — visibly
+  hatched/striped across the door. Idle frames bake nothing. Trade-off: this is
+  the heavy path that caused the old door-approach FPS drop; visual correctness
+  won (user decision, 2026-11-24).
 - **Section visibility flips do NOT re-bake** (visibility doesn't move a
   caster; the room's casters were always in the map). Baking at the door
   trigger was a guaranteed stall in the exact frame the door opened.
@@ -103,17 +105,48 @@ and must never pay a synchronous re-upload in front of the player.
 - `group` is parented to the camera at the laser hand offset; equip animation
   raises it from EQUIP_DROP 0.34 below over EQUIP_DELAY 0.28 s.
 - Aiming per frame: `tipAnchor.getWorldPosition(tip)` → raycast from camera
-  through screen center against `laserTargets` (crate bodies + bright-room
-  shell + corridor shell `environment.room.group` + door leaf) → `end` = hit
-  point (or tip + forward * BEAM_RANGE 9) → orient the device so its barrel
-  axis points tip→end (lookAt matrix converted to camera-local quaternion).
+  through screen center against `laserTargets` (crate meshes + social plaques +
+  bright-room shell + corridor shell `environment.room.group` + door leaf) →
+  `end` = hit point (or tip + forward * BEAM_RANGE 9) → orient the device so
+  its barrel axis points tip→end (lookAt matrix converted to camera-local
+  quaternion).
   **The corridor shell must stay in the target list** — without it the beam
   clipped through the wall the hall door is set into (fixed 957677f).
+- **Red light emission**: two PointLights ride `beamGroup` (scene space) —
+  `laser-impact-light` (0xff2a24, 2.4 intensity, 2.4 m, parked 5 cm off the hit
+  point) and `laser-beam-light` (0xff2a24, 0.8, 3.6 m, at the beam's midpoint;
+  0.35 when aiming into the void). Both stay in the graph with intensity 0
+  while unequipped (no shader recompile on equip). They are why the scene light
+  budget is 13 (see light-budget.test).
 - **Beam + dot live in WORLD space**: `beamGroup` is added to the scene (not
   the camera) at init; beam mesh spans tip→end, dot sits at the hit. This is
   why the beam stays glued to world targets while the camera moves.
 - `update()` returns `{ boxIndex, socialIndex } | null` — crate hover and
   social-plaque hover in one payload (dot enlarges on either).
+
+## Doorway wall band (thin, DOOR_BAND_THICKNESS)
+
+- The wall the hall door is set into is **0.125 m thick** (`DOOR_BAND_THICKNESS`
+  in windowLayout.ts = the frame's depth: 0.1 jamb liner + 0.025 room-side
+  stop), NOT the room's 0.2 m wall. Its EAST face stays flush with the corridor
+  end plane (`layout.westEndX`); the room's north/south walls extend east 2 mm
+  INTO the band (overlap, no coplanar butt joint) to seal the corners.
+- The door frame's jamb/header/threshold liner spans that full band (inset 2 mm
+  per face, so no end face is coplanar with a wall face). The wall thickness and
+  the frame depth are the same number; do not thicken the frame to fit a wall.
+- **Derived positions** — when the band changes, these MUST follow (all use
+  `roomEastFaceX = westEndX − DOOR_BAND_THICKNESS`):
+  - `roomEastFaceX`: room baseboard + crown on the doorway wall, and the
+    north/south trim runs' east ends.
+  - `ENTER_X = roomEastFaceX − 0.4`: the flashlight↔laser swap boundary
+    ("0.4 m inside the doorway face").
+  - `DOOR_BAND_THICKNESS/2`: door pivot/casing center in createHallDoor.
+- **Void seal** (`doorway-void-seal`, `doorway-void-backer` in createRoom):
+  dark plates 1.5 mm below floor level covering the wall band ± margins (the
+  room floor streams out with its section; these are CORE geometry and hide the
+  void through an ajar door). Geometry-rotated, not mesh-rotated, so the
+  floor-probe tests keep finding the real floor; invisible under the loaded
+  floor.
 
 ## Social plaques (objects/createSocialSigns.ts)
 
@@ -153,8 +186,11 @@ and must never pay a synchronous re-upload in front of the player.
 - One group per project (`archive-crate-i`, `userData.dynamic = true`),
   positioned along the west wall: x = bounds.xWest + 0.62, z centered run with
   pitch = CRATE_D + CRATE_GAP (0.70).
-- Each crate: body mesh (raycast target, `userData.boxIndex`), overhanging lid,
-  4 corner posts, dark backing plate + paper label plane on the +x face.
+- Each crate: body mesh, overhanging lid, 4 corner posts, dark backing plate +
+  paper label. **Four meshes per crate are raycast targets** (body, lid, plate,
+  label — all `userData.boxIndex`): the lid is the visible top, and without it
+  the beam stopped on the body's top face 3.4 cm INSIDE the lid and read as
+  passing through the crate.
 - `update(dt)`: damped `hover01` (λ=9) drives the label emissive (0.32→1.15)
   and the group lift (0→0.06 m). **No body glow, ever**: the crate body is
   plain untinted wood (white multiplier, emissive black, intensity 0) — hover

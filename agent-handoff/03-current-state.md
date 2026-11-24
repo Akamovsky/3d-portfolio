@@ -15,7 +15,8 @@ Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: paper acne (no receiveShadow on the sheet) + room-lamp down-fade λ=16 (kills the post-close light-leak wash) |
+| *(this commit)* | fix: thin doorway wall to frame depth (0.125 m), laser red light, crate-top raycast hits, per-frame door shadow bakes, doorway void seal |
+| `839ca14` | fix: paper acne (cast-only sheet) + room-lamp down-fade λ=16 (kills the post-close light-leak wash) |
 | `4528409` | fix: seat social plaques flush + contact shadow — natural wall mounting, same design |
 | `32d1571` | fix: raise social plaques to y = 2.1 m |
 | `f4cb97b` | feat: data-driven social plaques (Telegram/GitHub/LinkedIn) above the crates — laser hover hint + click opens a new tab |
@@ -101,11 +102,18 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   Plaques are seated 2 mm off the wall with a soft contact shadow, so they
   read as mounted boards, not decals. Covered by
   tests/unit/spatial/socialSigns.test.ts.
-- **Paper acne + door light-leak (this commit)**: the desk sheet casts but no
+- **Paper acne + door light-leak (`839ca14`)**: the desk sheet casts but no
   longer receives shadows (it lay below one flashlight shadow-map texel and
   self-shadowed into hatched stripes); the room lamp's down-fade is λ=16 with
   a snap below 0.02, so the corridor no longer stays washed through the sealed
   door's 2 cm sliver after closing.
+- **Thin doorway wall (this commit)**: the wall band is 0.125 m
+  (DOOR_BAND_THICKNESS) with the frame liner spanning it; trims and the
+  flashlight↔laser swap boundary follow `roomEastFaceX`; a core void seal hides
+  the unloaded room under an ajar door.
+- **Laser red light + crate tops (this commit)**: two red point lights ride the
+  beam (impact + fill); body/lid/plate/label are all crate raycast targets, so
+  the beam stops on the visible lid top. Light budget 13.
 
 ## Known limitations / not done
 

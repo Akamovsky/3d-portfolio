@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
 import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
-import { computeWindowLayout, DOOR_HEIGHT, DOOR_WIDTH } from './windowLayout'
+import { computeWindowLayout, DOOR_BAND_THICKNESS, DOOR_HEIGHT, DOOR_WIDTH } from './windowLayout'
 import { playDoorClose, playDoorOpen } from '~/utils/audio/sfx'
 
 export interface HallDoorRig {
@@ -55,7 +55,9 @@ export function createHallDoor(): HallDoorRig {
   // The door lives in the west end wall's band, centered on hall2's width
   // (hall2 spans 4.0m northward from the shared north face plane).
   const doorCenterZ = layout.northWallFaceZ + environmentConfig.room.width / 2
-  const bandCenterX = layout.westEndX - 0.1 // middle of the 0.2m wall band
+  // Middle of the THIN doorway wall band (DOOR_BAND_THICKNESS, not the 0.2 m
+  // room wall): its east face stays flush with the corridor's west end plane.
+  const bandCenterX = layout.westEndX - DOOR_BAND_THICKNESS / 2
 
   const geometries: THREE.BufferGeometry[] = []
   const materials: THREE.Material[] = []
@@ -124,11 +126,17 @@ export function createHallDoor(): HallDoorRig {
   frame.name = 'door-frame'
   group.add(frame)
 
-  const jambGeo = box(0.1, DOOR_HEIGHT + 0.06, 0.035)
+  // Frame depth MATCHES the thin doorway wall band: the jamb/header liner
+  // spans the band so no bare plaster reveal shows around the opening. The
+  // liner is inset 2 mm per face so its end faces are never coplanar with the
+  // wall's (z-fighting flicker at the doorway corners).
+  const t = DOOR_BAND_THICKNESS
+  const tInset = t - 0.004
+  const jambGeo = box(tInset, DOOR_HEIGHT + 0.06, 0.035)
   const stopGeo = box(0.035, DOOR_HEIGHT, 0.03)
-  const headerGeo = box(0.1, 0.035, DOOR_WIDTH + 0.27)
+  const headerGeo = box(tInset, 0.035, DOOR_WIDTH + 0.27)
   const headerStopGeo = box(0.035, 0.03, DOOR_WIDTH + 0.06)
-  const thresholdGeo = box(0.06, 0.02, DOOR_WIDTH)
+  const thresholdGeo = box(tInset, 0.02, DOOR_WIDTH)
   const frameTop = DOOR_HEIGHT + 0.05
 
   for (const side of [-1, 1]) {
@@ -137,7 +145,7 @@ export function createHallDoor(): HallDoorRig {
       jambGeo,
       casingMaterial,
       frame,
-      bandCenterX + 0.025,
+      bandCenterX,
       frameTop / 2,
       doorCenterZ + side * (DOOR_WIDTH / 2 + 0.0175)
     )
@@ -151,7 +159,7 @@ export function createHallDoor(): HallDoorRig {
       doorCenterZ + side * (DOOR_WIDTH / 2 + 0.015)
     )
   }
-  addBox(headerGeo, casingMaterial, frame, bandCenterX + 0.025, DOOR_HEIGHT + 0.0175, doorCenterZ)
+  addBox(headerGeo, casingMaterial, frame, bandCenterX, DOOR_HEIGHT + 0.0175, doorCenterZ)
   addBox(headerStopGeo, casingMaterial, frame, bandCenterX - 0.0325, DOOR_HEIGHT - 0.015, doorCenterZ)
   // Threshold plate — seals the under-leaf gap against the room lamp
   addBox(thresholdGeo, casingMaterial, frame, bandCenterX, 0.01, doorCenterZ, false)

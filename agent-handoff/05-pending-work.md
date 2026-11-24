@@ -5,9 +5,33 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-24 (paper acne + door light-leak tail).
+Last verified: 2026-11-25 (thin doorway wall, laser red light, crate-top hits).
 
-## DONE — paper acne + light leak after the door shuts (this commit, 2026-11-24)
+## DONE — thin doorway wall, laser lighting, crate tops, door shadows (this commit, 2026-11-25)
+
+- **Wall vs frame direction**: the doorway wall band is now
+  `DOOR_BAND_THICKNESS = 0.125 m` (the frame's depth) — the WALL was thinned to
+  the frame, not the frame thickened to a 0.2 m wall. Its east face stays flush
+  with the corridor end plane; the room's north/south walls extend 2 mm into the
+  band and the frame liner spans the band (2 mm inset).
+- **Trim + trigger follow the new face**: room baseboard/crown on the doorway
+  wall and the north/south trim runs end at `roomEastFaceX`;
+  `ENTER_X = roomEastFaceX − 0.4` restores the flashlight↔laser swap boundary
+  0.4 m inside the doorway face (it had drifted to 0.475 m).
+- **Door shadow hatching**: the room-lamp cube now re-bakes EVERY frame while
+  the door swings (15 Hz alternated the leaf's self-shadow between stale/fresh
+  poses → stripes). Heavy path; the FPS issue stays parked by the user.
+- **Laser red light**: two point lights on the beam group — impact spill
+  (0xff2a24, 2.4, 2.4 m) + beam fill (0.8, 3.6 m); intensity 0 when unequipped.
+  Light budget raised to 13 with the reason recorded in light-budget.test.
+- **Crate tops**: body, lid, label plate and label are all raycast targets
+  (4/crate) — the beam stops on the visible lid instead of the body's top face
+  3.4 cm inside it, which read as punching through the crate.
+- **Void under the door**: CORE `doorway-void-seal` + `doorway-void-backer`
+  plates (1.5 mm under floor level) hide the unloaded room through an ajar door.
+- **Verification**: 251/251 tests, build green, typecheck 49 baseline.
+
+## DONE — paper acne + light leak after the door shuts (commit `839ca14`, 2026-11-24)
 
 - **Paper hatched/striped artifacts**: the sheet had `receiveShadow = true` and
   lies 2 mm above the desk — thinner than one texel of the flashlight's shadow

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
 import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
-import { computeWindowLayout, DOOR_HEIGHT, DOOR_WIDTH } from './windowLayout'
+import { computeWindowLayout, DOOR_BAND_THICKNESS, DOOR_HEIGHT, DOOR_WIDTH } from './windowLayout'
 import type { CollisionBox } from '~/utils/three/collision'
 
 export interface RoomBuild {
@@ -246,6 +246,28 @@ export function createRoom(): RoomBuild {
   const doorNorthSegZ = doorCenterZ - DOOR_WIDTH / 2
   const doorSouthSegZ = doorCenterZ + DOOR_WIDTH / 2
 
+  // Under-door void seal. The bright room's floor streams out with its
+  // section, so through an ajar door the corridor sight line used to drop
+  // into empty black behind the threshold. A static dark plate (hidden under
+  // the room floor whenever the room IS loaded) closes that view, plus a
+  // sub-floor backer for steep below-floor angles. Both live in the CORE
+  // group — they must survive the room section unloading.
+  const doorSealMat = new THREE.MeshBasicMaterial({ color: 0x06050a })
+  // Geometry-rotated (not mesh-rotated) so scene-graph probes that identify
+  // "the floor" by mesh.rotation.x keep finding the real floor.
+  const doorSealGeo = new THREE.PlaneGeometry(1.2, DOOR_WIDTH + 0.4).rotateX(-Math.PI / 2)
+  const doorSeal = new THREE.Mesh(doorSealGeo, doorSealMat)
+  doorSeal.name = 'doorway-void-seal'
+  // Covers the whole wall band plus 0.85 m into the room and 0.35 m into the
+  // hallway, 1.5 mm BELOW floor level so both loaded floors hide it.
+  doorSeal.position.set(windowLayout.westEndX - t / 2 - 0.25, -0.0015, doorCenterZ)
+  group.add(doorSeal)
+  const doorBackerGeo = new THREE.PlaneGeometry(DOOR_WIDTH + 0.2, 0.6).rotateY(Math.PI / 2)
+  const doorBacker = new THREE.Mesh(doorBackerGeo, doorSealMat)
+  doorBacker.name = 'doorway-void-backer'
+  doorBacker.position.set(windowLayout.westEndX - t - 0.002, -0.3005, doorCenterZ)
+  group.add(doorBacker)
+
   // Bright room extents (defined here so the doorway wall can span the room's
   // FULL width — the room is wider than hall2, and a hall-width end wall
   // would leave open void strips at both room corners).
@@ -296,21 +318,26 @@ export function createRoom(): RoomBuild {
     // fractional tile repeats (their lengths aren't tile-tuned) and extend
     // 5cm past floor/ceiling so the room lamp's shadow cannot seep under or
     // over them at the contact lines.
+    //
+    // THIN BAND: the doorway wall is DOOR_BAND_THICKNESS (0.125 m) — the door
+    // frame's depth — not the 0.2 m room wall. Its EAST face stays flush with
+    // the corridor's west end plane; the room's north/south walls extend east
+    // to meet its west face.
     {
-      w: t,
+      w: DOOR_BAND_THICKNESS,
       h: cfg.height + 0.1,
       d: doorNorthSegZ - (roomZMin - t),
-      x: windowLayout.westEndX - t / 2,
+      x: windowLayout.westEndX - DOOR_BAND_THICKNESS / 2,
       y: cfg.height / 2 - 0.05,
       z: (roomZMin - t + doorNorthSegZ) / 2,
       exact: true,
       cast: true
     },
     {
-      w: t,
+      w: DOOR_BAND_THICKNESS,
       h: cfg.height + 0.1,
       d: roomZMax + t - doorSouthSegZ,
-      x: windowLayout.westEndX - t / 2,
+      x: windowLayout.westEndX - DOOR_BAND_THICKNESS / 2,
       y: cfg.height / 2 - 0.05,
       z: (doorSouthSegZ + roomZMax + t) / 2,
       exact: true,
@@ -378,11 +405,11 @@ export function createRoom(): RoomBuild {
   // The header's BOTTOM edge must sit exactly at the opening top (2.1m): a
   // down-shifted header would overlap the leaf's top 3cm and the swinging
   // door would clip through it. It seals at the ceiling by extending UP.
-  const headerGeo = new THREE.BoxGeometry(t, cfg.height - DOOR_HEIGHT + 0.1, DOOR_WIDTH)
+  const headerGeo = new THREE.BoxGeometry(DOOR_BAND_THICKNESS, cfg.height - DOOR_HEIGHT + 0.1, DOOR_WIDTH)
   bakeUVs(headerGeo, DOOR_WIDTH / tileHeight, (cfg.height - DOOR_HEIGHT) / tileHeight)
   const header = new THREE.Mesh(headerGeo, wallMaterial)
   header.position.set(
-    windowLayout.westEndX - t / 2,
+    windowLayout.westEndX - DOOR_BAND_THICKNESS / 2,
     DOOR_HEIGHT + (cfg.height - DOOR_HEIGHT + 0.1) / 2,
     doorCenterZ
   )
@@ -403,6 +430,10 @@ export function createRoom(): RoomBuild {
   // shadow cannot seep along the contact lines) + the doorway jambs/header
   // form the shadow boundary.
   // -------------------------------------------------------------------------
+  // East face where the THIN doorway band begins (its west face). The room's
+  // north/south walls must reach it — the band no longer fills the old 0.2 m
+  // wall depth.
+  const roomEastFaceX = windowLayout.westEndX - DOOR_BAND_THICKNESS
   const roomWallDefs = [
     {
       // West wall — spans the room's width; ends at roomXEast where the
@@ -415,20 +446,22 @@ export function createRoom(): RoomBuild {
       z: roomZMid
     },
     {
-      // North wall — meets the doorway wall at roomXEast (no overlap).
-      w: roomDepth + t,
+      // North wall — runs 2 mm INTO the thin doorway band (overlap, not a
+      // coplanar butt joint — the band was thinned from 0.2 m, and its west
+      // face is now at roomEastFaceX).
+      w: roomEastFaceX + 0.002 - (roomXWest - t),
       h: cfg.height + 0.1,
       d: t,
-      x: (roomXWest - t + roomXEast) / 2,
+      x: (roomXWest - t + roomEastFaceX + 0.002) / 2,
       y: cfg.height / 2 - 0.05,
       z: roomZMin - t / 2
     },
     {
-      // South wall — meets the doorway wall at roomXEast (no overlap).
-      w: roomDepth + t,
+      // South wall — same east end as the north wall.
+      w: roomEastFaceX + 0.002 - (roomXWest - t),
       h: cfg.height + 0.1,
       d: t,
-      x: (roomXWest - t + roomXEast) / 2,
+      x: (roomXWest - t + roomEastFaceX + 0.002) / 2,
       y: cfg.height / 2 - 0.05,
       z: roomZMax + t / 2
     }
@@ -517,7 +550,7 @@ export function createRoom(): RoomBuild {
 
   const ROOM_LAMP_INTENSITY = 45
   const PANEL_EMISSIVE = 1.5
-  const ENTER_X = roomXEast - 0.4 // "entered" = 0.4m inside the doorway
+  const ENTER_X = roomEastFaceX - 0.4 // "entered" = 0.4m inside the doorway face
   let lit01 = 0
   function updateLights(playerX: number, dt: number, doorSealed: boolean): void {
     // The light RIDES THE DOOR: on while the leaf is open or swinging (the
@@ -650,12 +683,13 @@ export function createRoom(): RoomBuild {
     { w: 4.0, h: 0.12, d: 0.02, x: 0.0, y: 0.06, z: cfg.depth / 2 - 0.01 },
     { w: 0.02, h: 0.12, d: cfg.depth, x: 1.99, y: 0.06, z: 0.0 },
     // --- (A2) Bright room baseboard — all four interior faces (the doorway
-    // wall's runs split around the opening).
+    // wall's runs split around the opening). The doorway wall face is
+    // roomEastFaceX (the THIN band's west face), not the old roomXEast.
     { w: 0.02, h: 0.12, d: roomWidth, x: roomXWest + 0.01, y: 0.06, z: roomZMid },
-    { w: roomDepth, h: 0.12, d: 0.02, x: (roomXWest + roomXEast) / 2, y: 0.06, z: roomZMin + 0.01 },
-    { w: roomDepth, h: 0.12, d: 0.02, x: (roomXWest + roomXEast) / 2, y: 0.06, z: roomZMax - 0.01 },
-    { w: 0.02, h: 0.12, d: doorNorthSegZ - roomZMin, x: roomXEast - 0.01, y: 0.06, z: (roomZMin + doorNorthSegZ) / 2 },
-    { w: 0.02, h: 0.12, d: roomZMax - doorSouthSegZ, x: roomXEast - 0.01, y: 0.06, z: (doorSouthSegZ + roomZMax) / 2 },
+    { w: roomEastFaceX - roomXWest, h: 0.12, d: 0.02, x: (roomXWest + roomEastFaceX) / 2, y: 0.06, z: roomZMin + 0.01 },
+    { w: roomEastFaceX - roomXWest, h: 0.12, d: 0.02, x: (roomXWest + roomEastFaceX) / 2, y: 0.06, z: roomZMax - 0.01 },
+    { w: 0.02, h: 0.12, d: doorNorthSegZ - roomZMin, x: roomEastFaceX - 0.01, y: 0.06, z: (roomZMin + doorNorthSegZ) / 2 },
+    { w: 0.02, h: 0.12, d: roomZMax - doorSouthSegZ, x: roomEastFaceX - 0.01, y: 0.06, z: (doorSouthSegZ + roomZMax) / 2 },
 
     // --- (B) Horizontal Ceiling Crown Molding Strips (y = 3.14m, h = 0.12m, d = 0.02m) ---
     { w: northTrimW, h: 0.12, d: 0.02, x: northTrimX, y: ceilingY, z: northTrimZ },
@@ -663,9 +697,9 @@ export function createRoom(): RoomBuild {
     // Bright room crown — west, north and south interior faces.
     { w: 0.02, h: 0.12, d: roomWidth, x: roomXWest + 0.01, y: ceilingY, z: roomZMid },
     // Doorway wall (east, room-facing) crown — full run across, above the door.
-    { w: 0.02, h: 0.12, d: roomWidth, x: roomXEast - 0.01, y: ceilingY, z: roomZMid },
-    { w: roomDepth, h: 0.12, d: 0.02, x: (roomXWest + roomXEast) / 2, y: ceilingY, z: roomZMin + 0.01 },
-    { w: roomDepth, h: 0.12, d: 0.02, x: (roomXWest + roomXEast) / 2, y: ceilingY, z: roomZMax - 0.01 },
+    { w: 0.02, h: 0.12, d: roomWidth, x: roomEastFaceX - 0.01, y: ceilingY, z: roomZMid },
+    { w: roomEastFaceX - roomXWest, h: 0.12, d: 0.02, x: (roomXWest + roomEastFaceX) / 2, y: ceilingY, z: roomZMin + 0.01 },
+    { w: roomEastFaceX - roomXWest, h: 0.12, d: 0.02, x: (roomXWest + roomEastFaceX) / 2, y: ceilingY, z: roomZMax - 0.01 },
     { w: hall2Length - 0.2, h: 0.12, d: 0.02, x: hall2CenterX - 0.1, y: ceilingY, z: hall2SouthFaceZ - 0.01 },
     { w: 0.02, h: 0.12, d: leftWallSouthLength, x: -1.99, y: ceilingY, z: leftWallSouthZ },
     { w: 4.0, h: 0.12, d: 0.02, x: 0.0, y: ceilingY, z: cfg.depth / 2 - 0.01 },
