@@ -106,6 +106,9 @@ describe('paper natural matte finish', () => {
     const { mesh } = createPaper(root, camera)
     const material = mesh.material as THREE.MeshLambertMaterial
     expect(material.isMeshLambertMaterial).toBe(true)
-    expect(mesh.receiveShadow).toBe(true)
+    // The sheet casts but does NOT receive: it lies 2 mm off the desk, below
+    // one shadow-map texel, and self-shadowed into hatched acne stripes.
+    expect(mesh.castShadow).toBe(true)
+    expect(mesh.receiveShadow).toBe(false)
   })
 })

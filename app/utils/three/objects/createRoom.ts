@@ -525,10 +525,14 @@ export function createRoom(): RoomBuild {
     // in lockstep with the closing swing and staying off behind the sealed
     // leaf. The player standing inside keeps it on regardless.
     const target = playerX < ENTER_X || !doorSealed ? 1 : 0
-    // Fade rate matches the door swing (4.5): the lamp's up/down transition
-    // takes the same time as the leaf's swing, so light and door stay in
-    // lockstep at the doorway.
-    lit01 = THREE.MathUtils.damp(lit01, target, 4.5, dt)
+    // Fade rate matches the door swing (4.5) on the way UP, so light and leaf
+    // stay in lockstep at the doorway. On the way DOWN it must be FASTER: the
+    // sealed leaf still leaves a 2 cm sliver, and the old swing-rate tail kept
+    // a wash of lamp light leaking into the dark corridor for ~1 s after the
+    // door visibly shut — the "door closes but everything stays lit" artefact.
+    const rate = target === 0 ? 16 : 4.5
+    lit01 = THREE.MathUtils.damp(lit01, target, rate, dt)
+    if (target === 0 && lit01 < 0.02) lit01 = 0
     if (Math.abs(lit01 - target) < 0.001) lit01 = target
     roomLamp.intensity = ROOM_LAMP_INTENSITY * lit01
     panelMat.emissiveIntensity = PANEL_EMISSIVE * lit01

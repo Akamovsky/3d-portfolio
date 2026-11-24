@@ -59,7 +59,8 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS
-  (shadow re-bake storm), shadow responsiveness + desk shadow, and the social
-  plaques — details in `05-pending-work.md`.
+  (shadow re-bake storm), shadow responsiveness + desk shadow, the social
+  plaques, paper shadow acne, and the door-close light-leak wash — details in
+  `05-pending-work.md`.
 - Next: the on-hold audit items in `05-pending-work.md` (do not start without
   the user asking).

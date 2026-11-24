@@ -172,7 +172,14 @@ and must never pay a synchronous re-upload in front of the player.
   textures; the source of most pre-existing typecheck errors (doc 03).
 - `createHallDoor`: proximity-triggered pivot door (dynamic-flagged).
 - `createPaper` + `createInspectionLight`: desk paper inspection pose + warm
-  reading light; interaction gated by range 2.2 m + aim tolerance 14°.
+  spot while held; interaction gated by range 2.2 m + aim tolerance 14°. The
+  sheet CASTS but does not RECEIVE shadows: it sits 2 mm off the desk, below
+  one flashlight shadow-map texel, and self-shadowed into hatched acne stripes
+  otherwise.
+- Room lamp light gate: intensity and ceiling-panel emissive follow the door —
+  up-fade λ=4.5 (lockstep with the swing), down-fade λ=16 with a snap below
+  0.02. The faster down-fade kills the light-leak tail through the door's
+  2 cm sliver that used to wash the corridor for ~1 s after the leaf shut.
 - `createNeon`: two arrow signs with faint red glow lights; neonState store.
 - `createStarfield`, `createPictureFrames`: corridor dressing.
 - `createComposer`: bloom pass + tone mapping; `renderer.info` only shows the

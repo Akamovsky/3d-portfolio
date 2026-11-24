@@ -5,9 +5,23 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-24 (social plaques: natural wall mounting).
+Last verified: 2026-11-24 (paper acne + door light-leak tail).
 
-## DONE — plaques look natural on the wall (this commit, 2026-11-24)
+## DONE — paper acne + light leak after the door shuts (this commit, 2026-11-24)
+
+- **Paper hatched/striped artifacts**: the sheet had `receiveShadow = true` and
+  lies 2 mm above the desk — thinner than one texel of the flashlight's shadow
+  map (1024² over a 33° cone) — so it self-shadowed into acne stripes. It now
+  casts but does NOT receive shadows (nothing else can shadow it).
+  inspection.test.ts updated to the new contract.
+- **Corridor wash after the door closes**: the room lamp faded down at the
+  swing rate (λ=4.5, ~1 s tail) AFTER the leaf sealed. The sealed leaf still
+  leaves a 2 cm sliver, so the fading lamp kept washing the dark corridor
+  through it for a moment. Down-fade is now λ=16 (+ snap below 0.02): the lamp
+  is dark ~60-100 ms after the leaf shuts; the up-fade keeps the 4.5 lockstep.
+- **Verification**: 251/251 tests, build green, typecheck 49 baseline.
+
+## DONE — plaques look natural on the wall (commit `4528409`, 2026-11-24)
 
 - **Symptom**: the plaques read as artificial — flat UI cards pasted on the
   wall.

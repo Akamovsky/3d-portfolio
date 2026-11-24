@@ -40,7 +40,10 @@ export function createPaper(root: THREE.Object3D, camera: THREE.Camera): PaperOb
   if (texture) material.map = texture
   const mesh = new THREE.Mesh(geometry, material)
   mesh.castShadow = true
-  mesh.receiveShadow = true
+  // The sheet does NOT receive shadows: it lies 2 mm above the desk — thinner
+  // than one texel of the flashlight's shadow map — so it self-shadowed and
+  // hatched acne stripes across the page. Nothing else can shadow it.
+  mesh.receiveShadow = false
 
   const deskPose = poseFrom(
     new THREE.Vector3(cfg.position.x, cfg.position.y, cfg.position.z),
