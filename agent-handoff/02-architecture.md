@@ -52,25 +52,27 @@ acceptable today, see on-hold item 5 in doc 05).
 **Shadow-map policy (same trap, different mechanism):** the bright-room lamp
 is a point light with a CUBE shadow map and `shadow.autoUpdate = false` (baked
 once at load). Its re-bake is THE most expensive frame in the scene (six depth
-passes over every caster), so it fires on a strict budget:
-- **Door leaf: exactly ONE bake when the swing settles** — never during the
-  swing. Re-baking every swing frame was a sustained ~25 FPS through the whole
-  door approach on real GPUs (the "FPS drops at the door" report). A settle
-  bake keeps the leaf's shadow correct without the storm; the lamp's intensity
-  ramps in lockstep with the door, masking the in-swing lag.
-- **Crates: 4 Hz while the lift animates + one settle bake.**
+passes over every caster), so it fires on a budget:
+- **Door swing / crate lift: 15 Hz while the caster moves, plus one exact
+  bake when it settles.** Per-frame bakes were the door-approach FPS drop;
+  settle-only bakes made the shadows visibly step. 15 Hz + settle is the
+  middle: smooth tracking at ~1/4 of the per-frame bake count.
 - **Section visibility flips do NOT re-bake** (visibility doesn't move a
   caster; the room's casters were always in the map). Baking at the door
   trigger was a guaranteed stall in the exact frame the door opened.
 - Caster range: shadow camera `far = 8` (~the room's diagonal from the lamp),
   so the corridor behind the doorway wall never enters the six cube passes.
 
+**Flashlight shadow:** the spot's map is 1024² (raised from 512² — the desk,
+door and paper contact shadows were unreadably coarse on the dark floor).
+It re-renders every frame by design (the light rides the camera).
+
 **Streaming warm-up:** `init()` renders two throwaway frames with ALL sections
 shown (doorway view + inside-room view) while the loading overlay is up, so
 shader compiles and texture uploads happen at load, not at the first door
-reveal. The ROOM section also uses `keepResident: true` (hide = visibility
-only, no GPU dispose) — its reveal happens in front of the player, so it must
-never pay a synchronous re-upload.
+reveal. The ROOM and HALL1DEEP (desk/paper) sections use `keepResident: true`
+(hide = visibility only, no GPU dispose) — both are looked at with no warning
+and must never pay a synchronous re-upload in front of the player.
 
 ## Flashlight rig (player/flashlight.ts)
 

@@ -20,10 +20,11 @@ export const flashlightConfig: FlashlightConfig = {
   targetDistance: 10,
   handOffset: { x: 0.24, y: -0.2, z: -0.45 },
   shadow: {
-    // 512²: re-rendered every frame (the light follows the player's view).
-    // PCF filtering keeps the edges clean; 1024²/2048² quadrupled the shadow
-    // depth-pass fill-rate for no visible gain at this scene scale.
-    mapSize: 512,
+    // 1024² (was 512²): the corridor's contact shadows — the desk, the door,
+    // the paper's edge — were too coarse to read at 512² on the dark floor.
+    // This pass covers only the flashlight's 54° cone with ~30 casters, so
+    // the extra texels are cheap next to the room lamp's cube map.
+    mapSize: 1024,
     bias: 0,
     normalBias: 0.001,
     near: 0.15,

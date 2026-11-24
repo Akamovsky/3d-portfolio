@@ -214,7 +214,11 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   }
 
   const sections: StageSections = {
-    hall1Deep: makeSection(hall1DeepGroup, sectionBoxes.hall1Deep),
+    // The desk + its paper: the player can turn back toward the desk at any
+    // moment, and the desk's shadow must be there immediately. Resident
+    // buffers remove the dispose/re-upload cycle (and the stall that came
+    // with it) — the section is small.
+    hall1Deep: makeSection(hall1DeepGroup, sectionBoxes.hall1Deep, { keepResident: true }),
     hall1Vista: makeSection(hall1VistaGroup, sectionBoxes.hall1Vista),
     hall2: makeSection(hall2Group, sectionBoxes.hall2),
     // The room is visible the moment the door swings — the player is already

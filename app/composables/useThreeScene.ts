@@ -60,9 +60,9 @@ export function useThreeScene() {
   let fpsFrames = 0
   let fpsElapsed = 0
   let lastFpsTime: number | null = null
-  // Room-lamp cube-shadow re-bake policy state. A bake is the single most
-  // expensive frame in the scene (six depth passes), so it fires ONLY on
-  // motion settle — never every frame of a swing.
+  // Room-lamp cube-shadow re-bake state. The bake is heavy (six depth passes),
+  // so it runs on a short interval while a caster moves and once more on
+  // settle — responsive without a per-frame storm.
   let shadowRebakeCooldown = 0
   let doorSwingPrev = false
   let cratesPrev = false
@@ -85,28 +85,25 @@ export function useThreeScene() {
   }
 
   /**
-   * Room-lamp shadow re-bake policy. A cube re-bake is the most expensive
-   * frame in the scene (six depth passes over every caster), so:
-   *  - the door leaf gets exactly ONE bake when its swing settles (baking
-   *    during the swing turned the whole approach into ~25 FPS on real GPUs);
-   *  - a lifting crate gets a low-rate trail (4 Hz) so its shadow follows,
-   *    plus one final bake at settle.
-   * Returns nothing; holds only the cooldown/transition state above.
+   * Room-lamp shadow re-bake driver. The cube bake is heavy (six depth
+   * passes), so it is NOT requested per frame; instead it updates at 15 Hz
+   * while a caster moves (door swing, crate lift) and once more the frame the
+   * motion settles (exact rest pose). 15 Hz keeps the shadow tracking the
+   * motion smoothly while cutting the swing's bake count ~4x versus the old
+   * per-frame requests.
    */
   function updateRoomShadow(dt: number, doorSwinging: boolean, cratesAnimating: boolean): void {
     const ctx = instance.value
     if (!ctx) return
     const request = (): void => ctx.environment.room.requestShadowUpdate()
-    if (doorSwingPrev && !doorSwinging) request()
+    const moving = doorSwinging || cratesAnimating
     shadowRebakeCooldown = Math.max(0, shadowRebakeCooldown - dt)
-    if (cratesAnimating) {
-      if (shadowRebakeCooldown === 0) {
-        request()
-        shadowRebakeCooldown = 0.25 // 4 Hz
-      }
-    } else if (cratesPrev) {
+    if (moving && shadowRebakeCooldown === 0) {
       request()
+      shadowRebakeCooldown = 1 / 15
     }
+    if (doorSwingPrev && !doorSwinging) request()
+    if (cratesPrev && !cratesAnimating) request()
     doorSwingPrev = doorSwinging
     cratesPrev = cratesAnimating
   }

@@ -5,9 +5,33 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-21 (fix: door-approach FPS drop — shadow re-bake policy).
+Last verified: 2026-11-21 (shadow responsiveness + desk shadow).
 
-## DONE — door-approach FPS drop (this commit, 2026-11-21)
+## DONE — shadow responsiveness + desk shadow (this commit, 2026-11-21)
+
+- **Symptom**: after the door-FPS fix the room's shadows visibly stepped/lagged
+  (the door leaf and the crates), and the desk had no visible shadow.
+- **Cause**: (1) the settle-only / 4 Hz re-bake budget was too stingy — the
+  shadow only snapped after motion ended; (2) the desk's shadow comes from the
+  FLASHLIGHT spot (verified: the room lamp is 29 m away), whose 512² map over
+  a 54° cone was too coarse to read on the dark floor, and the desk's section
+  (hall1Deep) was disposed and re-uploaded whenever the player walked past
+  the bend.
+- **Fix**:
+  1. Room-lamp cube re-bakes at 15 Hz while the door swings or a crate lifts,
+     plus one exact settle bake — ~4x fewer bakes than the old per-frame
+     requests, but the shadow tracks the motion instead of jumping.
+  2. Flashlight shadow map 512² → 1024² — readable contact shadows for the
+     desk, door and paper (this pass is a single 54° cone, cheap).
+  3. `hall1Deep` (desk + paper) is `keepResident` — no dispose/re-upload cycle,
+     so the desk and its shadow are there the instant you look back.
+- **Trade-off**: 15 Hz during a ~0.5 s swing is ~6-8 bakes — far cheaper than
+  per-frame but not free; the FPS issue is explicitly parked by the user.
+- **Verification**: 245/245 tests, build green, typecheck at the 49 baseline;
+  an isolated two-renderer test confirms the desk + flashlight shadow pipeline
+  renders (the weak contrast was resolution/beam-falloff, not a dead pipeline).
+
+## DONE — door-approach FPS drop (commit `579a4dc`, 2026-11-21)
 
 - **Symptom**: FPS collapsed to ~25 whenever the player approached/passed the
   door (60 elsewhere).

@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-11-21 (latest: door-approach FPS fix — shadow re-bake policy).
+Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-11-21 (latest: door-approach FPS fix — shadow re-bake poli
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: door-approach FPS drop — settle-only room shadow re-bakes, no trigger bake, warmer init, resident room section |
+| *(this commit)* | fix: shadow responsiveness restored (15 Hz + settle re-bakes), flashlight shadow 1024², desk section resident |
+| `579a4dc` | fix: door-approach FPS drop — settle-only room shadow re-bakes, no trigger bake, warmer init, resident room section |
 | `dbda1ff` | fix: flashlight toggle inert while the laser is equipped — no switch sound in the archive room |
 | `957677f` | fix: beam stops on corridor shell, crate shadows re-bake while lifting, crate hint aligned with paper prompt |
 | `f1dc183` | fix: laser barrel in world space, untinted crates without coplanar faces, compact labels. All three user-reported issues fixed + verified (doc 05). |
@@ -78,11 +79,14 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
 - **Flashlight toggle gating (dbda1ff)**: empty-space clicks and F are
   inert while the laser is equipped — no switch sound in the archive room.
   Regression: tests/unit/player/controls.test.ts.
-- **Door-approach FPS (this commit)**: the room lamp's cube shadow re-bakes
-  only when the door swing settles (never during it), crate hover at 4 Hz,
-  no bake at section flips; shadow far 8; two warm-up renders at init (doorway
-  + room); room section stays GPU-resident. Long-task traces through the
-  doorway show no bake storms during the swing.
+- **Door-approach FPS (579a4dc)**: settle-only room shadow re-bakes fixed the
+  swing storm; superseded by the 15 Hz policy in this commit for smoother
+  shadow tracking.
+- **Shadow responsiveness + desk shadow (this commit)**: room-lamp cube bakes
+  at 15 Hz during door/crate motion + settle; flashlight shadow map 1024²
+  (desk/door/paper contact shadows readable); hall1Deep (desk/paper) kept
+  GPU-resident. Isolated two-renderer test confirms the desk+flashlight shadow
+  pipeline renders.
 - Click / E on hovered crate opens BoxReader with the project's lines.
 
 ## Known limitations / not done
