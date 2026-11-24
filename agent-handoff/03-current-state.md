@@ -15,7 +15,9 @@ Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | feat: data-driven social plaques (Telegram/GitHub/LinkedIn) above the crates — laser hover hint + click opens a new tab |
+| `4528409` | fix: seat social plaques flush + contact shadow — natural wall mounting, same design |
+| `32d1571` | fix: raise social plaques to y = 2.1 m |
+| `f4cb97b` | feat: data-driven social plaques (Telegram/GitHub/LinkedIn) above the crates — laser hover hint + click opens a new tab |
 | `5c38642` | fix: desk shadow reads at caster size — wider flashlight cone (33°), tight contact biases, 1024 shadow map |
 | `dd6e62a` | fix: responsive shadows (15 Hz + settle), sharper flashlight shadow (1024), resident desk section |
 | `579a4dc` | fix: door-approach FPS drop — settle-only room shadow re-bakes, no trigger bake, warmer init, resident room section |
@@ -90,12 +92,14 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   GPU-resident. Isolated two-renderer test confirms the desk+flashlight shadow
   pipeline renders.
 - Click / E on hovered crate opens BoxReader with the project's lines.
-- **Social plaques (this commit)**: three plaques (Telegram/GitHub/LinkedIn) on
-  the room's west wall above the crates; `enabled: false` in
-  `socialLinks.config.ts` removes a plaque from 3D + hint + click path. Laser
-  hover returns `socialIndex`, glows the label and shows
+- **Social plaques (f4cb97b / 32d1571 / 4528409)**: three plaques
+  (Telegram/GitHub/LinkedIn) on the room's west wall above the crates;
+  `enabled: false` in `socialLinks.config.ts` removes a plaque from 3D + hint
+  + click path. Laser hover returns `socialIndex`, glows the label and shows
   "LEFT CLICK — VISIT — <label>"; clicking opens the URL in a new tab.
-  Covered by tests/unit/spatial/socialSigns.test.ts.
+  Plaques are seated 2 mm off the wall with a soft contact shadow, so they
+  read as mounted boards, not decals. Covered by
+  tests/unit/spatial/socialSigns.test.ts.
 
 ## Known limitations / not done
 
