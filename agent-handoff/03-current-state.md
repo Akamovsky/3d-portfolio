@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x, brightness slider + prompt labels).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: touch render pixel ratio cap 2 (resolvePixelRatio: desktop 1x, touch min(dpr,2), re-applied on resize) — 1x framebuffer upscaled to DPR 2–3 phones was unreadable blur |
+| *(this commit)* | fix: tiny top-left brightness slider on touch (setFlashlightBrightness, flashlight-in-hand only) + prompts name the live ACT label via shared useActLabel (Tap PICK UP/PUT BACK/VIEW/VISIT, never generic Tap ACT) |
+| `82d3c83` | fix: touch render pixel ratio cap 2 (resolvePixelRatio: desktop 1x, touch min(dpr,2), re-applied on resize) — 1x framebuffer upscaled to DPR 2–3 phones was unreadable blur |
 | `5d77c7d` | fix: remove ACT/reader-panel duplicate closer on touch (panel button desktop-only, ACT CLOSE is the single touch closer), harmonize ACT labels with prompt wording (PICK UP/PUT BACK/VIEW/VISIT via pure touchActionLabel) |
 | `51b3bcc` | fix: touch walk/sprint split (RUN toggle; joystick never sprints alone), fullscreen button, minimal touch HUD (LIGHT/brightness/help removed, PC Sound/FPS hidden on touch) |
 | `a2107cf` | feat: mobile touch controls (analog joystick + drag-look + contextual ACT/LIGHT/brightness), landscape rotate gate, responsive HUD; shared action handlers, deviceState mirror |
@@ -51,7 +52,7 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **278 passing / 33 files**, 0 failures.
+- `npm test`: **279 passing / 33 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -160,6 +161,18 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   renderer+composer in `handleResize`. Verified headless at DPR 3:
   canvas buffer 1688px wide (2.0× CSS) vs 844px (1.0×) before; desktop
   stays 1.0×. Zero console errors.
+
+- **Brightness slider + prompt labels (this commit)**: touch gains one
+  tiny top-left slider pill (flashlight in hand only) driving
+  `setFlashlightBrightness()` (clamped to the wheel bounds; NaN-safe).
+  HUD prompts no longer say "Tap ACT" — they render the button's live
+  label from the shared `useActLabel` computed (`Tap PICK UP · the
+  paper`, `Tap PUT BACK · the paper`, `Tap VIEW` + bare title,
+  `Tap VISIT` + bare label), so text and button always agree.
+  Verified headless Chrome touch: slider 1 → 1.8 → 0.5 via
+  `state.brightness`; prompt/button labels matched at spawn (PICK UP)
+  and while held (PUT BACK); no "Tap ACT" string anywhere; desktop
+  slider absent and prompt still "Press E". Zero console errors.
 
 ## Known limitations / not done
 

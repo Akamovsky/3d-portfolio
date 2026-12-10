@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x, brightness slider + prompt labels).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  278 tests / 33 files at last verify. Fast; run after every change.
+  279 tests / 33 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing
@@ -107,7 +107,11 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    `diagnostics.player.velocity` magnitude — without RUN it must settle
    near walk speed (~1.4), never sprint speed; tap `touch-run`
    (`aria-pressed` flips) and the same hold must reach ~5.2. Tap ACT for
-   paper held/onDesk via `diagnostics.state.paper`. Tap fullscreen
+   paper held/onDesk via `diagnostics.state.paper`, and assert the
+   prompt names the button's LIVE label ("Tap PICK UP" at spawn,
+   "Tap PUT BACK" while held — never a generic "Tap ACT"). Set the
+   `touch-brightness` slider (value + bubbling `input` event) and read
+   `diagnostics.state.brightness`. Tap fullscreen
    (headless Chrome enters; some mobile browsers deny element
    fullscreen — the tap must fail silently, no page error).
 5. Portrait gate: 390×844 touch context shows `[data-testid=rotate-overlay]`

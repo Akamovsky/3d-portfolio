@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import * as THREE from 'three'
 import { createPlayer } from '~/utils/three/player/createPlayer'
 import { playerConfig } from '~/config/three/player.config'
+import { flashlightConfig } from '~/config/three/flashlight.config'
 import {
   playFootstep,
   playFlashlightClick,
@@ -11,7 +12,8 @@ import {
 import {
   useFlashlightState,
   toggleFlashlight,
-  resetFlashlightState
+  resetFlashlightState,
+  setFlashlightBrightness
 } from '~/stores/flashlightState'
 import {
   useNeonState,
@@ -120,6 +122,17 @@ describe('sound effects (SFX)', () => {
 
     toggleFlashlight()
     expect(state.enabled.value).toBe(initial)
+  })
+
+  it('setFlashlightBrightness sets absolute brightness within configured bounds', () => {
+    const state = useFlashlightState()
+    const { min, max } = flashlightConfig.brightness
+    expect(setFlashlightBrightness(1.6)).toBe(1.6)
+    expect(state.brightness.value).toBe(1.6)
+    expect(setFlashlightBrightness(99)).toBe(max)
+    expect(setFlashlightBrightness(-5)).toBe(min)
+    // NaN keeps the current value instead of poisoning the beam.
+    expect(setFlashlightBrightness(Number.NaN)).toBe(min)
   })
 
   it('first arrow is off by default, turns on with activateArrow1, and turns off when gallery activates', () => {

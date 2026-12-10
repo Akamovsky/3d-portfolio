@@ -38,6 +38,16 @@ export function setFlashlightEnabled(enabled: boolean): void {
   }
 }
 
+/** Absolute brightness for the touch slider (clamped to the wheel bounds). */
+export function setFlashlightBrightness(value: number): number {
+  const { brightness } = useFlashlightState()
+  const { min, max } = flashlightConfig.brightness
+  const safe = Number.isFinite(value) ? value : brightness.value
+  const next = Math.round(Math.min(max, Math.max(min, safe)) * 100) / 100
+  brightness.value = next
+  return next
+}
+
 export function adjustFlashlightBrightness(direction: 1 | -1): number {
   const { brightness } = useFlashlightState()
   const { min, max, step } = flashlightConfig.brightness

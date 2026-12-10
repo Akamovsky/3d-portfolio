@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio, brightness slider + prompt labels).
 
 ## Entry chain
 
@@ -220,8 +220,10 @@ and must never pay a synchronous re-upload in front of the player.
   drag-to-look via `lookBy` (`playerConfig.touch.lookSensitivity`); the
   ACT button is contextual (label and handler share one priority in
   `usePlayerControls`: reader open > paper in reach/held > crate > social
-  plaque > flashlight toggle) — so there are no separate LIGHT/brightness
-  buttons on touch (brightness stays desktop-wheel only). Labels are
+  plaque > flashlight toggle) — so there is no separate LIGHT button on
+  touch; brightness is one tiny top-left slider (the wheel's touch
+  equivalent, shown only with the flashlight in hand, via
+  `setFlashlightBrightness`). Labels are
   harmonized word-for-word with the prompts via the pure
   `touchActionLabel()` helper (PICK UP / PUT BACK / VIEW / VISIT), and
   the reader panel has NO close button on touch — ACT labelled CLOSE is
@@ -257,8 +259,10 @@ and must never pay a synchronous re-upload in front of the player.
   context, which traps a child's z-60 under the HUD prompts (z-20 in the
   container's context; verified by screenshot). Entering portrait resets
   the stick/look trackers so a mid-drag rotation cannot strand input.
-- **Responsive HUD**: hints swap wording on touch (`Tap ACT` / `TAP ACT`)
-  and share a raised bottom slot above the controls
+- **Responsive HUD**: hints name the button's LIVE label on touch
+  (`Tap PICK UP`, `Tap VIEW`, … — the shared `useActLabel` computed, so
+  prompt text can never name a button that differs from the one on
+  screen) and share a raised bottom slot above the controls
   (`bottom: calc(safe-area + 6.5rem)` under `(pointer: coarse)`); the
   reader centers with a capped, scrollable panel at z-25 (above the touch
   layer; on touch the panel shifts left of ACT so the CLOSE button stays

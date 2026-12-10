@@ -5,9 +5,30 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x, brightness slider + prompt labels).
 
-## DONE — touch render resolution (pixel ratio cap 2) (this commit, 2026-12-11)
+## DONE — tiny brightness slider + prompts name the real button (this commit, 2026-12-11)
+
+- **User feedback**: flashlight brightness must be adjustable on touch
+  (one tiny control); prompts said "press action" while no button is
+  named ACT — button and message must agree.
+- **Fix**: one tiny top-left slider pill (sun icon + native range,
+  `touch-brightness`), rendered only while the flashlight is in hand,
+  driving the new clamped `setFlashlightBrightness()` store setter.
+  Prompts moved from hardcoded "Tap ACT" to the button's live label via
+  the shared `useActLabel` computed (also now used by TouchControls
+  itself): paper prompt reads "Tap PICK UP · the paper" / "Tap PUT BACK
+  · the paper"; crate/plaque hints read "Tap VIEW"/"Tap VISIT" followed
+  by the bare title/label (verb lives in the key span only, no
+  duplication). Desktop wording ("Press E", "LEFT CLICK — VIEW") kept.
+- **Verification**: 279/279 tests / 33 files (+1 setter bounds test),
+  build green. Headless Chrome touch: slider sets `state.brightness`
+  1 → 1.8 → 0.5; ACT/prompt pairs matched at spawn and while held; no
+  "Tap ACT" text remains in the DOM; desktop has no slider and still
+  says "Press E". Zero console errors. Screenshot inspected (tiny pill
+  top-left, otherwise the minimal four controls).
+
+## DONE — touch render resolution (pixel ratio cap 2) (commit `82d3c83`, 2026-12-11)
 
 - **User report**: on the phone the project looked very low quality —
   nothing was readable. Cause: the render pixel-ratio cap was the

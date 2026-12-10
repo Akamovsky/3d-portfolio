@@ -4,6 +4,7 @@ import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useBoxReader } from '~/stores/boxReader'
 import { enabledSocialLinks } from '~/config/content/socialLinks.config'
 import { useTouchMode } from '~/composables/useTouchMode'
+import { useActLabel } from '~/composables/useActLabel'
 
 /**
  * Laser-hover hint for the social plaques: shown while the beam rests on one
@@ -12,6 +13,7 @@ import { useTouchMode } from '~/composables/useTouchMode'
 const { hovered } = useSocialLinkState()
 const { open } = useBoxReader()
 const { touchOnly } = useTouchMode()
+const actLabel = useActLabel()
 
 const link = computed(() => {
   const i = hovered.value
@@ -22,8 +24,8 @@ const link = computed(() => {
 
 <template>
   <div v-if="link" class="social-hint">
-    <span class="key">{{ touchOnly ? 'TAP ACT' : 'LEFT CLICK' }}</span>
-    <span class="label">VISIT — {{ link.label }}</span>
+    <span class="key">{{ touchOnly ? `Tap ${actLabel}` : 'LEFT CLICK' }}</span>
+    <span class="label">{{ touchOnly ? link.label : `VISIT — ${link.label}` }}</span>
   </div>
 </template>
 

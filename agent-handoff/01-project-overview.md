@@ -51,7 +51,7 @@ Desktop pointer-lock/keyboard flow is unchanged.
 | `npm run build` | Production build → `.output/` (does NOT typecheck) |
 | `npm run preview` | Preview the build |
 | `PORT=3111 node .output/server/index.mjs` | Serve build on 3111 (used for headless verification) |
-| `npm test` | Vitest unit suite (278 tests / 33 files at last verify) |
+| `npm test` | Vitest unit suite (279 tests / 33 files at last verify) |
 | `npx nuxi typecheck` | Real type gate (49 pre-existing errors — see doc 03) |
 
 **Nitro caches the asset manifest at startup: RESTART the server after every

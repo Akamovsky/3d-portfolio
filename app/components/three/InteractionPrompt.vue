@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { useInteractionState } from '~/stores/interactionState'
 import { interactKeyLabel } from '~/utils/three/interaction'
 import { useTouchMode } from '~/composables/useTouchMode'
+import { useActLabel } from '~/composables/useActLabel'
 
 const { paper, interactable } = useInteractionState()
 const { touchOnly } = useTouchMode()
+const actLabel = useActLabel()
 
 const visible = computed(
   () => (interactable.value && paper.value === 'onDesk') || paper.value === 'held'
@@ -17,8 +19,8 @@ const label = interactKeyLabel()
 <template>
   <Transition name="prompt-fade">
     <div v-if="visible" class="interaction-prompt">
-      <span class="key">{{ touchOnly ? 'Tap ACT' : `Press ${label}` }}</span>
-      <span class="action">{{ action }}</span>
+      <span class="key">{{ touchOnly ? `Tap ${actLabel}` : `Press ${label}` }}</span>
+      <span class="action">{{ touchOnly ? 'the paper' : action }}</span>
     </div>
   </Transition>
 </template>

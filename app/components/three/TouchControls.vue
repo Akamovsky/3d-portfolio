@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTouchMode } from '~/composables/useTouchMode'
-import { joystickVector, touchActionLabel } from '~/utils/input/touchControls'
+import { joystickVector } from '~/utils/input/touchControls'
 import { setMoveAxes } from '~/utils/input/moveInput'
-import { useBoxReader } from '~/stores/boxReader'
-import { useSocialLinkState } from '~/stores/socialLinkState'
-import { useInteractionState } from '~/stores/interactionState'
+import { useActLabel } from '~/composables/useActLabel'
 import { useDeviceState } from '~/stores/deviceState'
+import { useFlashlightState, setFlashlightBrightness } from '~/stores/flashlightState'
+import { flashlightConfig } from '~/config/three/flashlight.config'
 import { resumeAudio } from '~/utils/audio/sfx'
 
 /**
@@ -32,22 +32,11 @@ const emit = defineEmits<{
 
 const { touchOnly, portrait } = useTouchMode()
 
-const { open, hovered: boxHovered } = useBoxReader()
-const { hovered: socialHovered } = useSocialLinkState()
-const { paper, interactable } = useInteractionState()
 const { laserEquipped } = useDeviceState()
+const { brightness } = useFlashlightState()
 
-/** ACT label: pure helper (wording mirrors the HUD prompts exactly). */
-const actionLabel = computed(() =>
-  touchActionLabel({
-    readerOpen: open.value !== null,
-    paperHeld: paper.value === 'held',
-    paperInteractable: interactable.value,
-    boxHovered: boxHovered.value !== null,
-    socialHovered: socialHovered.value !== null,
-    laserEquipped: laserEquipped.value
-  })
-)
+/** ACT label from the shared composable (prompts render the same value). */
+const actionLabel = useActLabel()
 const actionActive = computed(() => actionLabel.value !== 'ACT')
 
 // ---------------------------------------------------------------------------
@@ -152,6 +141,11 @@ function onLookEnd(event: PointerEvent): void {
 // Buttons: ACT (context action), RUN (sprint toggle), fullscreen
 // ---------------------------------------------------------------------------
 
+function onBrightnessInput(event: Event): void {
+  resumeAudio()
+  setFlashlightBrightness(Number((event.target as HTMLInputElement).value))
+}
+
 function onActionPress(event: PointerEvent): void {
   event.preventDefault()
   resumeAudio()
@@ -223,6 +217,38 @@ onBeforeUnmount(() => {
     />
 
     <template v-if="!portrait">
+      <!-- Tiny brightness slider (top-left, flashlight in hand only):
+           the wheel's touch equivalent, one small pill. -->
+      <div
+        v-if="!laserEquipped"
+        class="brightness-control"
+        data-testid="touch-brightness-control"
+      >
+        <svg
+          class="brightness-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+        <input
+          class="brightness-slider"
+          data-testid="touch-brightness"
+          type="range"
+          :min="flashlightConfig.brightness.min"
+          :max="flashlightConfig.brightness.max"
+          step="0.05"
+          :value="brightness"
+          aria-label="Flashlight brightness"
+          @input="onBrightnessInput"
+        />
+      </div>
+
       <button
         type="button"
         class="touch-btn fullscreen-btn"
@@ -460,6 +486,34 @@ onBeforeUnmount(() => {
   color: #ffbe5a;
 }
 
+.brightness-control {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  left: calc(env(safe-area-inset-left, 0px) + 0.9rem);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e8dec8;
+  pointer-events: auto;
+}
+
+.brightness-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.brightness-slider {
+  width: 5.5rem;
+  accent-color: #ffbe5a;
+  margin: 0;
+}
+
 .fullscreen-btn {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
@@ -560,6 +614,9 @@ onBeforeUnmount(() => {
   .fullscreen-btn {
     width: 2.5rem;
     height: 2.5rem;
+  }
+  .brightness-slider {
+    width: 4.5rem;
   }
 }
 </style>
