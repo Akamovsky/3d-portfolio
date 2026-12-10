@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, footstep audibility).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  279 tests / 33 files at last verify. Fast; run after every change.
+  282 tests / 34 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing
@@ -115,7 +115,10 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    `touch-brightness` slider (value + bubbling `input` event) and read
    `diagnostics.state.brightness`. Tap fullscreen
    (headless Chrome enters; some mobile browsers deny element
-   fullscreen — the tap must fail silently, no page error).
+   fullscreen — the tap must fail silently, no page error). Footstep
+   spectrum is pinned in `tests/unit/audio/footstep.test.ts` (fake
+   AudioContext records the graph — a step needs a 300–2000 Hz layer
+   with real gain or phone speakers won't reproduce it).
 5. Portrait gate: 390×844 touch context shows `[data-testid=rotate-overlay]`
    and no joystick; screenshot it and CHECK NO HUD PROMPT PAINTS OVER
    THE GATE (stacking contexts — see doc 02). Flip with

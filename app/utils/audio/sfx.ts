@@ -103,10 +103,11 @@ export function resumeAudio(): void {
 }
 
 /**
- * Realistic indoor footstep sound.
- * Organic, muffled low-frequency heel and sole impact with warm floor cavity
- * resonance. Uses gentle attack envelopes (16-20ms) to completely eliminate
- * sharp digital clicks, pops, or pointy transients.
+ * Indoor footstep sound: low heel thump + sub body (headphones/desktop
+ * speakers) AND a mid-band sole slap (bandpass noise, ~650-760 Hz).
+ * The mid layer is load-bearing, not decoration: phone/laptop speakers
+ * reproduce almost nothing below ~150 Hz, so an all-sub-bass step is
+ * literally inaudible on a phone even though the graph is running.
  */
 export function playFootstep(isLeft = true): void {
   const ctx = getAudioContext()
@@ -117,7 +118,7 @@ export function playFootstep(isLeft = true): void {
   // Natural pitch and resonance difference between left and right feet
   const baseFreq = isLeft ? 74 : 80
   const endFreq = isLeft ? 38 : 42
-  const bodyResonance = isLeft ? 92 : 100
+  const bodyResonance = isLeft ? 184 : 200
 
   // 1. Warm floor cavity impact / heel strike
   const thumpOsc = ctx.createOscillator()
@@ -135,7 +136,7 @@ export function playFootstep(isLeft = true): void {
 
   // Soft 16ms linear attack prevents any sharp digital pop or click
   thumpGain.gain.setValueAtTime(0.0001, now)
-  thumpGain.gain.linearRampToValueAtTime(0.3, now + 0.016)
+  thumpGain.gain.linearRampToValueAtTime(0.34, now + 0.016)
   thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22)
 
   thumpOsc.connect(thumpFilter)
@@ -157,7 +158,7 @@ export function playFootstep(isLeft = true): void {
   subFilter.frequency.setValueAtTime(70, now)
 
   subGain.gain.setValueAtTime(0.0001, now)
-  subGain.gain.linearRampToValueAtTime(0.18, now + 0.02)
+  subGain.gain.linearRampToValueAtTime(0.1, now + 0.02)
   subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
 
   subOsc.connect(subFilter)
@@ -172,19 +173,42 @@ export function playFootstep(isLeft = true): void {
 
   const noiseFilter = ctx.createBiquadFilter()
   noiseFilter.type = 'lowpass'
-  noiseFilter.frequency.setValueAtTime(isLeft ? 120 : 135, now)
+  noiseFilter.frequency.setValueAtTime(isLeft ? 320 : 360, now)
   noiseFilter.Q.setValueAtTime(0.8, now)
 
   const noiseGain = ctx.createGain()
   noiseGain.gain.setValueAtTime(0.0001, now)
-  noiseGain.gain.linearRampToValueAtTime(0.05, now + 0.018)
-  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08)
+  noiseGain.gain.linearRampToValueAtTime(0.1, now + 0.018)
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1)
 
   noiseSource.connect(noiseFilter)
   noiseFilter.connect(noiseGain)
   noiseGain.connect(masterGain)
   noiseSource.start(now)
-  noiseSource.stop(now + 0.09)
+  noiseSource.stop(now + 0.11)
+
+  // 4. Mid-band sole slap — the layer small speakers actually reproduce.
+  // Bandpassed noise struck with a 4ms attack: contact transient without
+  // a digital click. Left/right centers differ like the thump pitches.
+  const slapSource = ctx.createBufferSource()
+  slapSource.buffer = noiseBuffer
+  slapSource.playbackRate.value = isLeft ? 0.95 : 1.05
+
+  const slapFilter = ctx.createBiquadFilter()
+  slapFilter.type = 'bandpass'
+  slapFilter.frequency.setValueAtTime(isLeft ? 640 : 760, now)
+  slapFilter.Q.setValueAtTime(1.1, now)
+
+  const slapGain = ctx.createGain()
+  slapGain.gain.setValueAtTime(0.0001, now)
+  slapGain.gain.linearRampToValueAtTime(0.22, now + 0.004)
+  slapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09)
+
+  slapSource.connect(slapFilter)
+  slapFilter.connect(slapGain)
+  slapGain.connect(masterGain)
+  slapSource.start(now)
+  slapSource.stop(now + 0.1)
 }
 
 /**

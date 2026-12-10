@@ -5,9 +5,31 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, footstep audibility).
 
-## DONE — unified HudTag prompts (small/low on touch) + auto-fullscreen on rotate (this commit, 2026-12-11)
+## DONE — footstep audibility on small speakers (this commit, 2026-12-11)
+
+- **User report**: footsteps don't reach the ear at all (on the phone).
+  Root cause was spectral, not routing: every footstep layer sat below
+  ~135 Hz (sine thump 74→38 Hz through a 92 Hz lowpass, sub 50→26 Hz,
+  friction noise lowpassed at 120 Hz). Phone/laptop speakers reproduce
+  almost nothing there, so the step was silent on-device while the
+  flashlight click (2.2–2.9 kHz) worked fine.
+- **Fix**: added a mid-band sole slap — bandpass-filtered noise struck
+  at 640 Hz (left) / 760 Hz (right), peak gain 0.22, 4 ms attack — and
+  widened/raised the friction noise (320/360 Hz lowpass, peak 0.1);
+  thump resonance lifted (184/200 Hz, peak 0.34) and the inaudible sub
+  layer trimmed (0.18 → 0.1) for headroom. Low layers kept for
+  headphones/full-range speakers.
+- **Verification**: 282/282 tests / 34 files (+3 in new
+  `tests/unit/audio/footstep.test.ts`: fake AudioContext records the
+  real graph — bandpass layer in 300–2000 Hz with ≥0.15 peak, L/R
+  centers differ, low thump layers retained), build green. Browser
+  walk on :3000 (touch joystick) moved with zero console/page errors.
+  Audibility itself is by construction (band energy now sits where
+  small speakers respond); the fake-context test pins it permanently.
+
+## DONE — unified HudTag prompts (small/low on touch) + auto-fullscreen on rotate (commit `5c6687e`, 2026-12-11)
 
 - **User feedback**: the guide tags looked different in every area (they
   were three hand-styled components), were huge on mobile and landed

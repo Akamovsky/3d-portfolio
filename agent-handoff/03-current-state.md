@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, footstep audibility).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: unified HudTag shell for all HUD prompts (identical pill shape/size/slot; small + bottom-edge on touch, desktop bottom-8% unchanged) + auto-fullscreen attempt on rotate back to landscape |
+| *(this commit)* | fix: footstep audibility on small speakers — mid-band sole-slap layer (640/760 Hz bandpass noise) + louder/wider friction noise; all-sub-150Hz step was inaudible on phone/laptop speakers |
+| `5c6687e` | fix: unified HudTag shell for all HUD prompts (identical pill shape/size/slot; small + bottom-edge on touch, desktop bottom-8% unchanged) + auto-fullscreen attempt on rotate back to landscape |
 | `7483b97` | fix: tiny top-left brightness slider on touch (setFlashlightBrightness, flashlight-in-hand only) + prompts name the live ACT label via shared useActLabel (Tap PICK UP/PUT BACK/VIEW/VISIT, never generic Tap ACT) |
 | `82d3c83` | fix: touch render pixel ratio cap 2 (resolvePixelRatio: desktop 1x, touch min(dpr,2), re-applied on resize) — 1x framebuffer upscaled to DPR 2–3 phones was unreadable blur |
 | `5d77c7d` | fix: remove ACT/reader-panel duplicate closer on touch (panel button desktop-only, ACT CLOSE is the single touch closer), harmonize ACT labels with prompt wording (PICK UP/PUT BACK/VIEW/VISIT via pure touchActionLabel) |
@@ -53,7 +54,7 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **279 passing / 33 files**, 0 failures.
+- `npm test`: **282 passing / 34 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -184,6 +185,17 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   attempts fullscreen automatically (entered in headless Chrome; real
   browsers without transient activation silently no-op and the button
   remains). Zero console errors.
+
+- **Footstep audibility (this commit)**: the step was synthesized
+  entirely below ~135 Hz (74→38 Hz thump, 50→26 Hz sub, 120 Hz noise
+  LP) — correct on headphones, literally inaudible on phone/laptop
+  speakers. Added a mid-band sole slap (bandpass noise 640/760 Hz,
+  peak 0.22), widened/raised the friction noise (320/360 Hz LP, 0.1),
+  and trimmed the sub layer for headroom. Spectrum pinned by
+  `tests/unit/audio/footstep.test.ts` (fake AudioContext records the
+  real graph: bandpass layer in 300–2000 Hz with L/R difference, low
+  thump layers retained). Browser walk on :3000 moved with zero
+  console/page errors.
 
 ## Known limitations / not done
 

@@ -53,10 +53,10 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-12-11, latest fix commit (unified HudTag prompts —
-  small/low on touch — + auto-fullscreen on rotate to landscape; on top
-  of brightness slider `7483b97`, pixel-ratio fix `82d3c83`).
-- 279 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-12-11, latest fix commit (footstep audibility on
+  small speakers: mid-band sole layer; on top of HudTag `5c6687e`,
+  brightness slider `7483b97`, pixel-ratio fix `82d3c83`).
+- 282 unit tests passing / 34 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS
