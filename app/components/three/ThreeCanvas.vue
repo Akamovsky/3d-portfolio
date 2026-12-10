@@ -6,7 +6,7 @@ import { initAudio } from '~/utils/audio/sfx'
 import InteractionPrompt from '~/components/three/InteractionPrompt.vue'
 import SceneStatus from '~/components/three/SceneStatus.vue'
 import HudControls from '~/components/three/HudControls.vue'
-import TouchNotice from '~/components/three/TouchNotice.vue'
+import TouchControls from '~/components/three/TouchControls.vue'
 import BoxReader from '~/components/three/BoxReader.vue'
 import BoxHint from '~/components/three/BoxHint.vue'
 import SocialHint from '~/components/three/SocialHint.vue'
@@ -14,7 +14,7 @@ import SocialHint from '~/components/three/SocialHint.vue'
 const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const { instance, init, dispose } = useThreeScene()
-usePlayerControls(containerRef, instance)
+const controls = usePlayerControls(containerRef, instance)
 
 onMounted(() => {
   initAudio()
@@ -35,7 +35,12 @@ onBeforeUnmount(dispose)
     <InteractionPrompt />
     <SceneStatus />
     <HudControls />
-    <TouchNotice />
+    <TouchControls
+      @look="controls.lookBy"
+      @action="controls.contextAction"
+      @device-toggle="controls.deviceToggleAction"
+      @brightness="controls.brightnessAction"
+    />
   </div>
 </template>
 
@@ -45,12 +50,26 @@ onBeforeUnmount(dispose)
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   cursor: crosshair;
+  /* The touch layer owns every gesture; the page must never scroll,
+     pull-to-refresh or pinch-zoom away from the canvas. */
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 .three-canvas canvas {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+}
+
+:global(html),
+:global(body) {
+  margin: 0;
+  padding: 0;
+  background: #0b0d12;
+  overscroll-behavior: none;
 }
 </style>

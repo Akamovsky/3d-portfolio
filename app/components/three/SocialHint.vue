@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useBoxReader } from '~/stores/boxReader'
 import { enabledSocialLinks } from '~/config/content/socialLinks.config'
+import { useTouchMode } from '~/composables/useTouchMode'
 
 /**
  * Laser-hover hint for the social plaques: shown while the beam rests on one
@@ -10,6 +11,7 @@ import { enabledSocialLinks } from '~/config/content/socialLinks.config'
  */
 const { hovered } = useSocialLinkState()
 const { open } = useBoxReader()
+const { touchOnly } = useTouchMode()
 
 const link = computed(() => {
   const i = hovered.value
@@ -20,7 +22,7 @@ const link = computed(() => {
 
 <template>
   <div v-if="link" class="social-hint">
-    <span class="key">LEFT CLICK</span>
+    <span class="key">{{ touchOnly ? 'TAP ACT' : 'LEFT CLICK' }}</span>
     <span class="label">VISIT — {{ link.label }}</span>
   </div>
 </template>
@@ -57,5 +59,23 @@ const link = computed(() => {
   font-size: 0.88rem;
   letter-spacing: 0.08em;
   color: #d8d2c4;
+}
+
+@media (max-width: 700px) {
+  .social-hint {
+    max-width: 92vw;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+  .label {
+    font-size: 0.8rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .social-hint {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+  }
 }
 </style>

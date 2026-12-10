@@ -2,8 +2,10 @@
 import { computed } from 'vue'
 import { useInteractionState } from '~/stores/interactionState'
 import { interactKeyLabel } from '~/utils/three/interaction'
+import { useTouchMode } from '~/composables/useTouchMode'
 
 const { paper, interactable } = useInteractionState()
+const { touchOnly } = useTouchMode()
 
 const visible = computed(
   () => (interactable.value && paper.value === 'onDesk') || paper.value === 'held'
@@ -15,7 +17,7 @@ const label = interactKeyLabel()
 <template>
   <Transition name="prompt-fade">
     <div v-if="visible" class="interaction-prompt">
-      <span class="key">Press {{ label }}</span>
+      <span class="key">{{ touchOnly ? 'Tap ACT' : `Press ${label}` }}</span>
       <span class="action">{{ action }}</span>
     </div>
   </Transition>
@@ -50,6 +52,24 @@ const label = interactKeyLabel()
 
 .action {
   opacity: 0.85;
+}
+
+/* Narrow/touch screens: never wider than the viewport, and clear of
+   the joystick thumb's travel at the bottom corners. */
+@media (max-width: 700px) {
+  .interaction-prompt {
+    max-width: 92vw;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .interaction-prompt {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+  }
 }
 
 .prompt-fade-enter-active,

@@ -4,15 +4,17 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: commit `b8df0ef`, 2026-11-20.
+Last verified: 2026-12-10 (mobile touch controls).
 
 ## Entry chain
 
 `app.vue` → `components/three/ThreeCanvas.vue` (hosts the WebGL canvas + HUD
 overlays) → `composables/useThreeScene.ts` (creates renderer/scene/camera/
 composer/lights/environment/player rigs; owns the frame tick and disposal) +
-`composables/usePlayerControls.ts` (input). Pinia stores bridge 3D state ↔ Vue
-HUD (flashlightState, boxReader, interactionState, neonState, rendererState).
+`composables/usePlayerControls.ts` (input; also returns the shared action
+surface the touch layer calls). Pinia stores bridge 3D state ↔ Vue
+HUD (flashlightState, boxReader, interactionState, neonState, rendererState,
+deviceState, socialLinkState).
 
 ## The tick (useThreeScene.ts) — the single wiring point
 
@@ -32,8 +34,9 @@ Per frame, roughly in order:
    `setBoxHovered(aim?.boxIndex)` + `roomBoxes.setHovered/update(dt)`;
    `setSocialLinkHovered(aim?.socialIndex)` + `socialSigns.setHovered/update(dt)`
    (label glow). Both DOM hints (BoxHint / SocialHint) read the stores.
-6. Interaction (E / click) → paper inspection, crate reader, or a social-plaque
-   click (`window.open(url, '_blank', 'noopener,noreferrer')`).
+6. Interaction (E / click; touch ACT/LIGHT/−/+ replay the same handlers) →
+   paper inspection, crate reader, or a social-plaque click
+   (`window.open(url, '_blank', 'noopener,noreferrer')`).
 7. Composer render (bloom on emissives, then tone-map to sRGB).
 
 **Convention that causes silent bugs:** rig-level unit tests drive rigs
@@ -201,6 +204,58 @@ and must never pay a synchronous re-upload in front of the player.
 - Geometry rule (hard-won): **never leave two faces coplanar** — flush lid and
   flush posts caused z-fighting. Lid is embedded 1 mm into the body, posts are
   5 mm proud. Any new trim piece must respect this.
+
+## Touch controls (mobile, landscape only)
+
+- **Detection** — `composables/useTouchMode.ts` + pure helpers in
+  `utils/input/touchControls.ts`: touch-only = `(pointer: coarse)` AND
+  `(hover: none)`; portrait = height > width. A touchscreen laptop with a
+  fine primary pointer + hover stays on the desktop path. Updates live on
+  resize / orientationchange / the orientation media query.
+- **Layer** — `components/three/TouchControls.vue` (mounted by
+  ThreeCanvas, emits `look` / `action` / `deviceToggle` / `brightness`):
+  a fixed analog joystick (bottom-left) writes `axisX/axisY` + sprint into
+  the shared move command via `setMoveAxes`; drag anywhere else is
+  drag-to-look via `lookBy` (`playerConfig.touch.lookSensitivity`); the
+  ACT button is contextual (label and handler share one priority in
+  `usePlayerControls`: reader open > paper in reach/held > crate > social
+  plaque > flashlight toggle); LIGHT replays F (only rendered with the
+  flashlight in hand); −/+ replay the wheel (hold to repeat, only while
+  the flashlight is in hand AND on). Desktop handlers add their
+  pointer-lock gates on top of the same internal functions — there is no
+  parallel touch logic to drift.
+- **No pointer lock on touch**: `onPointerDown` skips `requestPointerLock`
+  when `isTouchOnlyDevice()` (and swallows async lock rejections on
+  desktop). Movement itself was never lock-gated (the tick always reads
+  `moveCommand`), so the joystick works through the existing singleton.
+- **Analog in `body.ts`**: keyboard booleans and touch axes SUM then clamp
+  to ±1 per axis; the input magnitude scales speed (half tilt = half pace,
+  edge tilt + sprint threshold = full sprint). Boolean-only paths are
+  unchanged (single key = magnitude 1, key diagonal clamps to full speed).
+  Joystick shaping (deadzone remap, sprint on raw magnitude) is the pure
+  `joystickVector()` helper.
+- **Device mirror**: the tick stamps `stores/deviceState.laserEquipped`
+  from `laser.equipped` every frame for HUD rendering (LIGHT button
+  visibility). Display-only — `flashlightInHand()` on the rig remains the
+  logic authority for gating.
+- **Landscape gate**: in portrait the controls unmount and an opaque
+  "Rotate your device" overlay covers the screen. It is a SIBLING of the
+  fixed touch root, not a child — a fixed element always forms a stacking
+  context, which traps a child's z-60 under the HUD prompts (z-20 in the
+  container's context; verified by screenshot). Entering portrait resets
+  the stick/look trackers so a mid-drag rotation cannot strand input.
+- **Responsive HUD**: hints swap wording on touch (`Tap ACT` / `TAP ACT`)
+  and share a raised bottom slot above the controls
+  (`bottom: calc(safe-area + 6.5rem)` under `(pointer: coarse)`); the
+  reader centers with a capped, scrollable panel at z-25 (above the touch
+  layer, close button tappable) and drops the "(E)" suffix; mute/FPS sit
+  inside safe-area insets with 44px coarse targets; the loading card is
+  `min(30rem, 92vw)`. Viewport meta carries `maximum-scale=1,
+  user-scalable=no, viewport-fit=cover`; the container is `100dvh` with
+  `touch-action: none`; resize handling listens to the container
+  ResizeObserver PLUS window resize/orientationchange/visualViewport
+  (mobile URL-bar collapse and rotation can resize without the container
+  changing). The old `TouchNotice` desktop gate is removed.
 
 ## Other systems (brief)
 

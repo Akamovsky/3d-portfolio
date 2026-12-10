@@ -1,0 +1,109 @@
+import { playerConfig } from '~/config/three/player.config'
+
+/**
+ * Pure touch-input math, kept DOM-free so it is unit-testable in jsdom:
+ * joystick vector shaping, touch-device detection and the landscape gate.
+ * The Vue layer (TouchControls.vue) feeds raw pointer deltas in and writes
+ * the shaped axes into the shared move command.
+ */
+
+export interface JoystickVector {
+  /** Analog strafe: -1 (left) .. 1 (right). */
+  axisX: number
+  /** Analog forward: -1 (backward) .. 1 (forward). */
+  axisY: number
+  /** Shaped magnitude 0..1 after the deadzone remap (drives walk speed). */
+  magnitude: number
+  /** Raw magnitude reached the sprint threshold. */
+  sprint: boolean
+  /** Thumb offset in px, clamped to the stick's travel radius. */
+  offsetX: number
+  offsetY: number
+}
+
+const CENTERED: JoystickVector = {
+  axisX: 0,
+  axisY: 0,
+  magnitude: 0,
+  sprint: false,
+  offsetX: 0,
+  offsetY: 0
+}
+
+/**
+ * Shape a raw joystick displacement into movement axes.
+ *
+ * `dx`/`dy` are finger displacement from the stick center in px (dy down
+ * positive, screen-style); `maxRadius` is the thumb travel in px. The
+ * magnitude is remapped past the deadzone so full tilt still reaches 1,
+ * and sprint engages on the RAW magnitude so a deadzone-adjacent nudge
+ * can never sprint.
+ */
+export function joystickVector(dx: number, dy: number, maxRadius: number): JoystickVector {
+  if (
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    !Number.isFinite(maxRadius) ||
+    maxRadius <= 0
+  ) {
+    return { ...CENTERED }
+  }
+
+  const rawLength = Math.hypot(dx, dy)
+  if (rawLength === 0) return { ...CENTERED }
+
+  const clampedLength = Math.min(rawLength, maxRadius)
+  const scale = clampedLength / rawLength
+  const offsetX = dx * scale
+  const offsetY = dy * scale
+  const rawMagnitude = clampedLength / maxRadius
+  const { deadzone, sprintThreshold } = playerConfig.touch
+
+  if (rawMagnitude < deadzone) {
+    return { ...CENTERED, offsetX, offsetY }
+  }
+
+  const magnitude = Math.min(1, (rawMagnitude - deadzone) / (1 - deadzone))
+  const dirX = offsetX / clampedLength
+  const dirY = offsetY / clampedLength
+  // Normalize -0 (from `-dirY` on an axis-aligned stick) so downstream
+  // equality checks and serialization see a plain 0.
+  const axisX = dirX * magnitude
+  const axisY = -dirY * magnitude
+  return {
+    axisX: axisX === 0 ? 0 : axisX,
+    axisY: axisY === 0 ? 0 : axisY,
+    magnitude,
+    sprint: rawMagnitude >= sprintThreshold,
+    offsetX,
+    offsetY
+  }
+}
+
+type MatchMediaFn = (query: string) => { matches: boolean }
+
+/**
+ * True on a phone/tablet-class touch device: coarse primary pointer AND
+ * no hover. A touchscreen laptop reporting a fine primary pointer with
+ * hover stays on the desktop path (pointer lock + keyboard), so touch
+ * controls never replace a working mouse/keyboard setup.
+ */
+export function isTouchOnlyDevice(
+  matchMedia: MatchMediaFn | undefined = typeof window !== 'undefined'
+    ? window.matchMedia?.bind(window)
+    : undefined
+): boolean {
+  if (!matchMedia) return false
+  try {
+    return (
+      matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Portrait gate: the walkthrough runs in landscape on touch devices. */
+export function isPortraitViewport(width: number, height: number): boolean {
+  return Number.isFinite(width) && Number.isFinite(height) && height > width
+}

@@ -22,6 +22,7 @@ import {
   isWindowZoneLock
 } from '~/stores/flashlightState'
 import { useInteractionState, setPaperInteractable } from '~/stores/interactionState'
+import { setLaserEquipped } from '~/stores/deviceState'
 import { useNeonState, activateGalleryPhase } from '~/stores/neonState'
 import { moveCommand } from '~/utils/input/moveInput'
 import { flashlightConfig } from '~/config/three/flashlight.config'
@@ -197,6 +198,10 @@ export function useThreeScene() {
       ctx.flashlight.scheduleMount(ctx.camera, 1.6) // > the laser's full settle time
     }
     ctx.flashlight.setHolstered(insideRoom)
+    // Reactive mirror for HUD layers (touch LIGHT button). Same value the
+    // input gating reads off the rig — stamped here so the swap boundary
+    // is the single writer and the two can never disagree.
+    setLaserEquipped(ctx.laser.equipped)
     const aim = ctx.laser.update(dt, ctx.camera, ctx.laserTargets)
     setBoxHovered(aim?.boxIndex ?? null)
     setSocialLinkHovered(aim?.socialIndex ?? null)
@@ -325,6 +330,12 @@ export function useThreeScene() {
 
       resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(container)
+      // Mobile chrome collapses/expands (URL bar) and rotation swaps the
+      // axes without always resizing the container; listen on the windows
+      // too so the canvas never keeps a stale size/aspect after either.
+      window.addEventListener('resize', handleResize)
+      window.addEventListener('orientationchange', handleResize)
+      window.visualViewport?.addEventListener('resize', handleResize)
 
       animationFrameId = requestAnimationFrame(tick)
 
@@ -366,6 +377,11 @@ export function useThreeScene() {
 
     resizeObserver?.disconnect()
     resizeObserver = null
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('orientationchange', handleResize)
+      window.visualViewport?.removeEventListener('resize', handleResize)
+    }
     containerEl = null
 
     if (instance.value) {

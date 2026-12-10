@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
+Last verified: 2026-12-10 (mobile touch controls, landscape gate, responsive HUD).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: thin doorway wall to frame depth (0.125 m), laser red light, crate-top raycast hits, per-frame door shadow bakes, doorway void seal |
+| *(this commit)* | feat: mobile touch controls (analog joystick + drag-look + contextual ACT/LIGHT/brightness), landscape rotate gate, responsive HUD; shared action handlers, deviceState mirror |
+| `d38e284` | fix: thin doorway wall to frame depth (0.125 m), laser red light, crate-top raycast hits, per-frame door shadow bakes, doorway void seal |
 | `839ca14` | fix: paper acne (cast-only sheet) + room-lamp down-fade λ=16 (kills the post-close light-leak wash) |
 | `4528409` | fix: seat social plaques flush + contact shadow — natural wall mounting, same design |
 | `32d1571` | fix: raise social plaques to y = 2.1 m |
@@ -47,7 +48,7 @@ Last verified: 2026-11-21 (latest: shadow responsiveness + desk shadow).
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **245 passing / 30 files**, 0 failures.
+- `npm test`: **273 passing / 33 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -111,14 +112,29 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   (DOOR_BAND_THICKNESS) with the frame liner spanning it; trims and the
   flashlight↔laser swap boundary follow `roomEastFaceX`; a core void seal hides
   the unloaded room under an ajar door.
-- **Laser red light + crate tops (this commit)**: two red point lights ride the
+- **Laser red light + crate tops (`d38e284`)**: two red point lights ride the
   beam (impact + fill); body/lid/plate/label are all crate raycast targets, so
   the beam stops on the visible lid top. Light budget 13.
+- **Mobile touch controls (this commit)**: verified in headless Chrome with
+  touch emulation (844×390, CDP `Input.dispatchTouchEvent`, diagnostics
+  hook): joystick push moved the player (0, 8.2) → z 7.51; a ~380 px look
+  drag turned the heading ~90° (next joystick push went +x 1.36 m vs
+  dz −0.10 m); LIGHT and ACT toggled `state.flashlight` true→false→true;
+  brightness stepped 1 → 1.15 → 1; ACT label read TAKE at spawn (paper in
+  reach) and LIGHT once clear. Portrait (390×844) showed only the opaque
+  rotate gate and flipped live to the controls on resize to landscape.
+  Desktop 1280×720 rendered no touch layer. Zero console/page errors.
+  Screenshots inspected for all three viewports. Unit side: analog
+  half-tilt = half pace, key+axis clamp, touch actions without pointer
+  lock, touch-mode flip on resize.
 
 ## Known limitations / not done
 
 - No remote, no CI, no Playwright/e2e suite (unit tests only; tick wiring is
   covered by hand-mimic tests, not real-frame tests — on-hold item 2).
+- Touch devices are landscape-gated by design (portrait = rotate overlay);
+  hybrid devices with a fine primary pointer + hover use the desktop
+  mouse/keyboard path, not the touch layer.
 - Headless rendering runs on SwiftShader at 2–5 FPS (environmental, not an app
   bug); dt clamps to 0.05 so simulation runs ~15% realtime in headless walks.
 - `renderer.info` stats are misleading under the composer (on-hold item 6).

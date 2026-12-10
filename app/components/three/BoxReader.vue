@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useBoxReader, closeBoxReader } from '~/stores/boxReader'
 import { projectsConfig } from '~/config/content/projects.config'
+import { useTouchMode } from '~/composables/useTouchMode'
 
 /**
  * Laser-pointer crate reader panel: opens when the player clicks a targeted
@@ -10,6 +11,7 @@ import { projectsConfig } from '~/config/content/projects.config'
  * close button is only reachable after Esc releases the lock.)
  */
 const { open } = useBoxReader()
+const { touchOnly } = useTouchMode()
 
 const content = computed(() => {
   if (open.value === null) return null
@@ -29,7 +31,9 @@ const content = computed(() => {
       <ul>
         <li v-for="line in content.lines" :key="line">{{ line }}</li>
       </ul>
-      <button type="button" class="close" @click="closeBoxReader()">Put it back (E)</button>
+      <button type="button" class="close" @click="closeBoxReader()">
+        {{ touchOnly ? 'Put it back' : 'Put it back (E)' }}
+      </button>
     </article>
   </div>
 </template>
@@ -38,6 +42,9 @@ const content = computed(() => {
 .box-reader {
   position: fixed;
   inset: 0;
+  /* Above the touch layer (z-15/16) so the close button stays tappable
+     on mobile; still below the loading/error overlay (z-50). */
+  z-index: 25;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -47,7 +54,9 @@ const content = computed(() => {
 
 .panel {
   pointer-events: auto;
-  width: min(30rem, 84vw);
+  width: min(30rem, 92vw);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   background: rgba(14, 13, 11, 0.92);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, #1a1916);
   border-top: 3px solid var(--accent);
@@ -94,5 +103,21 @@ li {
 .close:hover {
   border-color: var(--accent);
   color: #efe9da;
+}
+
+/* Touch: center the panel (the bottom slot collides with the joystick /
+   ACT cluster in landscape) and keep a comfortable tap target. */
+@media (pointer: coarse) {
+  .box-reader {
+    align-items: center;
+    padding: 1rem;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+  }
+  .panel {
+    max-height: 80dvh;
+  }
+  .close {
+    padding: 0.7rem 0.8rem;
+  }
 }
 </style>

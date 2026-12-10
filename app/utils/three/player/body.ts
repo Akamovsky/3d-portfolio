@@ -20,8 +20,18 @@ export function updatePlayerBody(
   dt: number,
   world: CollisionWorld
 ): void {
-  const forwardInput = (command.forward ? 1 : 0) - (command.backward ? 1 : 0)
-  const strafeInput = (command.right ? 1 : 0) - (command.left ? 1 : 0)
+  // Boolean keys (desktop) and analog axes (touch joystick) SUM, then clamp:
+  // a hybrid device can hold W with one hand and tilt the stick with the
+  // other, and neither input may push the wish direction past full tilt.
+  // `?? 0` keeps older partial command literals (tests) working.
+  const clampAxis = (value: number): number =>
+    Math.max(-1, Math.min(1, Number.isFinite(value) ? value : 0))
+  const forwardInput = clampAxis(
+    (command.forward ? 1 : 0) - (command.backward ? 1 : 0) + (command.axisY ?? 0)
+  )
+  const strafeInput = clampAxis(
+    (command.right ? 1 : 0) - (command.left ? 1 : 0) + (command.axisX ?? 0)
+  )
 
   let targetVX = 0
   let targetVZ = 0
@@ -33,8 +43,12 @@ export function updatePlayerBody(
     const dirX = -sin * forwardInput + cos * strafeInput
     const dirZ = -cos * forwardInput - sin * strafeInput
     const length = Math.hypot(dirX, dirZ) || 1
-    targetVX = (dirX / length) * speed
-    targetVZ = (dirZ / length) * speed
+    // Analog magnitude scales speed: a half-tilted stick walks at half
+    // pace. The boolean-only paths are unaffected — a single key has
+    // length 1, and a key diagonal clamps back to full speed.
+    const magnitude = Math.min(length, 1)
+    targetVX = (dirX / length) * speed * magnitude
+    targetVZ = (dirZ / length) * speed * magnitude
   }
 
   const smoothing = 1 - Math.exp(-playerConfig.acceleration * dt)

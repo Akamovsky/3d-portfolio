@@ -1,0 +1,149 @@
+import { describe, it, expect } from 'vitest'
+import {
+  joystickVector,
+  isPortraitViewport,
+  isTouchOnlyDevice
+} from '~/utils/input/touchControls'
+import { createPlayerBody, updatePlayerBody } from '~/utils/three/player/body'
+import type { MoveCommand } from '~/utils/input/moveInput'
+import { playerConfig } from '~/config/three/player.config'
+
+/**
+ * Contract for the touch layer's pure math: the joystick shaping the
+ * component feeds into the shared move command, and the analog speed
+ * scaling in the movement integrator (booleans unchanged).
+ */
+describe('joystickVector', () => {
+  it('centers at rest and inside the deadzone', () => {
+    expect(joystickVector(0, 0, 100)).toEqual({
+      axisX: 0,
+      axisY: 0,
+      magnitude: 0,
+      sprint: false,
+      offsetX: 0,
+      offsetY: 0
+    })
+    // 10px of 100px travel = 0.10 < the 0.12 deadzone: no axes, but the
+    // thumb still tracks the finger.
+    const nudged = joystickVector(10, 0, 100)
+    expect(nudged.axisX).toBe(0)
+    expect(nudged.magnitude).toBe(0)
+    expect(nudged.offsetX).toBe(10)
+  })
+
+  it('remaps magnitude past the deadzone so full tilt still reaches 1', () => {
+    const half = joystickVector(50, 0, 100)
+    // (0.5 - 0.12) / (1 - 0.12) ≈ 0.432
+    expect(half.axisX).toBeCloseTo(0.432, 2)
+    expect(half.axisY).toBe(0)
+    expect(half.sprint).toBe(false)
+  })
+
+  it('maps up to forward, clamps beyond the travel radius, and sprints at full tilt', () => {
+    const up = joystickVector(0, -100, 100)
+    expect(up.axisY).toBe(1)
+    expect(up.magnitude).toBe(1)
+    expect(up.sprint).toBe(true)
+
+    const beyond = joystickVector(0, -250, 100)
+    expect(beyond.offsetY).toBe(-100)
+    expect(beyond.axisY).toBe(1)
+  })
+
+  it('keeps diagonal direction instead of clipping per-axis', () => {
+    const diagonal = joystickVector(100, 100, 100)
+    expect(diagonal.axisX).toBeCloseTo(Math.SQRT1_2, 3)
+    expect(diagonal.axisY).toBeCloseTo(-Math.SQRT1_2, 3)
+    expect(diagonal.magnitude).toBe(1)
+  })
+
+  it('engages sprint only at the configured raw threshold', () => {
+    expect(joystickVector(91, 0, 100).sprint).toBe(false)
+    expect(joystickVector(92, 0, 100).sprint).toBe(true)
+  })
+
+  it('returns a centered vector for degenerate input', () => {
+    const centered = {
+      axisX: 0,
+      axisY: 0,
+      magnitude: 0,
+      sprint: false,
+      offsetX: 0,
+      offsetY: 0
+    }
+    expect(joystickVector(Number.NaN, 0, 100)).toEqual(centered)
+    expect(joystickVector(10, 10, 0)).toEqual(centered)
+    expect(joystickVector(10, 10, -5)).toEqual(centered)
+  })
+})
+
+describe('device + orientation detection', () => {
+  const matchesFor =
+    (coarse: boolean, noHover: boolean) =>
+    (query: string): { matches: boolean } => ({
+      matches: query.includes('coarse') ? coarse : query.includes('hover') ? noHover : false
+    })
+
+  it('is touch-only only with a coarse pointer AND no hover', () => {
+    expect(isTouchOnlyDevice(matchesFor(true, true))).toBe(true)
+    expect(isTouchOnlyDevice(matchesFor(true, false))).toBe(false)
+    expect(isTouchOnlyDevice(matchesFor(false, true))).toBe(false)
+    expect(isTouchOnlyDevice(undefined)).toBe(false)
+    expect(
+      isTouchOnlyDevice(() => {
+        throw new Error('no matchMedia')
+      })
+    ).toBe(false)
+  })
+
+  it('reads portrait strictly as taller than wide', () => {
+    expect(isPortraitViewport(390, 844)).toBe(true)
+    expect(isPortraitViewport(844, 390)).toBe(false)
+    expect(isPortraitViewport(500, 500)).toBe(false)
+    expect(isPortraitViewport(Number.NaN, 844)).toBe(false)
+  })
+})
+
+describe('analog movement in the body integrator', () => {
+  const emptyWorld = { boxes: [] }
+  const command = (partial: Partial<MoveCommand>): MoveCommand => ({
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+    sprint: false,
+    axisX: 0,
+    axisY: 0,
+    ...partial
+  })
+
+  function settleSpeed(cmd: MoveCommand, yaw = 0): number {
+    const body = createPlayerBody(0, 0)
+    for (let i = 0; i < 120; i++) updatePlayerBody(body, cmd, yaw, 1 / 60, emptyWorld)
+    return Math.hypot(body.velocityX, body.velocityZ)
+  }
+
+  it('a half-tilted stick walks at half pace, full tilt at full pace', () => {
+    expect(settleSpeed(command({ axisY: 0.5 }))).toBeCloseTo(playerConfig.walkSpeed * 0.5, 1)
+    expect(settleSpeed(command({ axisY: 1 }))).toBeCloseTo(playerConfig.walkSpeed, 1)
+    expect(settleSpeed(command({ axisX: 1 }))).toBeCloseTo(playerConfig.walkSpeed, 1)
+  })
+
+  it('analog sprint reaches sprint speed scaled by magnitude', () => {
+    expect(settleSpeed(command({ axisY: 1, sprint: true }))).toBeCloseTo(
+      playerConfig.sprintSpeed,
+      1
+    )
+  })
+
+  it('keys and axes sum but clamp to one full tilt (no double speed)', () => {
+    expect(settleSpeed(command({ forward: true, axisY: 1 }))).toBeCloseTo(
+      playerConfig.walkSpeed,
+      1
+    )
+  })
+
+  it('opposing axes cancel instead of drifting', () => {
+    expect(settleSpeed(command({ forward: true, axisY: -1 }))).toBeLessThan(0.01)
+  })
+})

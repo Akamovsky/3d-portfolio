@@ -5,9 +5,52 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-11-25 (thin doorway wall, laser red light, crate-top hits).
+Last verified: 2026-12-10 (mobile touch controls, landscape gate, responsive HUD).
 
-## DONE — thin doorway wall, laser lighting, crate tops, door shadows (this commit, 2026-11-25)
+## DONE — mobile touch controls, landscape gate, responsive HUD (this commit, 2026-12-10)
+
+- **Origin**: the 2026-11-26 Hermes request ("adapt all desktop features for
+  mobile, landscape on mobile, fully responsive") was interrupted after
+  read-only exploration — no code had changed. Completed here from scratch
+  on top of `d38e284`, following the same handlers the desktop uses.
+- **Controls** (`TouchControls.vue`, emitted into the shared actions in
+  `usePlayerControls` — one implementation per gesture, no parallel touch
+  logic): analog joystick (bottom-left; deadzone remap, push-to-edge
+  sprint) writes `axisX/axisY` that `body.ts` sums/clamps with the keys
+  and scales speed by magnitude; drag-to-look anywhere else
+  (`touch.lookSensitivity` 0.0042 rad/px); contextual ACT button
+  (priority reader > paper > crate > social > light, label mirrors the
+  handler); LIGHT = F (rendered only with the flashlight in hand,
+  gated by `flashlightInHand()`); −/+ = wheel brightness with
+  hold-to-repeat (only while the flashlight is in hand and on). No
+  pointer lock is requested on touch devices. A first-run hint pill
+  fades out once the player has both moved and looked.
+- **Landscape gate**: portrait on touch devices shows an opaque
+  "Rotate your device" overlay (a sibling of the fixed touch root — see
+  doc 02's stacking-context note) and flips live on rotation/resize.
+- **Responsive HUD**: device-aware prompt wording ("Tap ACT" /
+  "TAP ACT"), the shared hint slot raised clear of the controls on
+  coarse pointers, centered capped reader with a tappable close button
+  (+ ACT also closes), safe-area insets and 44px targets on
+  mute/FPS, `100dvh` + `touch-action: none`, viewport meta
+  (`maximum-scale=1, user-scalable=no, viewport-fit=cover`), and
+  window/orientation/visualViewport resize listeners beside the
+  ResizeObserver. `TouchNotice` (the old "best on desktop" gate) removed.
+  The tick stamps the new `deviceState.laserEquipped` mirror for the
+  LIGHT button; input gating still reads the rig directly.
+- **Verification**: 273/273 tests / 33 files (+22: joystick shaping,
+  analog body scaling/clamping, touch actions with no pointer lock,
+  touch-mode flip, moveInput contract), build green, typecheck at the
+  49 baseline with no new errors. Headless Chrome touch emulation
+  (844×390, CDP touch events + diagnostics): joystick forward
+  (0, 8.2) → z 7.51; ~380px look drag turned the heading (next push
+  +x 1.36 m, dz −0.10 m); LIGHT/ACT flipped `state.flashlight`;
+  brightness 1 → 1.15 → 1; portrait gate + live flip; desktop
+  1280×720 unchanged (no touch layer); zero console errors.
+  Screenshots inspected (a stacking-context bug where the HUD prompt
+  painted over the rotate gate was found this way and fixed).
+
+## DONE — thin doorway wall, laser lighting, crate tops, door shadows (commit `d38e284`, 2026-11-25)
 
 - **Wall vs frame direction**: the doorway wall band is now
   `DOOR_BAND_THICKNESS = 0.125 m` (the frame's depth) — the WALL was thinned to
@@ -237,7 +280,9 @@ commands.
    now gated while the laser is equipped; see DONE above). Remaining: the
    reader's close button is unreachable while pointer-locked — the panel
    closes with E or another click instead; decide whether to surface the
-   cursor or drop the button.
+   cursor or drop the button. (On touch the close button IS reachable and
+   ACT closes the panel too — done; the desktop pointer-lock decision
+   remains on hold.)
 5. **Bake freezes crate CHILD meshes**: raycast matrices lag the visual by the
    6 cm lift. Acceptable today; if lift grows, flag children dynamic too.
 6. **renderer.info.autoReset**: composer makes info show only the final pass

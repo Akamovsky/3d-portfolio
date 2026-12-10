@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: commit `b8df0ef`, 2026-11-20.
+Last verified: 2026-12-10 (mobile touch controls).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  245 tests / 30 files at last verify. Fast; run after every change.
+  273 tests / 33 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing
@@ -76,6 +76,37 @@ Standalone three.js debug pages (if needed): three.module.js re-exports
 three.core.js — copy BOTH. Chrome's per-document module map caches failed
 imports: after fixing a missing dep, navigate fresh (query-busting the parent
 does not refresh its bare-URL deps).
+
+## Mobile touch verification (headless Chrome + CDP touch)
+
+Recipe used for the touch-controls commit (Playwright driving system
+Chrome, SwiftShader; the same steps work with any CDP touch driver):
+
+1. Mobile landscape context: viewport 844×390, `has_touch`, `is_mobile`.
+   Assert the `data-testid` controls exist (`touch-joystick`,
+   `touch-action`, `touch-light`, `touch-brightness-up`), the ACT label
+   matches the context (TAKE at spawn — the paper is in reach), and no
+   rotate overlay is present. Screenshot and inspect visually.
+2. Joystick: read its `bounding_box()`, then CDP
+   `Input.dispatchTouchEvent` — touchStart at the center, touchMove to
+   full-up tilt (track the point `id`), hold, and poll
+   `__THREE_GAME_DIAGNOSTICS__.player.position` until it advances
+   (SwiftShader runs ~1-3 FPS here and dt clamps to 0.05, so sim time
+   crawls — poll position, don't sleep a fixed duration). touchEnd.
+3. Look: touch-drag ~380px right on the look surface, then push the
+   joystick forward again — from spawn heading the next push must go
+   mostly +x. Direction-of-travel is the observable; the diagnostics
+   hook has no yaw.
+4. Buttons: `tap()` LIGHT / ACT / brightness and read
+   `diagnostics.state` (`flashlight`, `brightness`) after each tap.
+5. Portrait gate: 390×844 touch context shows `[data-testid=rotate-overlay]`
+   and no joystick; screenshot it and CHECK NO HUD PROMPT PAINTS OVER
+   THE GATE (stacking contexts — see doc 02). Flip with
+   `set_viewport_size` to landscape and WAIT FOR the joystick with
+   `wait_for_function`, not a fixed sleep — under SwiftShader load a
+   fixed 1s wait flaked once while the handler itself was fine.
+6. Desktop regression: 1280×720 no-touch context must have none of the
+   touch testids and the normal "Press E" prompt.
 
 ## GLB asset measurements
 

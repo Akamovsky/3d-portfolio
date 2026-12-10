@@ -37,7 +37,7 @@ verification workflow — so work can continue seamlessly across sessions/agents
 | `02-architecture.md` | Scene graph, tick orchestration, device swap, beam design, static-bake convention, file roles |
 | `03-current-state.md` | Git history, health metrics (tests/typecheck/build), runtime-verified behaviors |
 | `04-laser-asset-measurements.md` | laser_pointer.glb node hierarchy, decoded geometry measurements in BOTH coordinate spaces, the space-mismatch root cause, corrected constants |
-| `05-pending-work.md` | ACTIVE: laser alignment, crate z-fighting/tint/labels. ON HOLD: 6 audit items. User preferences |
+| `05-pending-work.md` | DONE history (incl. mobile touch controls). ON HOLD: 6 audit items. User preferences |
 | `06-verification-workflow.md` | Build/serve pitfalls, vitest/jsdom conventions, headless-browser walking recipe, diagnostics hook |
 | `scripts/laser_measure.mjs` | Re-runnable Node script that decodes the GLB and re-derives all measurements in doc 04 |
 
@@ -53,14 +53,17 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-11-25, latest fix commit (thin doorway wall to frame
-  depth, laser red light, crate-top raycast hits, per-frame door shadows).
-- 251 unit tests passing / 31 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-12-10, latest feat commit (full mobile touch controls:
+  analog joystick + drag-look + contextual ACT, landscape rotate gate,
+  responsive HUD; the 2026-11-26 Hermes mobile task, completed here).
+- 273 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS
   (shadow re-bake storm), shadow responsiveness + desk shadow, the social
-  plaques, paper shadow acne, and the door-close light-leak wash — details in
+  plaques, paper shadow acne, the door-close light-leak wash, the thin
+  doorway wall + laser red light, and full mobile touch support in
+  landscape (portrait shows a rotate gate) — details in
   `05-pending-work.md`.
 - Next: the on-hold audit items in `05-pending-work.md` (do not start without
   the user asking).

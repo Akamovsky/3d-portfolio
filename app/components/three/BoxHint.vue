@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useBoxReader, useBoxHintVisible } from '~/stores/boxReader'
 import { projectsConfig } from '~/config/content/projects.config'
+import { useTouchMode } from '~/composables/useTouchMode'
 
 /**
  * Laser-hover hint: shown while the beam rests on a crate — tells the
@@ -9,6 +10,7 @@ import { projectsConfig } from '~/config/content/projects.config'
  */
 const { hovered } = useBoxReader()
 const { open } = useBoxHintVisible()
+const { touchOnly } = useTouchMode()
 
 const project = computed(() => {
   const i = hovered.value
@@ -19,7 +21,7 @@ const project = computed(() => {
 
 <template>
   <div v-if="project" class="box-hint">
-    <span class="key">LEFT CLICK</span>
+    <span class="key">{{ touchOnly ? 'TAP ACT' : 'LEFT CLICK' }}</span>
     <span class="label">VIEW — {{ project.title }}</span>
   </div>
 </template>
@@ -56,5 +58,23 @@ const project = computed(() => {
   font-size: 0.88rem;
   letter-spacing: 0.08em;
   color: #d8d2c4;
+}
+
+@media (max-width: 700px) {
+  .box-hint {
+    max-width: 92vw;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+  .label {
+    font-size: 0.8rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .box-hint {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+  }
 }
 </style>

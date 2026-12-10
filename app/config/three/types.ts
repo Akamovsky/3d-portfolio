@@ -125,6 +125,15 @@ export interface BobbingConfig {
   horizontalAmplitude: number
 }
 
+export interface TouchConfig {
+  /** Radians of look rotation per pixel of touch drag. */
+  lookSensitivity: number
+  /** Joystick magnitude (0..1) below which the stick reads as centered. */
+  deadzone: number
+  /** Raw joystick magnitude at/above which sprint engages. */
+  sprintThreshold: number
+}
+
 export interface PlayerConfig {
   eyeHeight: number
   walkSpeed: number
@@ -142,6 +151,8 @@ export interface PlayerConfig {
   sprintCadenceFactor: number
   /** Bobbing amplitude multiplier at full sprint. */
   sprintAmplitudeBoost: number
+  /** Touch-controls tuning (virtual joystick + drag-to-look). */
+  touch: TouchConfig
 }
 
 export interface RoomConfig {

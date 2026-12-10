@@ -56,13 +56,15 @@ const errorDetail = computed(() => {
   inset: 0;
   display: grid;
   place-items: center;
+  padding: 1rem;
   background: #0b0d12;
   z-index: 50;
 }
 
 .status-card {
-  max-width: 30rem;
-  padding: 2rem;
+  width: min(30rem, 92vw);
+  box-sizing: border-box;
+  padding: clamp(1.25rem, 6vw, 2rem);
   text-align: center;
   font-family: Georgia, 'Times New Roman', serif;
   color: #d8d3c8;
@@ -70,7 +72,7 @@ const errorDetail = computed(() => {
 
 .status-card h1 {
   margin: 0 0 0.75rem;
-  font-size: 1.35rem;
+  font-size: clamp(1.1rem, 5vw, 1.35rem);
   font-weight: normal;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -111,8 +113,8 @@ const errorDetail = computed(() => {
 
 .fps-readout {
   position: fixed;
-  top: 0.75rem;
-  right: 0.9rem;
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  right: calc(env(safe-area-inset-right, 0px) + 0.9rem);
   z-index: 20;
   padding: 0.2rem 0.5rem;
   background: rgba(8, 8, 10, 0.55);

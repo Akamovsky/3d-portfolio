@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 import { moveCommand, resetMoveCommand } from '~/utils/input/moveInput'
+import { isTouchOnlyDevice } from '~/utils/input/touchControls'
 import { updatePlayerLook } from '~/utils/three/player/look'
 import { playerConfig } from '~/config/three/player.config'
 import {
@@ -25,10 +26,31 @@ const MOVE_KEYS: Record<string, 'forward' | 'backward' | 'left' | 'right'> = {
 
 const SPRINT_KEYS = new Set(['ShiftLeft', 'ShiftRight'])
 
+/**
+ * Action surface shared by the desktop handlers and the touch controls.
+ * One implementation per gesture, so the touch ACT button can never drift
+ * from click/E semantics (the "tests green but nothing in app" class):
+ * the pointer handlers add their pointer-lock gates on top of these.
+ */
+export interface PlayerControlActions {
+  /** Context action for the touch ACT button (reader > paper > primary). */
+  contextAction: () => void
+  /** The locked-pointer left-click branch (crate/social/flashlight). */
+  primaryAction: () => void
+  /** The E-key branch (close reader, else pick up / put back the paper). */
+  interactAction: () => void
+  /** The F-key branch (flashlight toggle, gated to flashlight-in-hand). */
+  deviceToggleAction: () => void
+  /** Flashlight brightness step (the wheel branch, touch-gated the same). */
+  brightnessAction: (direction: 1 | -1) => void
+  /** Drag-to-look delta in px (touch look sensitivity applied). */
+  lookBy: (dxPx: number, dyPx: number) => void
+}
+
 export function usePlayerControls(
   target: Ref<HTMLElement | null>,
   instance: Ref<ThreeSceneInstance | null>
-): void {
+): PlayerControlActions {
   let attached = false
 
   /**
@@ -38,6 +60,84 @@ export function usePlayerControls(
    */
   function flashlightInHand(): boolean {
     return !instance.value?.laser.equipped
+  }
+
+  /** Locked left-click branch. POINTER LOCK STAYS ENGAGED throughout (the
+   *  player keeps looking around while reading; E or another click closes
+   *  the panel). Touch calls this with no lock at all — same outcomes. */
+  function activatePrimary(): void {
+    const { paper } = useInteractionState()
+    if (paper.value === 'held') return
+
+    const { hovered, open } = useBoxReader()
+    if (open.value !== null) {
+      closeBoxReader()
+      return
+    }
+    if (hovered.value !== null) {
+      openBoxReader(hovered.value)
+      return
+    }
+
+    // Social plaques: opening the URL stays inside the user gesture
+    // (pointerdown on desktop, the ACT button press on touch).
+    const social = useSocialLinkState()
+    if (social.hovered.value !== null) {
+      const link = enabledSocialLinks()[social.hovered.value]
+      if (link) window.open(link.url, '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    // Empty-space click: with the laser equipped the flashlight is holstered,
+    // so this click must be silent and inert (it used to toggle the invisible
+    // flashlight and play its switch sound in the archive room).
+    if (!flashlightInHand()) return
+
+    toggleFlashlight()
+  }
+
+  /** E-key branch, without its pointer-lock gate (handlers add that). */
+  function activateInteract(): void {
+    if (useBoxReader().open.value !== null) {
+      closeBoxReader()
+      return
+    }
+    if (!tryPickUpPaper()) {
+      if (returnPaperToDesk()) {
+        restoreFlashlightAfterInspection()
+        activateArrow1()
+      }
+    } else {
+      suspendFlashlightForInspection()
+    }
+  }
+
+  /** F-key branch, without its pointer-lock gate (handler adds that). */
+  function activateDeviceToggle(): void {
+    if (!flashlightInHand()) return
+    const { paper } = useInteractionState()
+    if (paper.value === 'held') return
+    toggleFlashlight()
+  }
+
+  /**
+   * The touch ACT button: one button, context decides. Priority mirrors
+   * what a desktop player would press in each state — E for the paper
+   * (click is dead while it is held), click for crates/plaques/light:
+   * reader open > paper in reach or held > primary branch.
+   */
+  function activateContext(): void {
+    resumeAudio()
+    if (useBoxReader().open.value !== null) {
+      closeBoxReader()
+      return
+    }
+    const { paper, interactable } = useInteractionState()
+    if (paper.value === 'held' || interactable.value) {
+      activateInteract()
+      return
+    }
+    activatePrimary()
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -55,10 +155,7 @@ export function usePlayerControls(
 
     if (event.code === 'KeyF' && !event.repeat) {
       if (document.pointerLockElement !== target.value) return
-      if (!flashlightInHand()) return
-      const { paper } = useInteractionState()
-      if (paper.value === 'held') return
-      toggleFlashlight()
+      activateDeviceToggle()
       return
     }
 
@@ -68,14 +165,7 @@ export function usePlayerControls(
         return
       }
       if (document.pointerLockElement !== target.value) return
-      if (!tryPickUpPaper()) {
-        if (returnPaperToDesk()) {
-          restoreFlashlightAfterInspection()
-          activateArrow1()
-        }
-      } else {
-        suspendFlashlightForInspection()
-      }
+      activateInteract()
     }
   }
 
@@ -106,41 +196,22 @@ export function usePlayerControls(
     event.preventDefault()
 
     if (document.pointerLockElement !== el) {
-      el.requestPointerLock()
+      // Touch devices have no pointer lock to take — and must never try:
+      // the touch layer owns the gesture, this handler stays desktop-only.
+      // The request can also reject asynchronously (re-lock cooldown), so
+      // swallow both sync throws and promise rejections.
+      if (!isTouchOnlyDevice()) {
+        try {
+          const pending = el.requestPointerLock() as unknown
+          if (pending instanceof Promise) pending.catch(() => {})
+        } catch {
+          // Not locked; the next click retries.
+        }
+      }
       return
     }
 
-    const { paper } = useInteractionState()
-    if (paper.value === 'held') return
-
-    // Laser pointer: clicking a targeted crate opens its reader panel.
-    // POINTER LOCK STAYS ENGAGED — the player keeps looking around while
-    // reading; E (or another click) closes the panel.
-    const { hovered, open } = useBoxReader()
-    if (open.value !== null) {
-      closeBoxReader()
-      return
-    }
-    if (hovered.value !== null) {
-      openBoxReader(hovered.value)
-      return
-    }
-
-    // Social plaques: a click while the beam rests on one opens its URL in a
-    // NEW tab. window.open stays inside the user gesture (pointerdown).
-    const social = useSocialLinkState()
-    if (social.hovered.value !== null) {
-      const link = enabledSocialLinks()[social.hovered.value]
-      if (link) window.open(link.url, '_blank', 'noopener,noreferrer')
-      return
-    }
-
-    // Empty-space click: with the laser equipped the flashlight is holstered,
-    // so this click must be silent and inert (it used to toggle the invisible
-    // flashlight and play its switch sound in the archive room).
-    if (!flashlightInHand()) return
-
-    toggleFlashlight()
+    activatePrimary()
   }
 
   function onPointerLockChange() {
@@ -184,4 +255,21 @@ export function usePlayerControls(
   })
 
   onBeforeUnmount(detach)
+
+  return {
+    contextAction: activateContext,
+    primaryAction: activatePrimary,
+    interactAction: activateInteract,
+    deviceToggleAction: activateDeviceToggle,
+    brightnessAction: (direction: 1 | -1) => {
+      if (!flashlightInHand()) return
+      adjustFlashlightBrightness(direction)
+    },
+    lookBy: (dxPx: number, dyPx: number) => {
+      const ctx = instance.value
+      if (!ctx) return
+      const sensitivity = playerConfig.touch.lookSensitivity
+      updatePlayerLook(ctx.player.look, dxPx * sensitivity, dyPx * sensitivity)
+    }
+  }
 }

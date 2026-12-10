@@ -36,8 +36,8 @@ function onClick() {
 <style scoped>
 .mute-toggle {
   position: fixed;
-  top: 0.75rem;
-  left: 0.9rem;
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  left: calc(env(safe-area-inset-left, 0px) + 0.9rem);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -57,6 +57,14 @@ function onClick() {
 .mute-toggle:hover {
   border-color: rgba(255, 255, 255, 0.28);
   color: #fff;
+}
+
+@media (pointer: coarse) {
+  .mute-toggle {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.8rem;
+  }
 }
 
 .icon {

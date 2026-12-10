@@ -4,7 +4,7 @@
 > that affect it (stack, commands, structure, datasets, config values). Update
 > the "Last verified" line below in the same commit as the change. See README.md.
 
-Last verified: commit `b8df0ef`, 2026-11-20.
+Last verified: 2026-12-10 (mobile touch controls).
 
 ## What it is
 
@@ -30,6 +30,11 @@ Project root: `/mnt/514D38400E9B9714/General folder/programming/3d portfolio`
 6. Crates along the room's west wall; laser hover = lift + label glow;
    click/E = reader panel (BoxReader.vue).
 
+On touch devices (coarse pointer + no hover) the same walkthrough runs
+with touch controls in **landscape only**: analog joystick + drag-to-look
++ contextual buttons (TouchControls.vue); portrait shows a rotate gate.
+Desktop pointer-lock/keyboard flow is unchanged.
+
 ## Tech stack
 
 - Nuxt 4 SPA (`ssr: false`), Vue 3, TypeScript, Pinia stores
@@ -46,7 +51,7 @@ Project root: `/mnt/514D38400E9B9714/General folder/programming/3d portfolio`
 | `npm run build` | Production build → `.output/` (does NOT typecheck) |
 | `npm run preview` | Preview the build |
 | `PORT=3111 node .output/server/index.mjs` | Serve build on 3111 (used for headless verification) |
-| `npm test` | Vitest unit suite (245 tests / 30 files at last verify) |
+| `npm test` | Vitest unit suite (273 tests / 33 files at last verify) |
 | `npx nuxi typecheck` | Real type gate (49 pre-existing errors — see doc 03) |
 
 **Nitro caches the asset manifest at startup: RESTART the server after every
@@ -60,12 +65,13 @@ app/
   app.vue                     # root
   components/three/           # ThreeCanvas.vue (canvas host) + HUD:
                               #   HudControls, InteractionPrompt, SceneStatus,
-                              #   BoxHint, BoxReader, TouchNotice
+                              #   BoxHint, BoxReader, TouchControls
   composables/
     useThreeScene.ts          # orchestrator: init + tick + dispose (THE wiring point)
-    usePlayerControls.ts      # keyboard/mouse/pointer-lock + touch fallback
+    usePlayerControls.ts      # keyboard/mouse/pointer-lock + shared touch actions
+    useTouchMode.ts           # reactive touch-only / portrait detection
   stores/                     # Pinia: flashlightState, boxReader, interactionState,
-                              #   neonState, rendererState
+                              #   neonState, rendererState, deviceState, socialLinkState
   config/
     three/                    # ALL tunables: camera, constants, environment,
                               #   flashlight, lighting, player, postprocessing,
@@ -73,7 +79,8 @@ app/
     content/                  # datasets: projects, windows, techStack, about
   utils/
     audio/sfx.ts              # WebAudio blips (flashlight click etc.)
-    input/moveInput.ts        # key state → move vector
+    input/moveInput.ts        # key state + analog touch axes → move vector
+    input/touchControls.ts    # pure joystick shaping + device/orientation checks
     three/
       createRenderer/Scene/Camera/Composer/Lights/DracoLoader.ts
       collision.ts, interaction.ts, math.ts
@@ -83,7 +90,7 @@ app/
                               #   createRoomBoxes (crates), createDesk, createPaper,
                               #   createNeon, createPictureFrames, createStarfield,
                               #   createInspectionLight, texture generators
-tests/unit/                   # vitest suites mirroring app structure (30 files)
+tests/unit/                   # vitest suites mirroring app structure (33 files)
 public/
   models/                     # flashlight.glb, laser_pointer.glb, wood_table.glb
   textures/                   # ground.jpeg, roof.jpeg, wall.jpeg
@@ -112,7 +119,8 @@ agent-handoff/                # THIS folder
 
 - `player.config.ts`: eyeHeight 1.65, walkSpeed 1.4, sprintSpeed 5.2,
   acceleration 12, lookSensitivity 0.0021 (yaw -= movementX * 0.0021),
-  pitchLimitDeg 85, playerRadius 0.35, interactKey 'KeyE', bobbing 5.8 Hz.
+  pitchLimitDeg 85, playerRadius 0.35, interactKey 'KeyE', bobbing 5.8 Hz;
+  touch: lookSensitivity 0.0042 rad/px drag, deadzone 0.12, sprintThreshold 0.92.
 - `flashlight.config.ts`: color 0xffd9a3, intensity 7, distance 30, angle 27°,
   penumbra 0.65, decay 2, brightness 0.35–2 step 0.15 (start 1), startsOn true,
   castShadow true (512² map, normalBias 0.001), handOffset (0.24, -0.2, -0.45).
