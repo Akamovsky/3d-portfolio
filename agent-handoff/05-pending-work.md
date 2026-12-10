@@ -5,9 +5,28 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
 
-## DONE — walk/sprint split, minimal touch HUD, fullscreen (this commit, 2026-12-11)
+## DONE — ACT duplicate removal + wording harmonization (this commit, 2026-12-11)
+
+- **User feedback**: ACT and the reader's "Put it back" button duplicated
+  each other on touch, and ACT labels (TAKE/OPEN) clashed with prompt
+  wording. Replace one, align the texts, remove/disable when unneeded.
+- **Fix**: the reader panel button is now desktop-only
+  (`v-if="!touchOnly"`); on touch ACT labelled CLOSE is the single
+  closer, and the coarse reader panel shifts left clear of ACT so it
+  stays tappable while open. ACT labels moved to a pure tested helper
+  (`touchActionLabel` in `utils/input/touchControls.ts`) mirroring the
+  prompts word-for-word: PICK UP ↔ "pick up", PUT BACK ↔ "put back",
+  VIEW ↔ "VIEW —", VISIT ↔ "VISIT —", CLOSE, LIGHT, ACT.
+- **Verification**: 276/276 tests / 33 files (+4 label-priority tests),
+  build green. Headless Chrome touch at spawn: ACT = PICK UP beside
+  prompt "Tap ACT pick up"; tap → paper held, ACT = PUT BACK beside
+  "Tap ACT put back"; tap again → onDesk, ACT = PICK UP. Zero console
+  errors. Reader-button absence on touch is by the `v-if` (panel does
+  not render it); desktop panel button unchanged.
+
+## DONE — walk/sprint split, minimal touch HUD, fullscreen (commit `51b3bcc`, 2026-12-11)
 
 - **User feedback on `a2107cf`**: full-tilt joystick = running (wrong —
   walking and running must be separate), pointless buttons on screen, no

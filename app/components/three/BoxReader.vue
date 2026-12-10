@@ -9,6 +9,8 @@ import { useTouchMode } from '~/composables/useTouchMode'
  * crate, showing the archive contents. Pointer lock is KEPT while open —
  * E or another click closes the panel and returns to the walkthrough. (The
  * close button is only reachable after Esc releases the lock.)
+ * On touch there is NO panel button: ACT (labelled CLOSE) is the single
+ * closer, so the two never duplicate the same action.
  */
 const { open } = useBoxReader()
 const { touchOnly } = useTouchMode()
@@ -31,7 +33,7 @@ const content = computed(() => {
       <ul>
         <li v-for="line in content.lines" :key="line">{{ line }}</li>
       </ul>
-      <button type="button" class="close" @click="closeBoxReader()">
+      <button v-if="!touchOnly" type="button" class="close" @click="closeBoxReader()">
         {{ touchOnly ? 'Put it back' : 'Put it back (E)' }}
       </button>
     </article>
@@ -111,6 +113,10 @@ li {
   .box-reader {
     align-items: center;
     padding: 1rem;
+    /* Keep the panel clear of the ACT button (bottom-right): ACT is the
+       only closer on touch and must stay tappable while the reader is open. */
+    padding-right: calc(env(safe-area-inset-right, 0px) + 6.5rem);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 1rem);
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
   }
   .panel {

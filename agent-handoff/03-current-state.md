@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: touch walk/sprint split (RUN toggle; joystick never sprints alone), fullscreen button, minimal touch HUD (LIGHT/brightness/help removed, PC Sound/FPS hidden on touch) |
+| *(this commit)* | fix: remove ACT/reader-panel duplicate closer on touch (panel button desktop-only, ACT CLOSE is the single touch closer), harmonize ACT labels with prompt wording (PICK UP/PUT BACK/VIEW/VISIT via pure touchActionLabel) |
+| `51b3bcc` | fix: touch walk/sprint split (RUN toggle; joystick never sprints alone), fullscreen button, minimal touch HUD (LIGHT/brightness/help removed, PC Sound/FPS hidden on touch) |
 | `a2107cf` | feat: mobile touch controls (analog joystick + drag-look + contextual ACT/LIGHT/brightness), landscape rotate gate, responsive HUD; shared action handlers, deviceState mirror |
 | `d38e284` | fix: thin doorway wall to frame depth (0.125 m), laser red light, crate-top raycast hits, per-frame door shadow bakes, doorway void seal |
 | `839ca14` | fix: paper acne (cast-only sheet) + room-lamp down-fade λ=16 (kills the post-close light-leak wash) |
@@ -49,7 +50,7 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **272 passing / 33 files**, 0 failures.
+- `npm test`: **276 passing / 33 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -140,6 +141,16 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   Touch screen now shows exactly joystick / RUN / ACT / fullscreen.
   ACT still picks up/puts back the paper (diagnostics-verified) and
   desktop keeps its mute button + "Press E" wording.
+
+- **ACT duplicate cleanup (this commit)**: on touch the reader panel no
+  longer renders its "Put it back" button — ACT labelled CLOSE is the
+  only closer (panel shifted clear of ACT so it stays tappable), and
+  ACT labels now mirror the prompt verbs exactly (PICK UP ↔ "pick up",
+  PUT BACK ↔ "put back", VIEW ↔ "VIEW —", VISIT ↔ "VISIT —") via the
+  pure `touchActionLabel()` helper. Verified in headless Chrome at
+  spawn: ACT = PICK UP with prompt "Tap ACT pick up"; after tap ACT =
+  PUT BACK with prompt "Tap ACT put back"; paper returns onDesk. Zero
+  console errors. Desktop reader button + "Press E" unchanged.
 
 ## Known limitations / not done
 

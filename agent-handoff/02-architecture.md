@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
 
 ## Entry chain
 
@@ -221,7 +221,11 @@ and must never pay a synchronous re-upload in front of the player.
   ACT button is contextual (label and handler share one priority in
   `usePlayerControls`: reader open > paper in reach/held > crate > social
   plaque > flashlight toggle) — so there are no separate LIGHT/brightness
-  buttons on touch (brightness stays desktop-wheel only). RUN is a
+  buttons on touch (brightness stays desktop-wheel only). Labels are
+  harmonized word-for-word with the prompts via the pure
+  `touchActionLabel()` helper (PICK UP / PUT BACK / VIEW / VISIT), and
+  the reader panel has NO close button on touch — ACT labelled CLOSE is
+  the single closer there (panel button is desktop-only). RUN is a
   separate toggle button: the joystick alone NEVER sprints (full tilt =
   full walk speed); sprint engages only while RUN is on, including
   mid-stride. The top-right fullscreen button toggles document
@@ -254,7 +258,9 @@ and must never pay a synchronous re-upload in front of the player.
   and share a raised bottom slot above the controls
   (`bottom: calc(safe-area + 6.5rem)` under `(pointer: coarse)`); the
   reader centers with a capped, scrollable panel at z-25 (above the touch
-  layer, close button tappable) and drops the "(E)" suffix; the desktop
+  layer; on touch the panel shifts left of ACT so the CLOSE button stays
+  tappable, and the in-panel button is not rendered) and drops the "(E)"
+  suffix; the desktop
   mute button and FPS readout are hidden under `(pointer: coarse)` (no PC
   chrome on touch); the loading card is
   `min(30rem, 92vw)`. Viewport meta carries `maximum-scale=1,

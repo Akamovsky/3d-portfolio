@@ -99,6 +99,36 @@ export function isTouchOnlyDevice(
   }
 }
 
+/**
+ * Context snapshot behind the touch ACT label. The label is derived here
+ * (pure, unit-tested) so the button text and the HUD prompt text can be
+ * kept word-for-word in sync: PICK UP / PUT BACK / VIEW / VISIT mirror
+ * InteractionPrompt / BoxHint / SocialHint exactly.
+ */
+export interface TouchActionContext {
+  readerOpen: boolean
+  paperHeld: boolean
+  paperInteractable: boolean
+  boxHovered: boolean
+  socialHovered: boolean
+  laserEquipped: boolean
+}
+
+/**
+ * ACT button label by context (mirrors activateContext()'s priority in
+ * usePlayerControls): reader open > paper held > paper in reach >
+ * crate hovered > social plaque hovered > flashlight toggle > inert.
+ */
+export function touchActionLabel(ctx: TouchActionContext): string {
+  if (ctx.readerOpen) return 'CLOSE'
+  if (ctx.paperHeld) return 'PUT BACK'
+  if (ctx.paperInteractable) return 'PICK UP'
+  if (ctx.boxHovered) return 'VIEW'
+  if (ctx.socialHovered) return 'VISIT'
+  if (!ctx.laserEquipped) return 'LIGHT'
+  return 'ACT'
+}
+
 /** Portrait gate: the walkthrough runs in landscape on touch devices. */
 export function isPortraitViewport(width: number, height: number): boolean {
   return Number.isFinite(width) && Number.isFinite(height) && height > width

@@ -53,10 +53,10 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-12-11, latest fix commit (touch walk/sprint split via
-  RUN toggle, fullscreen button, minimal touch HUD; on top of the
-  2026-12-10 mobile feat commit `a2107cf`).
-- 272 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-12-11, latest fix commit (ACT/reader duplicate cleanup
+  + wording harmonization; on top of the walk/sprint split fix `51b3bcc`
+  and mobile feat `a2107cf`).
+- 276 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS

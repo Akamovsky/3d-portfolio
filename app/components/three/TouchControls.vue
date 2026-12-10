@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTouchMode } from '~/composables/useTouchMode'
-import { joystickVector } from '~/utils/input/touchControls'
+import { joystickVector, touchActionLabel } from '~/utils/input/touchControls'
 import { setMoveAxes } from '~/utils/input/moveInput'
 import { useBoxReader } from '~/stores/boxReader'
 import { useSocialLinkState } from '~/stores/socialLinkState'
@@ -37,16 +37,17 @@ const { hovered: socialHovered } = useSocialLinkState()
 const { paper, interactable } = useInteractionState()
 const { laserEquipped } = useDeviceState()
 
-/** ACT label mirrors activateContext()'s priority in usePlayerControls. */
-const actionLabel = computed(() => {
-  if (open.value !== null) return 'CLOSE'
-  if (paper.value === 'held') return 'PUT BACK'
-  if (interactable.value) return 'TAKE'
-  if (boxHovered.value !== null) return 'OPEN'
-  if (socialHovered.value !== null) return 'VISIT'
-  if (!laserEquipped.value) return 'LIGHT'
-  return 'ACT'
-})
+/** ACT label: pure helper (wording mirrors the HUD prompts exactly). */
+const actionLabel = computed(() =>
+  touchActionLabel({
+    readerOpen: open.value !== null,
+    paperHeld: paper.value === 'held',
+    paperInteractable: interactable.value,
+    boxHovered: boxHovered.value !== null,
+    socialHovered: socialHovered.value !== null,
+    laserEquipped: laserEquipped.value
+  })
+)
 const actionActive = computed(() => actionLabel.value !== 'ACT')
 
 // ---------------------------------------------------------------------------

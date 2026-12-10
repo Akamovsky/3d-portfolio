@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   joystickVector,
   isPortraitViewport,
-  isTouchOnlyDevice
+  isTouchOnlyDevice,
+  touchActionLabel,
+  type TouchActionContext
 } from '~/utils/input/touchControls'
 import { createPlayerBody, updatePlayerBody } from '~/utils/three/player/body'
 import type { MoveCommand } from '~/utils/input/moveInput'
@@ -99,6 +101,46 @@ describe('device + orientation detection', () => {
     expect(isPortraitViewport(844, 390)).toBe(false)
     expect(isPortraitViewport(500, 500)).toBe(false)
     expect(isPortraitViewport(Number.NaN, 844)).toBe(false)
+  })
+})
+
+describe('touchActionLabel (ACT text harmonized with the HUD prompts)', () => {
+  const base: TouchActionContext = {
+    readerOpen: false,
+    paperHeld: false,
+    paperInteractable: false,
+    boxHovered: false,
+    socialHovered: false,
+    laserEquipped: false
+  }
+
+  it('falls back to LIGHT with the flashlight in hand, ACT with the laser', () => {
+    expect(touchActionLabel(base)).toBe('LIGHT')
+    expect(touchActionLabel({ ...base, laserEquipped: true })).toBe('ACT')
+  })
+
+  it('reader open wins over everything and reads CLOSE (the single closer)', () => {
+    expect(
+      touchActionLabel({
+        ...base,
+        readerOpen: true,
+        paperHeld: true,
+        boxHovered: true,
+        socialHovered: true
+      })
+    ).toBe('CLOSE')
+  })
+
+  it('paper states mirror InteractionPrompt wording exactly', () => {
+    expect(touchActionLabel({ ...base, paperHeld: true })).toBe('PUT BACK')
+    expect(
+      touchActionLabel({ ...base, paperInteractable: true, boxHovered: true })
+    ).toBe('PICK UP')
+  })
+
+  it('crate/social hovers mirror BoxHint/SocialHint wording', () => {
+    expect(touchActionLabel({ ...base, boxHovered: true, socialHovered: true })).toBe('VIEW')
+    expect(touchActionLabel({ ...base, socialHovered: true })).toBe('VISIT')
   })
 })
 
