@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-10 (mobile touch controls).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
 
 ## Entry chain
 
@@ -213,15 +213,20 @@ and must never pay a synchronous re-upload in front of the player.
   fine primary pointer + hover stays on the desktop path. Updates live on
   resize / orientationchange / the orientation media query.
 - **Layer** — `components/three/TouchControls.vue` (mounted by
-  ThreeCanvas, emits `look` / `action` / `deviceToggle` / `brightness`):
-  a fixed analog joystick (bottom-left) writes `axisX/axisY` + sprint into
-  the shared move command via `setMoveAxes`; drag anywhere else is
+  ThreeCanvas, emits `look` / `action`): exactly four on-screen elements —
+  a fixed analog joystick (bottom-left) writing `axisX/axisY` into the
+  shared move command via `setMoveAxes` (sprint comes only from the RUN
+  toggle, never from the stick); drag anywhere else is
   drag-to-look via `lookBy` (`playerConfig.touch.lookSensitivity`); the
   ACT button is contextual (label and handler share one priority in
   `usePlayerControls`: reader open > paper in reach/held > crate > social
-  plaque > flashlight toggle); LIGHT replays F (only rendered with the
-  flashlight in hand); −/+ replay the wheel (hold to repeat, only while
-  the flashlight is in hand AND on). Desktop handlers add their
+  plaque > flashlight toggle) — so there are no separate LIGHT/brightness
+  buttons on touch (brightness stays desktop-wheel only). RUN is a
+  separate toggle button: the joystick alone NEVER sprints (full tilt =
+  full walk speed); sprint engages only while RUN is on, including
+  mid-stride. The top-right fullscreen button toggles document
+  fullscreen where the browser allows it and fails silently where it
+  does not (iPhone Safari elements). Desktop handlers add their
   pointer-lock gates on top of the same internal functions — there is no
   parallel touch logic to drift.
 - **No pointer lock on touch**: `onPointerDown` skips `requestPointerLock`
@@ -230,9 +235,10 @@ and must never pay a synchronous re-upload in front of the player.
   `moveCommand`), so the joystick works through the existing singleton.
 - **Analog in `body.ts`**: keyboard booleans and touch axes SUM then clamp
   to ±1 per axis; the input magnitude scales speed (half tilt = half pace,
-  edge tilt + sprint threshold = full sprint). Boolean-only paths are
-  unchanged (single key = magnitude 1, key diagonal clamps to full speed).
-  Joystick shaping (deadzone remap, sprint on raw magnitude) is the pure
+  full tilt = full WALK — sprint exists only via Shift / the RUN toggle).
+  Boolean-only paths are unchanged (single key = magnitude 1, key diagonal
+  clamps to full speed). Joystick shaping (deadzone remap only, no sprint
+  field) is the pure
   `joystickVector()` helper.
 - **Device mirror**: the tick stamps `stores/deviceState.laserEquipped`
   from `laser.equipped` every frame for HUD rendering (LIGHT button
@@ -248,8 +254,9 @@ and must never pay a synchronous re-upload in front of the player.
   and share a raised bottom slot above the controls
   (`bottom: calc(safe-area + 6.5rem)` under `(pointer: coarse)`); the
   reader centers with a capped, scrollable panel at z-25 (above the touch
-  layer, close button tappable) and drops the "(E)" suffix; mute/FPS sit
-  inside safe-area insets with 44px coarse targets; the loading card is
+  layer, close button tappable) and drops the "(E)" suffix; the desktop
+  mute button and FPS readout are hidden under `(pointer: coarse)` (no PC
+  chrome on touch); the loading card is
   `min(30rem, 92vw)`. Viewport meta carries `maximum-scale=1,
   user-scalable=no, viewport-fit=cover`; the container is `100dvh` with
   `touch-action: none`; resize handling listens to the container

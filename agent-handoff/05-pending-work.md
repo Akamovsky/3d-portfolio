@@ -5,9 +5,35 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-10 (mobile touch controls, landscape gate, responsive HUD).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
 
-## DONE — mobile touch controls, landscape gate, responsive HUD (this commit, 2026-12-10)
+## DONE — walk/sprint split, minimal touch HUD, fullscreen (this commit, 2026-12-11)
+
+- **User feedback on `a2107cf`**: full-tilt joystick = running (wrong —
+  walking and running must be separate), pointless buttons on screen, no
+  fullscreen button, PC guide chrome visible on mobile, keep the screen
+  uncluttered. Also: serve on port 3000.
+- **Fix**: the joystick NEVER sprints (full tilt = walk 1.4 m/s; sprint
+  threshold removed from `joystickVector` + config); sprint is the new
+  RUN toggle button (applies mid-stride; off by default, reset on
+  portrait). Removed from touch: LIGHT pill (ACT's last branch already
+  toggles the light), brightness −/%/+ (desktop wheel only), first-run
+  help pill. Hidden on touch: desktop Sound button + FPS readout (PC
+  chrome). Added top-right fullscreen button (document fullscreen,
+  silent no-op where unsupported). Touch screen: joystick / RUN / ACT /
+  fullscreen only. `deviceToggleAction`/`brightnessAction` exports
+  removed from the shared action surface (F/wheel internal paths kept).
+- **Verification**: 272/272 tests / 33 files (full-tilt-is-walk-only
+  pinned in touchControls tests), build green. Headless Chrome touch
+  (844×390 → served on :3000): minimal testids present, removed ones
+  absent, Sound/FPS hidden, RUN aria-pressed flips; full-tilt velocity
+  1.34 m/s WITHOUT run vs 4.99 m/s with RUN on (diagnostics
+  `player.velocity`); ACT paper pick/put-back; fullscreen actually
+  entered; portrait gate hides all four controls; desktop unchanged
+  (no touch layer, mute visible); zero console errors. Screenshot
+  inspected — screen carries only the four elements + contextual prompt.
+
+## DONE — mobile touch controls, landscape gate, responsive HUD (commit `a2107cf`, 2026-12-10)
 
 - **Origin**: the 2026-11-26 Hermes request ("adapt all desktop features for
   mobile, landscape on mobile, fully responsive") was interrupted after

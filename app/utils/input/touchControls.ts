@@ -14,8 +14,6 @@ export interface JoystickVector {
   axisY: number
   /** Shaped magnitude 0..1 after the deadzone remap (drives walk speed). */
   magnitude: number
-  /** Raw magnitude reached the sprint threshold. */
-  sprint: boolean
   /** Thumb offset in px, clamped to the stick's travel radius. */
   offsetX: number
   offsetY: number
@@ -25,7 +23,6 @@ const CENTERED: JoystickVector = {
   axisX: 0,
   axisY: 0,
   magnitude: 0,
-  sprint: false,
   offsetX: 0,
   offsetY: 0
 }
@@ -35,9 +32,9 @@ const CENTERED: JoystickVector = {
  *
  * `dx`/`dy` are finger displacement from the stick center in px (dy down
  * positive, screen-style); `maxRadius` is the thumb travel in px. The
- * magnitude is remapped past the deadzone so full tilt still reaches 1,
- * and sprint engages on the RAW magnitude so a deadzone-adjacent nudge
- * can never sprint.
+ * magnitude is remapped past the deadzone so full tilt still reaches 1.
+ * The stick alone never sprints — full tilt is full WALK speed; running
+ * is the separate RUN toggle in the touch layer.
  */
 export function joystickVector(dx: number, dy: number, maxRadius: number): JoystickVector {
   if (
@@ -57,7 +54,7 @@ export function joystickVector(dx: number, dy: number, maxRadius: number): Joyst
   const offsetX = dx * scale
   const offsetY = dy * scale
   const rawMagnitude = clampedLength / maxRadius
-  const { deadzone, sprintThreshold } = playerConfig.touch
+  const { deadzone } = playerConfig.touch
 
   if (rawMagnitude < deadzone) {
     return { ...CENTERED, offsetX, offsetY }
@@ -74,7 +71,6 @@ export function joystickVector(dx: number, dy: number, maxRadius: number): Joyst
     axisX: axisX === 0 ? 0 : axisX,
     axisY: axisY === 0 ? 0 : axisY,
     magnitude,
-    sprint: rawMagnitude >= sprintThreshold,
     offsetX,
     offsetY
   }

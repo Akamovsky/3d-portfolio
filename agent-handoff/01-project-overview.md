@@ -51,7 +51,7 @@ Desktop pointer-lock/keyboard flow is unchanged.
 | `npm run build` | Production build → `.output/` (does NOT typecheck) |
 | `npm run preview` | Preview the build |
 | `PORT=3111 node .output/server/index.mjs` | Serve build on 3111 (used for headless verification) |
-| `npm test` | Vitest unit suite (273 tests / 33 files at last verify) |
+| `npm test` | Vitest unit suite (272 tests / 33 files at last verify) |
 | `npx nuxi typecheck` | Real type gate (49 pre-existing errors — see doc 03) |
 
 **Nitro caches the asset manifest at startup: RESTART the server after every
@@ -120,7 +120,8 @@ agent-handoff/                # THIS folder
 - `player.config.ts`: eyeHeight 1.65, walkSpeed 1.4, sprintSpeed 5.2,
   acceleration 12, lookSensitivity 0.0021 (yaw -= movementX * 0.0021),
   pitchLimitDeg 85, playerRadius 0.35, interactKey 'KeyE', bobbing 5.8 Hz;
-  touch: lookSensitivity 0.0042 rad/px drag, deadzone 0.12, sprintThreshold 0.92.
+  touch: lookSensitivity 0.0042 rad/px drag, deadzone 0.12 (the joystick
+  alone never sprints — full tilt is walk speed; the RUN toggle sprints).
 - `flashlight.config.ts`: color 0xffd9a3, intensity 7, distance 30, angle 27°,
   penumbra 0.65, decay 2, brightness 0.35–2 step 0.15 (start 1), startsOn true,
   castShadow true (512² map, normalBias 0.001), handOffset (0.24, -0.2, -0.45).

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTouchMode } from '~/composables/useTouchMode'
 import { joystickVector } from '~/utils/input/touchControls'
 import { setMoveAxes } from '~/utils/input/moveInput'
@@ -7,26 +7,27 @@ import { useBoxReader } from '~/stores/boxReader'
 import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useInteractionState } from '~/stores/interactionState'
 import { useDeviceState } from '~/stores/deviceState'
-import { useFlashlightState } from '~/stores/flashlightState'
 import { resumeAudio } from '~/utils/audio/sfx'
 
 /**
- * Touch controls (phones/tablets in landscape): an analog joystick for
- * movement, drag-to-look on the rest of the screen, and contextual
- * buttons that replay the exact desktop gestures — ACT is the
- * click/E branch the HUD prompts describe, LIGHT is F, −/+ is the wheel.
- * The page never takes pointer lock on touch; every action flows through
- * the same handlers usePlayerControls exposes to the mouse/keyboard.
+ * Minimal touch controls (phones/tablets in landscape) — deliberately
+ * only four elements on screen: the move joystick, RUN, ACT, fullscreen.
  *
- * Layering: the look surface sits at z-15 under the HUD (mute button and
- * the reader panel stay tappable), the controls at z-16, and the
- * rotate-to-landscape gate above everything at z-60 while portrait.
+ * - Joystick = WALK. Full tilt is full walk speed (1.4 m/s), never a run.
+ * - RUN is a separate toggle: while on, joystick input sprints.
+ * - ACT replays the desktop click/E branch via the shared handlers in
+ *   usePlayerControls (context priority reader > paper > crate > social
+ *   > flashlight toggle), so there is no separate LIGHT/brightness chrome.
+ * - Drag anywhere else is drag-to-look. No pointer lock is taken on touch.
+ *
+ * Layering: look surface z-15 under the HUD prompts (z-20) and reader
+ * (z-25), controls z-16, rotate gate z-60 as a template sibling (a fixed
+ * root forms a stacking context that would trap a child's z-60 below the
+ * prompts — see the sibling note in the template).
  */
 const emit = defineEmits<{
   look: [dxPx: number, dyPx: number]
   action: []
-  deviceToggle: []
-  brightness: [direction: 1 | -1]
 }>()
 
 const { touchOnly, portrait } = useTouchMode()
@@ -35,7 +36,6 @@ const { open, hovered: boxHovered } = useBoxReader()
 const { hovered: socialHovered } = useSocialLinkState()
 const { paper, interactable } = useInteractionState()
 const { laserEquipped } = useDeviceState()
-const { enabled: flashlightOn, brightness } = useFlashlightState()
 
 /** ACT label mirrors activateContext()'s priority in usePlayerControls. */
 const actionLabel = computed(() => {
@@ -48,18 +48,18 @@ const actionLabel = computed(() => {
   return 'ACT'
 })
 const actionActive = computed(() => actionLabel.value !== 'ACT')
-const brightnessPct = computed(() => `${Math.round(brightness.value * 100)}%`)
 
 // ---------------------------------------------------------------------------
-// Virtual joystick (fixed base, thumb follows the finger within travel)
+// Virtual joystick (fixed base; walk speed only — sprint is RUN below)
 // ---------------------------------------------------------------------------
 
 const joystickBase = ref<HTMLElement | null>(null)
 const thumbX = ref(0)
 const thumbY = ref(0)
-const sprinting = ref(false)
+const sprintOn = ref(false)
 let joystickPointerId: number | null = null
-const hasMoved = ref(false)
+let lastAxisX = 0
+let lastAxisY = 0
 
 function capturePointer(event: PointerEvent): void {
   const el = event.currentTarget as HTMLElement | null
@@ -68,8 +68,8 @@ function capturePointer(event: PointerEvent): void {
       el.setPointerCapture(event.pointerId)
     }
   } catch {
-    // Capture is a nicety (fast drags leaving the base); the move/up
-    // handlers also listen on the base itself, so this may simply fail.
+    // Capture is a nicety (fast drags leaving the base); handlers also
+    // listen on the base itself, so this may simply fail.
   }
 }
 
@@ -85,16 +85,17 @@ function updateJoystick(event: PointerEvent): void {
   const vector = joystickVector(event.clientX - centerX, event.clientY - centerY, maxRadius)
   thumbX.value = vector.offsetX
   thumbY.value = vector.offsetY
-  sprinting.value = vector.sprint
-  if (vector.magnitude > 0) hasMoved.value = true
-  setMoveAxes(vector.axisX, vector.axisY, vector.sprint)
+  lastAxisX = vector.axisX
+  lastAxisY = vector.axisY
+  setMoveAxes(vector.axisX, vector.axisY, sprintOn.value)
 }
 
 function resetJoystick(): void {
   joystickPointerId = null
   thumbX.value = 0
   thumbY.value = 0
-  sprinting.value = false
+  lastAxisX = 0
+  lastAxisY = 0
   setMoveAxes(0, 0, false)
 }
 
@@ -123,7 +124,6 @@ function onJoystickEnd(event: PointerEvent): void {
 let lookPointerId: number | null = null
 let lookLastX = 0
 let lookLastY = 0
-const hasLooked = ref(false)
 
 function onLookDown(event: PointerEvent): void {
   resumeAudio()
@@ -140,7 +140,6 @@ function onLookMove(event: PointerEvent): void {
   const dy = event.clientY - lookLastY
   lookLastX = event.clientX
   lookLastY = event.clientY
-  if (Math.abs(dx) + Math.abs(dy) > 2) hasLooked.value = true
   emit('look', dx, dy)
 }
 
@@ -149,7 +148,7 @@ function onLookEnd(event: PointerEvent): void {
 }
 
 // ---------------------------------------------------------------------------
-// Buttons
+// Buttons: ACT (context action), RUN (sprint toggle), fullscreen
 // ---------------------------------------------------------------------------
 
 function onActionPress(event: PointerEvent): void {
@@ -158,50 +157,55 @@ function onActionPress(event: PointerEvent): void {
   emit('action')
 }
 
-function onDeviceTogglePress(event: PointerEvent): void {
+function onRunPress(event: PointerEvent): void {
   event.preventDefault()
   resumeAudio()
-  emit('deviceToggle')
-}
-
-// Brightness steps repeat while held, like spinning the wheel on desktop:
-// an immediate step, a short pause, then a steady repeat.
-let repeatTimeout: ReturnType<typeof setTimeout> | null = null
-let repeatInterval: ReturnType<typeof setInterval> | null = null
-
-function stopBrightnessRepeat(): void {
-  if (repeatTimeout !== null) {
-    clearTimeout(repeatTimeout)
-    repeatTimeout = null
-  }
-  if (repeatInterval !== null) {
-    clearInterval(repeatInterval)
-    repeatInterval = null
+  sprintOn.value = !sprintOn.value
+  // Applies mid-stride too: toggling RUN while the stick is held takes
+  // effect on the very next move command.
+  if (joystickPointerId !== null) {
+    setMoveAxes(lastAxisX, lastAxisY, sprintOn.value)
   }
 }
 
-function onBrightnessPress(event: PointerEvent, direction: 1 | -1): void {
-  event.preventDefault()
-  resumeAudio()
-  stopBrightnessRepeat()
-  emit('brightness', direction)
-  repeatTimeout = setTimeout(() => {
-    repeatInterval = setInterval(() => emit('brightness', direction), 110)
-  }, 350)
+const isFullscreen = ref(false)
+
+function onFullscreenChange(): void {
+  isFullscreen.value = document.fullscreenElement !== null
 }
+
+async function onFullscreenPress(event: PointerEvent): Promise<void> {
+  event.preventDefault()
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+    } else if (typeof document.documentElement.requestFullscreen === 'function') {
+      await document.documentElement.requestFullscreen()
+    }
+    // No fullscreen API (e.g. iPhone Safari for arbitrary elements):
+    // the button simply stays inert instead of throwing.
+  } catch {
+    // Rejected (no engagement, unsupported) — stay windowed.
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+})
 
 // Rotating to portrait mid-drag orphans the tracked pointers (the gate
-// covers the screen); drop the stick so the player cannot drift on.
+// covers the screen); drop the stick and the sprint toggle so the
+// player cannot drift or keep running on return to landscape.
 watch(portrait, (isPortrait) => {
   if (isPortrait) {
     resetJoystick()
     lookPointerId = null
-    stopBrightnessRepeat()
+    sprintOn.value = false
   }
 })
 
 onBeforeUnmount(() => {
-  stopBrightnessRepeat()
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
   setMoveAxes(0, 0, false)
 })
 </script>
@@ -218,17 +222,55 @@ onBeforeUnmount(() => {
     />
 
     <template v-if="!portrait">
-      <p class="touch-help" :class="{ 'is-hidden': hasMoved && hasLooked }">
-        Left stick to move · drag to look · push stick to the edge to sprint
-      </p>
+      <button
+        type="button"
+        class="touch-btn fullscreen-btn"
+        data-testid="touch-fullscreen"
+        :aria-pressed="isFullscreen"
+        :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
+        @pointerdown="onFullscreenPress"
+      >
+        <svg
+          v-if="!isFullscreen"
+          class="fs-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+          <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+          <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        </svg>
+        <svg
+          v-else
+          class="fs-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+          <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+          <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+          <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+        </svg>
+      </button>
 
       <div
         ref="joystickBase"
         class="joystick"
-        :class="{ 'is-sprinting': sprinting }"
+        :class="{ 'is-sprinting': sprintOn }"
         data-testid="touch-joystick"
         role="application"
-        aria-label="Move joystick. Push to the edge to sprint."
+        aria-label="Move joystick. Walking speed; use RUN to sprint."
         @pointerdown="onJoystickDown"
         @pointermove="onJoystickMove"
         @pointerup="onJoystickEnd"
@@ -243,45 +285,16 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="touch-cluster">
-        <div v-if="!laserEquipped && flashlightOn" class="brightness-row">
-          <button
-            type="button"
-            class="touch-btn brightness-btn"
-            data-testid="touch-brightness-down"
-            aria-label="Dim the flashlight"
-            @pointerdown="(e) => onBrightnessPress(e, -1)"
-            @pointerup="stopBrightnessRepeat"
-            @pointercancel="stopBrightnessRepeat"
-            @pointerleave="stopBrightnessRepeat"
-          >
-            −
-          </button>
-          <span class="brightness-value">{{ brightnessPct }}</span>
-          <button
-            type="button"
-            class="touch-btn brightness-btn"
-            data-testid="touch-brightness-up"
-            aria-label="Brighten the flashlight"
-            @pointerdown="(e) => onBrightnessPress(e, 1)"
-            @pointerup="stopBrightnessRepeat"
-            @pointercancel="stopBrightnessRepeat"
-            @pointerleave="stopBrightnessRepeat"
-          >
-            +
-          </button>
-        </div>
-
         <button
-          v-if="!laserEquipped"
           type="button"
-          class="touch-btn light-btn"
-          data-testid="touch-light"
-          :aria-pressed="flashlightOn"
-          aria-label="Toggle the flashlight"
-          @pointerdown="onDeviceTogglePress"
+          class="touch-btn run-btn"
+          :class="{ 'is-on': sprintOn }"
+          data-testid="touch-run"
+          :aria-pressed="sprintOn"
+          aria-label="Toggle sprint"
+          @pointerdown="onRunPress"
         >
-          <span class="light-dot" :class="{ on: flashlightOn }" aria-hidden="true" />
-          LIGHT
+          RUN
         </button>
 
         <button
@@ -296,7 +309,6 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </template>
-
   </div>
 
   <!-- Sibling of the fixed root, not a child: a fixed element always forms
@@ -330,30 +342,6 @@ onBeforeUnmount(() => {
   z-index: 15;
   pointer-events: auto;
   touch-action: none;
-}
-
-.touch-help {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 0.7rem);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 16;
-  margin: 0;
-  max-width: 92vw;
-  text-align: center;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.78rem;
-  letter-spacing: 0.05em;
-  color: rgba(232, 222, 200, 0.75);
-  background: rgba(8, 8, 10, 0.45);
-  border-radius: 999px;
-  padding: 0.3rem 0.8rem;
-  pointer-events: none;
-  transition: opacity 0.5s ease;
-}
-
-.touch-help.is-hidden {
-  opacity: 0;
 }
 
 .joystick {
@@ -458,47 +446,31 @@ onBeforeUnmount(() => {
   background: rgba(70, 48, 18, 0.55);
 }
 
-.light-btn {
+.run-btn {
   width: 5rem;
   height: 2.9rem;
   border-radius: 999px;
   font-size: 0.72rem;
 }
 
-.light-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: rgba(232, 222, 200, 0.25);
+.run-btn.is-on {
+  border-color: rgba(255, 190, 90, 0.95);
+  background: rgba(70, 48, 18, 0.6);
+  color: #ffbe5a;
 }
 
-.light-dot.on {
-  background: #ffbe5a;
-  box-shadow: 0 0 8px rgba(255, 190, 90, 0.9);
-}
-
-.brightness-row {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  pointer-events: none;
-}
-
-.brightness-btn {
+.fullscreen-btn {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  right: calc(env(safe-area-inset-right, 0px) + 0.9rem);
+  z-index: 16;
   width: 2.75rem;
   height: 2.75rem;
-  font-size: 1.1rem;
 }
 
-.brightness-value {
-  min-width: 3.2rem;
-  text-align: center;
-  font-family: 'Courier New', monospace;
-  font-size: 0.75rem;
-  color: rgba(232, 222, 200, 0.85);
-  background: rgba(8, 8, 10, 0.55);
-  border-radius: 999px;
-  padding: 0.25rem 0.4rem;
+.fs-icon {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .rotate-overlay {
@@ -579,14 +551,14 @@ onBeforeUnmount(() => {
     height: 4.25rem;
     font-size: 0.72rem;
   }
-  .light-btn {
+  .run-btn {
     width: 4.25rem;
     height: 2.5rem;
     font-size: 0.66rem;
   }
-  .brightness-btn {
-    width: 2.4rem;
-    height: 2.4rem;
+  .fullscreen-btn {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }
 </style>

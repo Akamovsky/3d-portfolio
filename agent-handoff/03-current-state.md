@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-10 (mobile touch controls, landscape gate, responsive HUD).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-10 (mobile touch controls, landscape gate, responsive HUD
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | feat: mobile touch controls (analog joystick + drag-look + contextual ACT/LIGHT/brightness), landscape rotate gate, responsive HUD; shared action handlers, deviceState mirror |
+| *(this commit)* | fix: touch walk/sprint split (RUN toggle; joystick never sprints alone), fullscreen button, minimal touch HUD (LIGHT/brightness/help removed, PC Sound/FPS hidden on touch) |
+| `a2107cf` | feat: mobile touch controls (analog joystick + drag-look + contextual ACT/LIGHT/brightness), landscape rotate gate, responsive HUD; shared action handlers, deviceState mirror |
 | `d38e284` | fix: thin doorway wall to frame depth (0.125 m), laser red light, crate-top raycast hits, per-frame door shadow bakes, doorway void seal |
 | `839ca14` | fix: paper acne (cast-only sheet) + room-lamp down-fade λ=16 (kills the post-close light-leak wash) |
 | `4528409` | fix: seat social plaques flush + contact shadow — natural wall mounting, same design |
@@ -48,7 +49,7 @@ Last verified: 2026-12-10 (mobile touch controls, landscape gate, responsive HUD
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **273 passing / 33 files**, 0 failures.
+- `npm test`: **272 passing / 33 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -127,6 +128,18 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   Screenshots inspected for all three viewports. Unit side: analog
   half-tilt = half pace, key+axis clamp, touch actions without pointer
   lock, touch-mode flip on resize.
+
+- **Walk/sprint split + minimal touch HUD (this commit)**: user feedback —
+  full-tilt joystick read as running, and the touch screen carried
+  pointless chrome. The stick now walks only (full tilt measured
+  1.34 m/s in headless Chrome); sprint is the separate RUN toggle
+  (measured 4.99 m/s with it on). Removed from touch: LIGHT pill,
+  brightness −/%/+, first-run help pill; hidden on touch: desktop mute
+  button + FPS readout. Added: top-right fullscreen button (entered
+  fullscreen in headless Chrome; fails silently where unsupported).
+  Touch screen now shows exactly joystick / RUN / ACT / fullscreen.
+  ACT still picks up/puts back the paper (diagnostics-verified) and
+  desktop keeps its mute button + "Press E" wording.
 
 ## Known limitations / not done
 

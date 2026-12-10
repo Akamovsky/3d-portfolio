@@ -59,11 +59,10 @@ function onClick() {
   color: #fff;
 }
 
+/* Touch keeps the screen minimal: no desktop HUD chrome on mobile. */
 @media (pointer: coarse) {
   .mute-toggle {
-    min-height: 2.75rem;
-    padding: 0.5rem 0.85rem;
-    font-size: 0.8rem;
+    display: none;
   }
 }
 

@@ -130,8 +130,6 @@ export interface TouchConfig {
   lookSensitivity: number
   /** Joystick magnitude (0..1) below which the stick reads as centered. */
   deadzone: number
-  /** Raw joystick magnitude at/above which sprint engages. */
-  sprintThreshold: number
 }
 
 export interface PlayerConfig {

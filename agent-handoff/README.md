@@ -53,17 +53,18 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-12-10, latest feat commit (full mobile touch controls:
-  analog joystick + drag-look + contextual ACT, landscape rotate gate,
-  responsive HUD; the 2026-11-26 Hermes mobile task, completed here).
-- 273 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-12-11, latest fix commit (touch walk/sprint split via
+  RUN toggle, fullscreen button, minimal touch HUD; on top of the
+  2026-12-10 mobile feat commit `a2107cf`).
+- 272 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS
   (shadow re-bake storm), shadow responsiveness + desk shadow, the social
   plaques, paper shadow acne, the door-close light-leak wash, the thin
   doorway wall + laser red light, and full mobile touch support in
-  landscape (portrait shows a rotate gate) — details in
+  landscape (portrait shows a rotate gate), then the walk/sprint split
+  (RUN toggle), fullscreen button and minimal-HUD trim — details in
   `05-pending-work.md`.
 - Next: the on-hold audit items in `05-pending-work.md` (do not start without
   the user asking).

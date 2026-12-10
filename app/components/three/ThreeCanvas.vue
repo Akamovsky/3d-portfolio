@@ -35,12 +35,7 @@ onBeforeUnmount(dispose)
     <InteractionPrompt />
     <SceneStatus />
     <HudControls />
-    <TouchControls
-      @look="controls.lookBy"
-      @action="controls.contextAction"
-      @device-toggle="controls.deviceToggleAction"
-      @brightness="controls.brightnessAction"
-    />
+    <TouchControls @look="controls.lookBy" @action="controls.contextAction" />
   </div>
 </template>
 

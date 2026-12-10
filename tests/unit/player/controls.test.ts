@@ -109,31 +109,16 @@ describe('flashlight toggle gating while the laser is equipped', () => {
     expect(enabled.value).toBe(true)
   })
 
-  it('touch deviceToggle and empty contextAction are dead while the laser is equipped', () => {
+  it('touch empty contextAction is dead while the laser is equipped', () => {
     mountControls(true)
     locked = null
     const { enabled } = useFlashlightState()
-    actions!.deviceToggleAction()
-    expect(enabled.value).toBe(true)
     actions!.contextAction()
     expect(enabled.value).toBe(true)
   })
 
-  it('touch brightnessAction steps only with the flashlight in hand', () => {
-    mountControls(false)
-    locked = null
-    const { brightness } = useFlashlightState()
-    actions!.brightnessAction(1)
-    expect(brightness.value).toBeCloseTo(1.15, 5)
-    actions!.brightnessAction(-1)
-    expect(brightness.value).toBe(1)
-    wrapper?.unmount()
-    wrapper = null
-    mountControls(true)
-    locked = null
-    actions!.brightnessAction(1)
-    expect(brightness.value).toBe(1)
-  })
+  // Brightness stays a desktop wheel feature (no touch button by design —
+  // the touch screen keeps only joystick / RUN / ACT / fullscreen).
 
   it('touch contextAction picks up and puts back the paper', () => {
     resetInteractionState()

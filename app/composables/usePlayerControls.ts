@@ -39,10 +39,6 @@ export interface PlayerControlActions {
   primaryAction: () => void
   /** The E-key branch (close reader, else pick up / put back the paper). */
   interactAction: () => void
-  /** The F-key branch (flashlight toggle, gated to flashlight-in-hand). */
-  deviceToggleAction: () => void
-  /** Flashlight brightness step (the wheel branch, touch-gated the same). */
-  brightnessAction: (direction: 1 | -1) => void
   /** Drag-to-look delta in px (touch look sensitivity applied). */
   lookBy: (dxPx: number, dyPx: number) => void
 }
@@ -260,11 +256,6 @@ export function usePlayerControls(
     contextAction: activateContext,
     primaryAction: activatePrimary,
     interactAction: activateInteract,
-    deviceToggleAction: activateDeviceToggle,
-    brightnessAction: (direction: 1 | -1) => {
-      if (!flashlightInHand()) return
-      adjustFlashlightBrightness(direction)
-    },
     lookBy: (dxPx: number, dyPx: number) => {
       const ctx = instance.value
       if (!ctx) return

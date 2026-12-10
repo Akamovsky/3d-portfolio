@@ -128,6 +128,13 @@ const errorDetail = computed(() => {
   user-select: none;
 }
 
+/* The FPS readout is desktop debug chrome — never on touch screens. */
+@media (pointer: coarse) {
+  .fps-readout {
+    display: none;
+  }
+}
+
 .status-fade-leave-active {
   transition: opacity 0.4s ease;
 }

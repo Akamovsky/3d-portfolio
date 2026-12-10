@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-10 (mobile touch controls).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  273 tests / 33 files at last verify. Fast; run after every change.
+  272 tests / 33 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing
@@ -83,10 +83,12 @@ Recipe used for the touch-controls commit (Playwright driving system
 Chrome, SwiftShader; the same steps work with any CDP touch driver):
 
 1. Mobile landscape context: viewport 844×390, `has_touch`, `is_mobile`.
-   Assert the `data-testid` controls exist (`touch-joystick`,
-   `touch-action`, `touch-light`, `touch-brightness-up`), the ACT label
-   matches the context (TAKE at spawn — the paper is in reach), and no
-   rotate overlay is present. Screenshot and inspect visually.
+   Assert exactly the minimal controls exist (`touch-joystick`,
+   `touch-run`, `touch-action`, `touch-fullscreen`), the removed ones do
+   not (`touch-light`, `touch-brightness-up`, `touch-help`), `.mute-toggle`
+   and `.fps-readout` are hidden, the ACT label matches the context
+   (TAKE at spawn — the paper is in reach), and no rotate overlay is
+   present. Screenshot and inspect visually.
 2. Joystick: read its `bounding_box()`, then CDP
    `Input.dispatchTouchEvent` — touchStart at the center, touchMove to
    full-up tilt (track the point `id`), hold, and poll
@@ -97,8 +99,13 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    joystick forward again — from spawn heading the next push must go
    mostly +x. Direction-of-travel is the observable; the diagnostics
    hook has no yaw.
-4. Buttons: `tap()` LIGHT / ACT / brightness and read
-   `diagnostics.state` (`flashlight`, `brightness`) after each tap.
+4. Walk vs sprint: hold full-tilt joystick and sample
+   `diagnostics.player.velocity` magnitude — without RUN it must settle
+   near walk speed (~1.4), never sprint speed; tap `touch-run`
+   (`aria-pressed` flips) and the same hold must reach ~5.2. Tap ACT for
+   paper held/onDesk via `diagnostics.state.paper`. Tap fullscreen
+   (headless Chrome enters; some mobile browsers deny element
+   fullscreen — the tap must fail silently, no page error).
 5. Portrait gate: 390×844 touch context shows `[data-testid=rotate-overlay]`
    and no joystick; screenshot it and CHECK NO HUD PROMPT PAINTS OVER
    THE GATE (stacking contexts — see doc 02). Flip with
@@ -106,7 +113,8 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    `wait_for_function`, not a fixed sleep — under SwiftShader load a
    fixed 1s wait flaked once while the handler itself was fine.
 6. Desktop regression: 1280×720 no-touch context must have none of the
-   touch testids and the normal "Press E" prompt.
+   touch testids, the normal "Press E" prompt, and a VISIBLE mute button
+   (hidden only on touch).
 
 ## GLB asset measurements
 

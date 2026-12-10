@@ -19,7 +19,6 @@ describe('joystickVector', () => {
       axisX: 0,
       axisY: 0,
       magnitude: 0,
-      sprint: false,
       offsetX: 0,
       offsetY: 0
     })
@@ -36,14 +35,12 @@ describe('joystickVector', () => {
     // (0.5 - 0.12) / (1 - 0.12) ≈ 0.432
     expect(half.axisX).toBeCloseTo(0.432, 2)
     expect(half.axisY).toBe(0)
-    expect(half.sprint).toBe(false)
   })
 
-  it('maps up to forward, clamps beyond the travel radius, and sprints at full tilt', () => {
+  it('maps up to forward and clamps beyond the travel radius', () => {
     const up = joystickVector(0, -100, 100)
     expect(up.axisY).toBe(1)
     expect(up.magnitude).toBe(1)
-    expect(up.sprint).toBe(true)
 
     const beyond = joystickVector(0, -250, 100)
     expect(beyond.offsetY).toBe(-100)
@@ -57,9 +54,11 @@ describe('joystickVector', () => {
     expect(diagonal.magnitude).toBe(1)
   })
 
-  it('engages sprint only at the configured raw threshold', () => {
-    expect(joystickVector(91, 0, 100).sprint).toBe(false)
-    expect(joystickVector(92, 0, 100).sprint).toBe(true)
+  it('full tilt is walk only — the stick never sprints on its own', () => {
+    const full = joystickVector(100, 0, 100)
+    expect(full.magnitude).toBe(1)
+    expect(full.axisX).toBe(1)
+    expect(full).not.toHaveProperty('sprint')
   })
 
   it('returns a centered vector for degenerate input', () => {
@@ -67,7 +66,6 @@ describe('joystickVector', () => {
       axisX: 0,
       axisY: 0,
       magnitude: 0,
-      sprint: false,
       offsetX: 0,
       offsetY: 0
     }
