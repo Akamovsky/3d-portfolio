@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x, brightness slider + prompt labels).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -92,7 +92,9 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    present. Screenshot and inspect visually. Capture touch screenshots
    at `deviceScaleFactor` 2–3 and assert `canvas.width / innerWidth` ≈ 2
    (touch pixel-ratio cap) vs 1 on desktop — a 1x cap upscales the whole
-   framebuffer and blurs every label.
+   framebuffer and blurs every label. Measure the visible prompt's rect:
+   on touch its bottom gap should be ~0.9rem and height ~26px (a tip at
+   the bottom edge, class `hud-tag`); on desktop the gap is 8% of height.
 2. Joystick: read its `bounding_box()`, then CDP
    `Input.dispatchTouchEvent` — touchStart at the center, touchMove to
    full-up tilt (track the point `id`), hold, and poll
@@ -119,7 +121,11 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    THE GATE (stacking contexts — see doc 02). Flip with
    `set_viewport_size` to landscape and WAIT FOR the joystick with
    `wait_for_function`, not a fixed sleep — under SwiftShader load a
-   fixed 1s wait flaked once while the handler itself was fine.
+   fixed 1s wait flaked once while the handler itself was fine. Flip
+   back to landscape WITHOUT any tap: the touch layer attempts
+   fullscreen automatically (headless Chrome enters; browsers needing
+   transient activation silently no-op — assert no page error either
+   way and that the controls still work).
 6. Desktop regression: 1280×720 no-touch context must have none of the
    touch testids, the normal "Press E" prompt, and a VISIBLE mute button
    (hidden only on touch).

@@ -5,9 +5,32 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x, brightness slider + prompt labels).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts).
 
-## DONE — tiny brightness slider + prompts name the real button (this commit, 2026-12-11)
+## DONE — unified HudTag prompts (small/low on touch) + auto-fullscreen on rotate (this commit, 2026-12-11)
+
+- **User feedback**: the guide tags looked different in every area (they
+  were three hand-styled components), were huge on mobile and landed
+  mid-screen; make them one simple shape, smaller and lower. Also:
+  entering fullscreen automatically when the player rotates to landscape
+  is better.
+- **Fix**: one shared `HudTag.vue` shell (pill, key+body slots) now
+  renders the paper, crate and social hints — identical shape/size/slot
+  everywhere; per-component prompt CSS deleted. On touch it shrinks
+  (0.72rem, ~26px) and sits 0.9rem above the bottom edge between the
+  controls; desktop keeps its bottom-8% slot. Rotating back to
+  landscape attempts `requestFullscreen` automatically (silent no-op
+  where the browser requires a tap's transient activation — the
+  fullscreen button remains the reliable path).
+- **Verification**: 279/279 tests / 33 files (unchanged count — SFC
+  shell, no new unit surface), build green. Headless Chrome touch
+  (844×390): prompt measured 25.8px tall with a 14.4px bottom gap
+  (was ~130px up-screen), unified `.hud-tag` class, "Tap PICK UP"
+  text; portrait → landscape flip entered fullscreen with controls
+  intact and no errors; desktop prompt measured at the 8% slot
+  (57.6px gap at 720p) with "Press E". Screenshot inspected.
+
+## DONE — tiny brightness slider + prompts name the real button (commit `7483b97`, 2026-12-11)
 
 - **User feedback**: flashlight brightness must be adjustable on touch
   (one tiny control); prompts said "press action" while no button is

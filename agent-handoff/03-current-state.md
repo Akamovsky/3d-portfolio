@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x, brightness slider + prompt labels).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: tiny top-left brightness slider on touch (setFlashlightBrightness, flashlight-in-hand only) + prompts name the live ACT label via shared useActLabel (Tap PICK UP/PUT BACK/VIEW/VISIT, never generic Tap ACT) |
+| *(this commit)* | fix: unified HudTag shell for all HUD prompts (identical pill shape/size/slot; small + bottom-edge on touch, desktop bottom-8% unchanged) + auto-fullscreen attempt on rotate back to landscape |
+| `7483b97` | fix: tiny top-left brightness slider on touch (setFlashlightBrightness, flashlight-in-hand only) + prompts name the live ACT label via shared useActLabel (Tap PICK UP/PUT BACK/VIEW/VISIT, never generic Tap ACT) |
 | `82d3c83` | fix: touch render pixel ratio cap 2 (resolvePixelRatio: desktop 1x, touch min(dpr,2), re-applied on resize) — 1x framebuffer upscaled to DPR 2–3 phones was unreadable blur |
 | `5d77c7d` | fix: remove ACT/reader-panel duplicate closer on touch (panel button desktop-only, ACT CLOSE is the single touch closer), harmonize ACT labels with prompt wording (PICK UP/PUT BACK/VIEW/VISIT via pure touchActionLabel) |
 | `51b3bcc` | fix: touch walk/sprint split (RUN toggle; joystick never sprints alone), fullscreen button, minimal touch HUD (LIGHT/brightness/help removed, PC Sound/FPS hidden on touch) |
@@ -173,6 +174,16 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   `state.brightness`; prompt/button labels matched at spawn (PICK UP)
   and while held (PUT BACK); no "Tap ACT" string anywhere; desktop
   slider absent and prompt still "Press E". Zero console errors.
+
+- **Unified HudTag + auto-fullscreen (this commit)**: paper/crate/social
+  hints restyled as one shared pill component (`HudTag.vue`), identical
+  shape on desktop and touch. On touch the tag shrank (measured 25.8px
+  tall, 14.4px above the bottom edge at 844×390 — a tip between the
+  controls, not a mid-screen card); desktop keeps the bottom-8% slot
+  (measured 57.6px gap at 720p). Rotating portrait → landscape now
+  attempts fullscreen automatically (entered in headless Chrome; real
+  browsers without transient activation silently no-op and the button
+  remains). Zero console errors.
 
 ## Known limitations / not done
 

@@ -53,9 +53,9 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-12-11, latest fix commit (tiny touch brightness
-  slider + prompts name the real ACT label; on top of pixel-ratio fix
-  `82d3c83`, ACT dedup `5d77c7d`, walk/sprint split `51b3bcc`).
+- Last verified: 2026-12-11, latest fix commit (unified HudTag prompts —
+  small/low on touch — + auto-fullscreen on rotate to landscape; on top
+  of brightness slider `7483b97`, pixel-ratio fix `82d3c83`).
 - 279 unit tests passing / 33 files. Build green. 49 pre-existing typecheck errors.
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD

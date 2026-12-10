@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio, brightness slider + prompt labels).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio, brightness slider, unified HudTag prompts).
 
 ## Entry chain
 
@@ -232,7 +232,9 @@ and must never pay a synchronous re-upload in front of the player.
   full walk speed); sprint engages only while RUN is on, including
   mid-stride. The top-right fullscreen button toggles document
   fullscreen where the browser allows it and fails silently where it
-  does not (iPhone Safari elements). Render resolution is device-capped
+  does not (iPhone Safari elements). Rotating back to landscape attempts
+  it automatically too (silent no-op without transient activation).
+  Render resolution is device-capped
   via `resolvePixelRatio()`: desktop 1x, touch min(dpr, 2) — applied at
   renderer creation and re-applied to renderer+composer on every resize
   (a 1x buffer upscaled to a DPR 2–3 panel reads as blur). Desktop handlers add their
@@ -259,11 +261,15 @@ and must never pay a synchronous re-upload in front of the player.
   context, which traps a child's z-60 under the HUD prompts (z-20 in the
   container's context; verified by screenshot). Entering portrait resets
   the stick/look trackers so a mid-drag rotation cannot strand input.
-- **Responsive HUD**: hints name the button's LIVE label on touch
-  (`Tap PICK UP`, `Tap VIEW`, … — the shared `useActLabel` computed, so
-  prompt text can never name a button that differs from the one on
-  screen) and share a raised bottom slot above the controls
-  (`bottom: calc(safe-area + 6.5rem)` under `(pointer: coarse)`); the
+- **Responsive HUD**: all three hints render through the one `HudTag`
+  shell (identical pill shape, size and slot — callers only pass key +
+  body text, so prompts cannot drift apart again). Hints name the
+  button's LIVE label on touch (`Tap PICK UP`, `Tap VIEW`, … — the
+  shared `useActLabel` computed, so prompt text can never name a button
+  that differs from the one on screen). On touch the tag shrinks
+  (0.72rem, ~26px tall) and sits just above the bottom edge
+  (`bottom: calc(safe-area + 0.9rem)`, squeezed between the controls) —
+  a tip, not a mid-screen card; desktop keeps the bottom-8% slot; the
   reader centers with a capped, scrollable panel at z-25 (above the touch
   layer; on touch the panel shifts left of ACT so the CLOSE button stays
   tappable, and the in-panel button is not rendered) and drops the "(E)"

@@ -169,18 +169,28 @@ function onFullscreenChange(): void {
   isFullscreen.value = document.fullscreenElement !== null
 }
 
+async function enterFullscreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) return
+    if (typeof document.documentElement.requestFullscreen !== 'function') return
+    await document.documentElement.requestFullscreen()
+  } catch {
+    // Rejected (no transient activation — e.g. rotating without a recent
+    // tap) or unsupported (iPhone Safari elements): stay windowed and
+    // let the fullscreen button do it on the next tap.
+  }
+}
+
 async function onFullscreenPress(event: PointerEvent): Promise<void> {
   event.preventDefault()
   try {
     if (document.fullscreenElement) {
       await document.exitFullscreen()
-    } else if (typeof document.documentElement.requestFullscreen === 'function') {
-      await document.documentElement.requestFullscreen()
+    } else {
+      await enterFullscreen()
     }
-    // No fullscreen API (e.g. iPhone Safari for arbitrary elements):
-    // the button simply stays inert instead of throwing.
   } catch {
-    // Rejected (no engagement, unsupported) — stay windowed.
+    // Stay windowed.
   }
 }
 
@@ -191,11 +201,16 @@ onMounted(() => {
 // Rotating to portrait mid-drag orphans the tracked pointers (the gate
 // covers the screen); drop the stick and the sprint toggle so the
 // player cannot drift or keep running on return to landscape.
+// Rotating BACK to landscape offers fullscreen automatically (it needs
+// a recent tap's transient activation on most browsers, so it may
+// silently no-op — the fullscreen button remains the reliable path).
 watch(portrait, (isPortrait) => {
   if (isPortrait) {
     resetJoystick()
     lookPointerId = null
     sprintOn.value = false
+  } else if (touchOnly.value) {
+    void enterFullscreen()
   }
 })
 
