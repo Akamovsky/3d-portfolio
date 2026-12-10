@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio).
 
 ## Entry chain
 
@@ -230,7 +230,10 @@ and must never pay a synchronous re-upload in front of the player.
   full walk speed); sprint engages only while RUN is on, including
   mid-stride. The top-right fullscreen button toggles document
   fullscreen where the browser allows it and fails silently where it
-  does not (iPhone Safari elements). Desktop handlers add their
+  does not (iPhone Safari elements). Render resolution is device-capped
+  via `resolvePixelRatio()`: desktop 1x, touch min(dpr, 2) — applied at
+  renderer creation and re-applied to renderer+composer on every resize
+  (a 1x buffer upscaled to a DPR 2–3 panel reads as blur). Desktop handlers add their
   pointer-lock gates on top of the same internal functions — there is no
   parallel touch logic to drift.
 - **No pointer lock on touch**: `onPointerDown` skips `requestPointerLock`

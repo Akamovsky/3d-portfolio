@@ -21,6 +21,7 @@ export const playerConfig: PlayerConfig = {
     // A ~750 px drag turns the view 180° — fast enough to aim around a
     // crate without endless swiping, slow enough to land the laser dot.
     lookSensitivity: 0.0042,
-    deadzone: 0.12
+    deadzone: 0.12,
+    maxPixelRatio: 2
   }
 }

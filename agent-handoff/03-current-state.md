@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: remove ACT/reader-panel duplicate closer on touch (panel button desktop-only, ACT CLOSE is the single touch closer), harmonize ACT labels with prompt wording (PICK UP/PUT BACK/VIEW/VISIT via pure touchActionLabel) |
+| *(this commit)* | fix: touch render pixel ratio cap 2 (resolvePixelRatio: desktop 1x, touch min(dpr,2), re-applied on resize) — 1x framebuffer upscaled to DPR 2–3 phones was unreadable blur |
+| `5d77c7d` | fix: remove ACT/reader-panel duplicate closer on touch (panel button desktop-only, ACT CLOSE is the single touch closer), harmonize ACT labels with prompt wording (PICK UP/PUT BACK/VIEW/VISIT via pure touchActionLabel) |
 | `51b3bcc` | fix: touch walk/sprint split (RUN toggle; joystick never sprints alone), fullscreen button, minimal touch HUD (LIGHT/brightness/help removed, PC Sound/FPS hidden on touch) |
 | `a2107cf` | feat: mobile touch controls (analog joystick + drag-look + contextual ACT/LIGHT/brightness), landscape rotate gate, responsive HUD; shared action handlers, deviceState mirror |
 | `d38e284` | fix: thin doorway wall to frame depth (0.125 m), laser red light, crate-top raycast hits, per-frame door shadow bakes, doorway void seal |
@@ -50,7 +51,7 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **276 passing / 33 files**, 0 failures.
+- `npm test`: **278 passing / 33 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -151,6 +152,14 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   spawn: ACT = PICK UP with prompt "Tap ACT pick up"; after tap ACT =
   PUT BACK with prompt "Tap ACT put back"; paper returns onDesk. Zero
   console errors. Desktop reader button + "Press E" unchanged.
+
+- **Touch pixel ratio (this commit)**: phones rendered at the desktop 1x
+  cap, so a CSS-sized buffer was upscaled to DPR 2–3 panels (labels/paper
+  unreadable). `resolvePixelRatio()` now caps touch at min(dpr, 2)
+  (`touch.maxPixelRatio`), applied in `createRenderer` and re-applied to
+  renderer+composer in `handleResize`. Verified headless at DPR 3:
+  canvas buffer 1688px wide (2.0× CSS) vs 844px (1.0×) before; desktop
+  stays 1.0×. Zero console errors.
 
 ## Known limitations / not done
 

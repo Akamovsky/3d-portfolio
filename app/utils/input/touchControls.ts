@@ -1,4 +1,6 @@
 import { playerConfig } from '~/config/three/player.config'
+import { rendererConfig } from '~/config/three/renderer.config'
+import { clampPixelRatio } from '~/utils/three/math'
 
 /**
  * Pure touch-input math, kept DOM-free so it is unit-testable in jsdom:
@@ -127,6 +129,17 @@ export function touchActionLabel(ctx: TouchActionContext): string {
   if (ctx.socialHovered) return 'VISIT'
   if (!ctx.laserEquipped) return 'LIGHT'
   return 'ACT'
+}
+
+/**
+ * Effective render pixel ratio for this device class: desktop keeps the
+ * 1x cap (fill-rate), touch gets min(devicePixelRatio, touch cap) so a
+ * DPR 2–3 phone panel renders at up to 2x instead of upscaling a CSS-
+ * sized buffer. Applied at renderer creation and on every resize.
+ */
+export function resolvePixelRatio(devicePixelRatio: number, touchOnly: boolean): number {
+  const cap = touchOnly ? playerConfig.touch.maxPixelRatio : rendererConfig.maxPixelRatio
+  return clampPixelRatio(devicePixelRatio, cap)
 }
 
 /** Portrait gate: the walkthrough runs in landscape on touch devices. */

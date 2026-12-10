@@ -4,8 +4,10 @@ import {
   isPortraitViewport,
   isTouchOnlyDevice,
   touchActionLabel,
+  resolvePixelRatio,
   type TouchActionContext
 } from '~/utils/input/touchControls'
+import { rendererConfig } from '~/config/three/renderer.config'
 import { createPlayerBody, updatePlayerBody } from '~/utils/three/player/body'
 import type { MoveCommand } from '~/utils/input/moveInput'
 import { playerConfig } from '~/config/three/player.config'
@@ -101,6 +103,19 @@ describe('device + orientation detection', () => {
     expect(isPortraitViewport(844, 390)).toBe(false)
     expect(isPortraitViewport(500, 500)).toBe(false)
     expect(isPortraitViewport(Number.NaN, 844)).toBe(false)
+  })
+
+  it('resolves desktop pixel ratio at the desktop cap', () => {
+    expect(resolvePixelRatio(3, false)).toBe(rendererConfig.maxPixelRatio)
+    expect(resolvePixelRatio(1, false)).toBe(1)
+  })
+
+  it('resolves touch pixel ratio up to the touch cap, never the desktop 1x', () => {
+    expect(playerConfig.touch.maxPixelRatio).toBeGreaterThan(rendererConfig.maxPixelRatio)
+    expect(playerConfig.touch.maxPixelRatio).toBeLessThanOrEqual(2)
+    expect(resolvePixelRatio(3, true)).toBe(playerConfig.touch.maxPixelRatio)
+    expect(resolvePixelRatio(1.5, true)).toBe(1.5)
+    expect(resolvePixelRatio(0.5, true)).toBe(1)
   })
 })
 

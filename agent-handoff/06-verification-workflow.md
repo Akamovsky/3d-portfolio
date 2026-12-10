@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  276 tests / 33 files at last verify. Fast; run after every change.
+  278 tests / 33 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing
@@ -89,7 +89,10 @@ Chrome, SwiftShader; the same steps work with any CDP touch driver):
    and `.fps-readout` are hidden, the ACT label matches the context
    (PICK UP at spawn — the paper is in reach, mirroring the prompt
    "Tap ACT pick up"), and no rotate overlay is
-   present. Screenshot and inspect visually.
+   present. Screenshot and inspect visually. Capture touch screenshots
+   at `deviceScaleFactor` 2–3 and assert `canvas.width / innerWidth` ≈ 2
+   (touch pixel-ratio cap) vs 1 on desktop — a 1x cap upscales the whole
+   framebuffer and blurs every label.
 2. Joystick: read its `bounding_box()`, then CDP
    `Input.dispatchTouchEvent` — touchStart at the center, touchMove to
    full-up tilt (track the point `id`), hold, and poll

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { rendererConfig } from '~/config/three/renderer.config'
-import { resolveToneMapping, resolveShadowMapType, clampPixelRatio } from './math'
+import { resolveToneMapping, resolveShadowMapType } from './math'
+import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
 
 // -----------------------------------------------------------------------------
 // Global HDR reflection compression (one-time shader-chunk patch).
@@ -49,9 +50,9 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
     powerPreference: 'high-performance'
   })
 
-  const pixelRatio = clampPixelRatio(
+  const pixelRatio = resolvePixelRatio(
     typeof window !== 'undefined' ? window.devicePixelRatio : 1,
-    rendererConfig.maxPixelRatio
+    isTouchOnlyDevice()
   )
   renderer.setPixelRatio(pixelRatio)
   renderer.setSize(canvas.clientWidth || 1, canvas.clientHeight || 1)

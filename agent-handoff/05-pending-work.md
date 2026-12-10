@@ -5,9 +5,28 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen, ACT dedup, touch pixel ratio 2x).
 
-## DONE — ACT duplicate removal + wording harmonization (this commit, 2026-12-11)
+## DONE — touch render resolution (pixel ratio cap 2) (this commit, 2026-12-11)
+
+- **User report**: on the phone the project looked very low quality —
+  nothing was readable. Cause: the render pixel-ratio cap was the
+  desktop 1x for every device, so on DPR 2–3 phone panels a CSS-sized
+  framebuffer was upscaled (labels/paper mush).
+- **Fix**: `resolvePixelRatio()` in `touchControls.ts` — desktop keeps
+  `rendererConfig.maxPixelRatio` (1), touch uses
+  `playerConfig.touch.maxPixelRatio` (2). Applied in `createRenderer`
+  (before composer creation, so the composer inherits it) and
+  re-applied to renderer+composer on every `handleResize` (rig gained
+  `setPixelRatio`). Full 3x stays unused: at DPR 3 the extra fill-rate
+  through the bloom chain buys little over 2x downscaled by the panel.
+- **Verification**: 278/278 tests / 33 files (+2 resolvePixelRatio
+  contract tests), build green. Headless Chrome at DPR 3 (844×390
+  touch): canvas buffer 1688×780 = 2.0× CSS (was 1.0×); desktop
+  context stays 1.0×; screenshot inspected (desk grain/paper edges
+  crisp); zero console errors.
+
+## DONE — ACT duplicate removal + wording harmonization (commit `5d77c7d`, 2026-12-11)
 
 - **User feedback**: ACT and the reader's "Put it back" button duplicated
   each other on touch, and ACT labels (TAKE/OPEN) clashed with prompt

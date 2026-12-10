@@ -5,8 +5,7 @@ import { createPerspectiveCamera, updateCameraAspect } from '~/utils/three/creat
 import { createRenderer, resizeRenderer } from '~/utils/three/createRenderer'
 import { createComposer, type PostProcessingRig } from '~/utils/three/createComposer'
 import { setRendererStatus, setViewport, setPixelRatio, setFps } from '~/stores/rendererState'
-import { clampPixelRatio } from '~/utils/three/math'
-import { rendererConfig } from '~/config/three/renderer.config'
+import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
 import { createStageEnvironment, type StageEnvironment } from '~/utils/three/objects/createStageEnvironment'
 import { createLights, addLightsToScene, type SceneLights } from '~/utils/three/createLights'
 import { createPlayer, type Player } from '~/utils/three/player/createPlayer'
@@ -70,7 +69,13 @@ export function useThreeScene() {
 
   function applyCurrentPixelRatio() {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
-    setPixelRatio(clampPixelRatio(dpr, rendererConfig.maxPixelRatio))
+    const pixelRatio = resolvePixelRatio(dpr, isTouchOnlyDevice())
+    setPixelRatio(pixelRatio)
+    const ctx = instance.value
+    if (ctx) {
+      ctx.renderer.setPixelRatio(pixelRatio)
+      ctx.post.setPixelRatio(pixelRatio)
+    }
   }
 
   function handleResize() {
@@ -79,6 +84,7 @@ export function useThreeScene() {
     const width = containerEl.clientWidth || 1
     const height = containerEl.clientHeight || 1
 
+    applyCurrentPixelRatio()
     resizeRenderer(instance.value.renderer, width, height)
     instance.value.post.setSize(width, height)
     updateCameraAspect(instance.value.camera, width, height)

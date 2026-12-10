@@ -9,6 +9,7 @@ export interface PostProcessingRig {
   composer: EffectComposer
   bloomPass: UnrealBloomPass
   setSize: (width: number, height: number) => void
+  setPixelRatio: (pixelRatio: number) => void
   dispose: () => void
 }
 
@@ -57,10 +58,14 @@ export function createComposer(
     }
   }
 
+  function setPixelRatio(pixelRatio: number) {
+    composer.setPixelRatio(pixelRatio)
+  }
+
   function dispose() {
     for (const pass of composer.passes) pass.dispose?.()
     composer.dispose()
   }
 
-  return { composer, bloomPass, setSize, dispose }
+  return { composer, bloomPass, setSize, setPixelRatio, dispose }
 }

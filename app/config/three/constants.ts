@@ -10,8 +10,9 @@ export const THREE_COLORS = {
 } as const
 
 export const RENDER = {
-  // Render at 1x device pixels; the composer's multisampled (MSAA) target
-  // below restores edge quality for a fraction of the DPR fill-rate cost.
+  // Desktop renders at 1x device pixels; touch devices override this cap
+  // with playerConfig.touch.maxPixelRatio (2) via resolvePixelRatio() —
+  // a 1x framebuffer upscaled onto a DPR 2–3 phone panel is unreadable.
   maxPixelRatio: 1,
   toneMappingExposure: 1
 } as const

@@ -130,6 +130,13 @@ export interface TouchConfig {
   lookSensitivity: number
   /** Joystick magnitude (0..1) below which the stick reads as centered. */
   deadzone: number
+  /**
+   * Render pixel-ratio cap on touch devices. Phone panels run at DPR 2–3:
+   * rendering at the desktop 1x cap upscales a CSS-sized framebuffer and
+   * everything (labels, paper text) turns to mush. 2x is the quality/
+   * performance balance (full 3x fill-rate on a bloom chain is wasteful).
+   */
+  maxPixelRatio: number
 }
 
 export interface PlayerConfig {
