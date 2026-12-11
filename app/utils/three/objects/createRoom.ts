@@ -397,7 +397,8 @@ export function createRoom(): RoomBuild {
     uv.needsUpdate = true
   }
   // main left wall (def 3): north end face = nz face (verts 20-23)
-  patchFaceUVs(wallMeshes[3].geometry as THREE.BoxGeometry, 20)
+  const leftWallMesh = wallMeshes[3]
+  if (leftWallMesh) patchFaceUVs(leftWallMesh.geometry as THREE.BoxGeometry, 20)
 
   // Door header above the doorway — collision-free (collision boxes are 2D
   // and would block the walkable doorway); UVs baked at physical scale for
@@ -634,8 +635,11 @@ export function createRoom(): RoomBuild {
     { x: windowLayout.zoneStartX - edgePierW / 2, w: edgePierW }
   ]
   for (let i = 0; i < windowLayout.count - 1; i++) {
+    const pierLeft = windowLayout.windowCentersX[i]
+    const pierRight = windowLayout.windowCentersX[i + 1]
+    if (pierLeft === undefined || pierRight === undefined) continue
     zonePiers.push({
-      x: (windowLayout.windowCentersX[i] + windowLayout.windowCentersX[i + 1]) / 2,
+      x: (pierLeft + pierRight) / 2,
       w: internalPierW
     })
   }

@@ -145,7 +145,12 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   // Collision tags: desk box -> hall1Deep; tagged room boxes -> their sections.
   // The master array IS the player's collision world (builtCollisionWorld
   // holds this reference) — updateSections mutates it in place.
-  const sectionBoxes: Record<string, CollisionBox[]> = {
+  const sectionBoxes: {
+    hall1Deep: CollisionBox[]
+    hall1Vista: CollisionBox[]
+    hall2: CollisionBox[]
+    room: CollisionBox[]
+  } = {
     hall1Deep: desk.collisionBoxes.map((b) => ({ ...b, section: 'hall1Deep' })),
     hall1Vista: [],
     hall2: [],

@@ -133,7 +133,8 @@ export function createStarfield(starCount = STAR_COUNT): StarfieldRig {
   disposables.push(backdropGeometry, backdropMaterial)
 
   function update(time: number): void {
-    material.uniforms.uTime.value = time
+    const uTime = material.uniforms.uTime
+    if (uTime) uTime.value = time
   }
 
   function dispose(): void {

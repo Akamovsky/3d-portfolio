@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { environmentConfig } from '~/config/three/environment.config'
 import type { CollisionBox } from '~/utils/three/collision'
+import { isTestEnv } from '~/utils/three/math'
 
 export interface DeskBuild {
   group: THREE.Group
@@ -25,7 +26,7 @@ export function createDesk(): DeskBuild {
   group.position.set(cfg.position.x, 0, cfg.position.z)
 
   // 1. In test environments (Vitest/Node), provide a synchronous proxy mesh for spatial grounding tests
-  const isTest = typeof process !== 'undefined' && (process.env?.VITEST || process.env?.NODE_ENV === 'test')
+  const isTest = isTestEnv
 
   if (isTest) {
     const testMat = new THREE.MeshStandardMaterial({ color: 0x3d3126 })

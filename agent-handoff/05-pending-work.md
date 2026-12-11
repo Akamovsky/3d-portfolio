@@ -5,9 +5,29 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
+Last verified: 2026-12-11 (typecheck debt zeroed; touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
 
-## DONE — sampled footsteps (real CC0 recordings) (this commit, 2026-12-11)
+## DONE — typecheck debt zeroed (49 → 0 errors) (this commit, 2026-12-11)
+
+- **On-hold item 1 closed**: `npx nuxi typecheck` is now clean.
+  - 9 × `process` refs (test-env detection in createDesk/flashlight/
+    createLaserPointer) → one shared `isTestEnv` in `math.ts`
+    (`import.meta.env.MODE === 'test'`; no @types/node needed in the
+    browser bundle, and the three duplicated expressions collapsed).
+  - 29 × createWindows strict-indexed-access → runtime-equivalent guards
+    (`?? 0` / `?? null` / `continue` on undefined centers, points,
+    windowGlow/windows entries; `nearestX` hoisted for the cart/settled
+    math; rail/cart/glow first-center via `??`).
+  - 11 × strict-null: `sectionBoxes` explicitly typed (kills 7),
+    guarded wallMeshes[3] UV patch, pier-center guard, starfield
+    uTime guard.
+- **Verification**: typecheck 0 errors (was 49), targeted suites green
+  (windows/streaming/grounding/flashlight/laser/player/sceneSetup),
+  behavior unchanged (guards only fire on values the loops already
+  guarantee; the one new error they introduced in sampled footsteps —
+  indexed buffer — was caught and fixed in-gate).
+
+## DONE — sampled footsteps (real CC0 recordings) (commit `b58a1e4`, 2026-12-11)
 
 - **User feedback**: the procedural redesign (bandpass sole layer) still
   sounded like hammering. User approved replacing the sound entirely
@@ -422,9 +442,9 @@ commands.
 
 ## ON HOLD — audit items (user explicitly deferred; do not start unprompted)
 
-1. **Typecheck debt (49 errors)**: 29 createWindows strict-indexed-access,
-   9 `process` refs (@types/node or import.meta.env), 11 possibly-undefined.
-   Build doesn't typecheck; `npx nuxi typecheck` is the real gate.
+1. **Typecheck debt — DONE (this commit)**: was 49 errors (29 createWindows
+   strict-indexed-access, 9 `process` refs, 11 possibly-undefined); now
+   `npx nuxi typecheck` is clean (0 errors). Details in DONE above.
 2. **tick() untested**: rig tests hand-mimic the tick; missing call sites slip
    through (caused the dd71bbb bug class). Recommended: Playwright smoke test
    (diagnostics hook already exists) or extract pure tick helpers.

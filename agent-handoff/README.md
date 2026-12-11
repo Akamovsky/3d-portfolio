@@ -53,10 +53,9 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-12-11, latest fix commit (sampled CC0 wood footsteps
-  as primary, procedural synth fallback; on top of footstep-audibility
-  `554a066`, HudTag `5c6687e`, brightness slider `7483b97`).
-- 285 unit tests passing / 34 files. Build green. 49 pre-existing typecheck errors.
+- Last verified: 2026-12-11, latest fix commit (typecheck debt zeroed —
+  49 errors fixed; on top of sampled footsteps `b58a1e4`).
+- 285 unit tests passing / 34 files. Build green. Typecheck clean (0 errors).
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS

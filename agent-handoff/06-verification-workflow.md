@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
+Last verified: 2026-12-11 (typecheck zeroed; touch walk/sprint split, sampled footsteps).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -25,9 +25,9 @@ All commands run from the project root (quote the path — it contains spaces):
 
 ## Type gate
 
-- `npx nuxi typecheck` — 49 pre-existing errors (breakdown in doc 03).
-  `npm run build` does NOT typecheck. Compare error COUNT against the
-  baseline; don't chase pre-existing errors inside unrelated work.
+- `npx nuxi typecheck` — clean (0 errors since the debt-zeroing commit).
+  `npm run build` does NOT typecheck, so this remains the real gate —
+  keep the count at zero.
 
 ## Build & serve
 

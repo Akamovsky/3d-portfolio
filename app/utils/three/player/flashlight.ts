@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { getDracoLoader } from '~/utils/three/createDracoLoader'
-import { degToRad } from '~/utils/three/math'
+import { degToRad, isTestEnv } from '~/utils/three/math'
 
 export interface FlashlightRig {
   /** The device meshes — mount/unmount this on the swap. */
@@ -58,8 +58,7 @@ export function createFlashlight(): FlashlightRig {
   // Device model. In test environments (Vitest/Node, no DOM) a synchronous
   // proxy box stands in for the GLB so spatial tests can read the rig.
   // -------------------------------------------------------------------------
-  const isTest =
-    typeof process !== 'undefined' && (process.env?.VITEST || process.env?.NODE_ENV === 'test')
+  const isTest = isTestEnv
 
   if (isTest) {
     const proxyGeometry = new THREE.BoxGeometry(0.064, 0.064, DEVICE_LENGTH)

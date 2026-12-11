@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { flashlightConfig } from '~/config/three/flashlight.config'
+import { isTestEnv } from '~/utils/three/math'
 
 export interface LaserAimResult {
   /** Index of the hovered room box, or null when aiming at shell/void. */
@@ -144,8 +145,7 @@ export function createLaserPointer(): LaserPointerRig {
   // is derived from the loaded bbox — the model's LONGEST axis maps onto the
   // beam axis (-z), whichever axis that is, so it never reads tilted.
   // -------------------------------------------------------------------------
-  const isTest =
-    typeof process !== 'undefined' && (process.env?.VITEST || process.env?.NODE_ENV === 'test')
+  const isTest = isTestEnv
 
   if (isTest) {
     const bodyGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.15, 12).rotateX(Math.PI / 2)

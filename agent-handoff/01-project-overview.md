@@ -4,7 +4,7 @@
 > that affect it (stack, commands, structure, datasets, config values). Update
 > the "Last verified" line below in the same commit as the change. See README.md.
 
-Last verified: 2026-12-10 (mobile touch controls).
+Last verified: 2026-12-11 (typecheck zeroed; sampled footsteps).
 
 ## What it is
 

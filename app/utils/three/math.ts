@@ -1,6 +1,11 @@
 import * as THREE from 'three'
 import type { Vector3Config, ToneMappingName, ShadowMapName } from '~/config/three/types'
 
+/** True only under Vitest (unit tests swap GLB loads for proxy meshes).
+ *  Replaces `process.env` checks — this browser bundle has no @types/node,
+ *  and Vite provides MODE statically in every environment that runs it. */
+export const isTestEnv = import.meta.env.MODE === 'test'
+
 export function toVector3(v: Vector3Config): THREE.Vector3 {
   return new THREE.Vector3(v.x, v.y, v.z)
 }

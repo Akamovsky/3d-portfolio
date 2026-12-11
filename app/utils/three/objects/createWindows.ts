@@ -335,10 +335,11 @@ export function createWindowSeries(
   // The screen always keeps a texture assigned (never null → no shader
   // program swaps mid-frame). Fallback: the first static frame.
   function contentTexOf(index: number): THREE.Texture | null {
-    return contentTexs[index] ?? (staticFrames.length ? staticFrames[0] : null)
+    return contentTexs[index] ?? staticFrames[0] ?? null
   }
-  if (staticFrames.length) {
-    screenMaterial.map = staticFrames[0]
+  const firstStaticFrame = staticFrames[0]
+  if (firstStaticFrame) {
+    screenMaterial.map = firstStaticFrame
     screenMaterial.needsUpdate = true
   }
 
@@ -400,8 +401,8 @@ export function createWindowSeries(
 
   for (let i = 0; i < layout.count; i++) {
     const item = items[i]
-    if (!item) continue
     const cx = layout.windowCentersX[i]
+    if (!item || cx === undefined) continue
     const cy = layout.centerY
 
     const frameGroup = new THREE.Group()
@@ -477,6 +478,7 @@ export function createWindowSeries(
     const bulbDummy = new THREE.Object3D()
     for (let b = 0; b < bulbPoints.length; b++) {
       const p = bulbPoints[b]
+      if (!p) continue
       bulbDummy.position.set(p.x, p.y, face + BULB_Z_OFF)
       bulbDummy.updateMatrix()
       bulbs.setMatrixAt(b, bulbDummy.matrix)
@@ -523,7 +525,7 @@ export function createWindowSeries(
   // idle glow light parked there bleeds warm light out from behind the
   // picture frames.
   glowLight.position.set(
-    layout.count > 0 ? layout.windowCentersX[0] : layout.zoneStartX,
+    layout.windowCentersX[0] ?? layout.zoneStartX,
     layout.centerY,
     face + GLOW_LIGHT_Z_OFF
   )
@@ -545,9 +547,11 @@ export function createWindowSeries(
 
   let railStartX = 0
   let railEndX = 0
-  if (layout.count > 0) {
-    railStartX = layout.windowCentersX[0] + RAIL_END_MARGIN
-    railEndX = layout.windowCentersX[layout.count - 1] - RAIL_END_MARGIN
+  const firstRailCenterX = layout.windowCentersX[0]
+  const lastRailCenterX = layout.windowCentersX[layout.count - 1]
+  if (firstRailCenterX !== undefined && lastRailCenterX !== undefined) {
+    railStartX = firstRailCenterX + RAIL_END_MARGIN
+    railEndX = lastRailCenterX - RAIL_END_MARGIN
     const railSpan = railStartX - railEndX
     const railMidX = (railStartX + railEndX) / 2
 
@@ -739,7 +743,7 @@ export function createWindowSeries(
   tvScreen.receiveShadow = false
   cartRoot.add(tvScreen)
 
-  const initialCartX = layout.count > 0 ? layout.windowCentersX[0] : 0
+  const initialCartX = layout.windowCentersX[0] ?? 0
   cartRoot.position.set(initialCartX, 0, face + CART_Z_OFF)
 
   // -------------------------------------------------------------------------
@@ -769,20 +773,23 @@ export function createWindowSeries(
     let nearest = -1
     let nearestDist = Infinity
     for (let i = 0; i < layout.count; i++) {
-      const d = Math.abs(playerX - layout.windowCentersX[i])
+      const centerX = layout.windowCentersX[i]
+      if (centerX === undefined) continue
+      const d = Math.abs(playerX - centerX)
       if (d <= ACTIVATION_RADIUS && d < nearestDist) {
         nearestDist = d
         nearest = i
       }
     }
     activeIndex = nearest
+    const nearestX = nearest >= 0 ? layout.windowCentersX[nearest] : undefined
 
     // 2. Cart glides toward the active window (damped, frame-rate independent)
     const prevX = cartX
-    if (nearest >= 0) {
-      cartX = THREE.MathUtils.damp(cartX, layout.windowCentersX[nearest], CART_LAMBDA, dt)
-      if (Math.abs(cartX - layout.windowCentersX[nearest]) < SETTLE_EPSILON) {
-        cartX = layout.windowCentersX[nearest]
+    if (nearestX !== undefined) {
+      cartX = THREE.MathUtils.damp(cartX, nearestX, CART_LAMBDA, dt)
+      if (Math.abs(cartX - nearestX) < SETTLE_EPSILON) {
+        cartX = nearestX
       }
     }
     cartRoot.position.x = cartX
@@ -790,7 +797,7 @@ export function createWindowSeries(
     for (const wheel of wheels) wheel.rotation.z = wheelSpin
 
     const settled =
-      nearest >= 0 && Math.abs(cartX - layout.windowCentersX[nearest]) < SETTLE_EPSILON
+      nearestX !== undefined && Math.abs(cartX - nearestX) < SETTLE_EPSILON
 
     // 3. Screen state machine
     if (nearest >= 0 && settled) {
@@ -814,7 +821,7 @@ export function createWindowSeries(
           if (staticFrames.length && glitchSwapT > 0.045) {
             glitchSwapT = 0
             staticIdx = (staticIdx + 1) % staticFrames.length
-            setScreenMap(staticFrames[staticIdx])
+            setScreenMap(staticFrames[staticIdx] ?? null)
           }
           if (screenMaterial.map) screenMaterial.map.offset.x = (Math.random() - 0.5) * 0.05
         } else if (transitionT < TRANSITION_DURATION - 0.12) {
@@ -835,7 +842,7 @@ export function createWindowSeries(
             const roll = Math.max(0, (TRANSITION_DURATION - transitionT) / 0.12)
             content.offset.y = roll * 1.5
           } else if (staticFrames.length) {
-            setScreenMap(staticFrames[staticIdx])
+            setScreenMap(staticFrames[staticIdx] ?? null)
           }
         }
 
@@ -857,8 +864,10 @@ export function createWindowSeries(
         if (staticFrames.length) {
           staticIdx = (staticIdx + 1) % staticFrames.length
           const tex = staticFrames[staticIdx]
-          tex.offset.x = 0
-          setScreenMap(tex)
+          if (tex) {
+            tex.offset.x = 0
+            setScreenMap(tex)
+          }
         }
       }
     }
@@ -867,9 +876,13 @@ export function createWindowSeries(
     // is a material property, so it stays per-window), while the actual point
     // light is a single pooled instance that follows the active window.
     for (let i = 0; i < layout.count; i++) {
+      const win = windows[i]
+      const glow = windowGlow[i]
+      if (!win || glow === undefined) continue
       const target = i === nearest ? 1 : 0
-      windowGlow[i] = THREE.MathUtils.damp(windowGlow[i], target, 5, dt)
-      windows[i].bulbMaterial.emissiveIntensity = BULB_EMISSIVE * windowGlow[i]
+      const nextGlow = THREE.MathUtils.damp(glow, target, 5, dt)
+      windowGlow[i] = nextGlow
+      win.bulbMaterial.emissiveIntensity = BULB_EMISSIVE * nextGlow
     }
 
     // The pooled light is the TV's backlight, so it is HARD-ATTACHED to the
@@ -881,8 +894,9 @@ export function createWindowSeries(
     let brightest = -1
     let brightestGlow = 0
     for (let i = 0; i < layout.count; i++) {
-      if (windowGlow[i] > brightestGlow) {
-        brightestGlow = windowGlow[i]
+      const glow = windowGlow[i]
+      if (glow !== undefined && glow > brightestGlow) {
+        brightestGlow = glow
         brightest = i
       }
     }

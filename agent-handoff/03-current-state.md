@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
+Last verified: 2026-12-11 (typecheck debt zeroed 49→0; touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: sampled footsteps (Kenney CC0 wood steps in public/sounds/footsteps, random no-repeat pick, sprint rate/gain) with procedural synth as fallback — user-approved natural redesign after the bandpass version read as hammering |
+| *(this commit)* | fix: typecheck debt zeroed (49→0 errors): process test-detection → shared isTestEnv (import.meta.env.MODE), createWindows indexed-access guards, explicit sectionBoxes type |
+| `b58a1e4` | fix: sampled footsteps (Kenney CC0 wood steps in public/sounds/footsteps, random no-repeat pick, sprint rate/gain) with procedural synth as fallback — user-approved natural redesign after the bandpass version read as hammering |
 | `554a066` | fix: footstep audibility on small speakers — mid-band sole-slap layer (640/760 Hz bandpass noise) + louder/wider friction noise; all-sub-150Hz step was inaudible on phone/laptop speakers |
 | `5c6687e` | fix: unified HudTag shell for all HUD prompts (identical pill shape/size/slot; small + bottom-edge on touch, desktop bottom-8% unchanged) + auto-fullscreen attempt on rotate back to landscape |
 | `7483b97` | fix: tiny top-left brightness slider on touch (setFlashlightBrightness, flashlight-in-hand only) + prompts name the live ACT label via shared useActLabel (Tap PICK UP/PUT BACK/VIEW/VISIT, never generic Tap ACT) |
@@ -57,14 +58,10 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 - `npm test`: **285 passing / 34 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
-- `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
-  `npm run build` does not typecheck, so these don't block builds):
-  - 29 × `createWindows.ts` — strict indexed-access (`noUncheckedIndexedAccess`)
-    on array/record lookups.
-  - 9 × `process` references — need `@types/node` or migration to `import.meta.env`.
-  - 11 × possibly-undefined strict-null issues scattered.
-  - Fixing these is on-hold item 1 (doc 05). Do not "fix" them incidentally
-    inside unrelated commits.
+- `npx nuxi typecheck`: **0 errors** (debt zeroed this commit — was 49:
+  29 createWindows indexed-access, 9 `process` refs now the shared
+  `isTestEnv`, 11 strict-null). `npm run build` still does not typecheck;
+  keep the count at zero.
 
 ## Runtime-verified behaviors (headless Chromium walkthrough, 2026-11-20)
 
