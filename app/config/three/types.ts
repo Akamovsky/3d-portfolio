@@ -4,7 +4,7 @@ export interface Vector3Config {
   z: number
 }
 
-export interface FogConfig {
+interface FogConfig {
   enabled: boolean
   color: number
   near: number
@@ -36,12 +36,12 @@ export interface RendererConfig {
   toneMappingExposure: number
 }
 
-export interface AmbientLightConfig {
+interface AmbientLightConfig {
   color: number
   intensity: number
 }
 
-export interface DirectionalLightConfig {
+interface DirectionalLightConfig {
   color: number
   intensity: number
   position: Vector3Config
@@ -50,7 +50,7 @@ export interface DirectionalLightConfig {
   shadow: ShadowFrustumConfig
 }
 
-export interface ShadowFrustumConfig {
+interface ShadowFrustumConfig {
   mapSize: number
   left: number
   right: number
@@ -62,7 +62,7 @@ export interface ShadowFrustumConfig {
   normalBias: number
 }
 
-export interface HemisphereLightConfig {
+interface HemisphereLightConfig {
   skyColor: number
   groundColor: number
   intensity: number
@@ -71,7 +71,7 @@ export interface LightingConfig {
   ambient: AmbientLightConfig
 }
 
-export interface FlashlightShadowConfig {
+interface FlashlightShadowConfig {
   mapSize: number
   bias: number
   normalBias: number
@@ -79,12 +79,12 @@ export interface FlashlightShadowConfig {
   far: number
 }
 
-export interface FlashlightLensConfig {
+interface FlashlightLensConfig {
   color: number
   emissiveIntensity: number
 }
 
-export interface FlashlightBrightnessConfig {
+interface FlashlightBrightnessConfig {
   start: number
   min: number
   max: number
@@ -108,7 +108,7 @@ export interface FlashlightConfig {
   shadow: FlashlightShadowConfig
 }
 
-export interface BloomConfig {
+interface BloomConfig {
   strength: number
   radius: number
   threshold: number
@@ -119,13 +119,13 @@ export interface PostProcessingConfig {
   bloom: BloomConfig
 }
 
-export interface BobbingConfig {
+interface BobbingConfig {
   frequency: number
   verticalAmplitude: number
   horizontalAmplitude: number
 }
 
-export interface TouchConfig {
+interface TouchConfig {
   /** Radians of look rotation per pixel of touch drag. */
   lookSensitivity: number
   /** Joystick magnitude (0..1) below which the stick reads as centered. */
@@ -160,7 +160,7 @@ export interface PlayerConfig {
   touch: TouchConfig
 }
 
-export interface RoomConfig {
+interface RoomConfig {
   width: number
   depth: number
   height: number
@@ -170,7 +170,7 @@ export interface RoomConfig {
   ceilingColor: number
 }
 
-export interface DeskConfig {
+interface DeskConfig {
   width: number
   depth: number
   height: number
@@ -188,7 +188,7 @@ export interface InspectionLightConfig {
   offset: Vector3Config
 }
 
-export interface PaperConfig {
+interface PaperConfig {
   width: number
   depth: number
   position: { x: number; y: number; z: number }
@@ -199,7 +199,7 @@ export interface PaperConfig {
   inspectionLight: InspectionLightConfig
 }
 
-export interface SpawnConfig {
+interface SpawnConfig {
   position: { x: number; z: number }
   yawDeg: number
   pitchDeg: number

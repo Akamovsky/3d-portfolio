@@ -199,7 +199,7 @@ function drawTechLogo(
   ctx.restore()
 }
 
-export function drawTechPoster(ctx: CanvasRenderingContext2D, item: TechStackItem): void {
+function drawTechPoster(ctx: CanvasRenderingContext2D, item: TechStackItem): void {
   const width = POSTER_WIDTH
   const height = POSTER_HEIGHT
 

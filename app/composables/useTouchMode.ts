@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { isPortraitViewport, isTouchOnlyDevice } from '~/utils/input/touchControls'
 
-export interface TouchMode {
+interface TouchMode {
   /** Coarse pointer + no hover: phones/tablets that need touch controls. */
   touchOnly: Ref<boolean>
   /** Viewport is portrait (touch devices must rotate to landscape). */

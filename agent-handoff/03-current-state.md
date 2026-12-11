@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (on-hold 2–6 fixes; typecheck debt zeroed 49→0; touch walk/sprint split, sampled footsteps).
+Last verified: 2026-12-11 (dead-code cleanup; on-hold 2–6 fixes; typecheck debt zeroed 49→0; sampled footsteps).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (on-hold 2–6 fixes; typecheck debt zeroed 49→0; to
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: on-hold items 2–6 — pure tickDecisions helpers + tests, laser placeholder tests strengthened (beam visibility/scale/dot), reader panel button dropped on all platforms (hint names the closer), crate child meshes flagged dynamic for the bake, renderer.info manual per-frame reset (autoReset off) |
+| *(this commit)* | chore: dead-code cleanup — delete unused createFloorTexture + two unused barrel files (utils/three, utils/three/objects), unexport 37 file-local symbols, delete unused resetDeviceState, simplify resumeAudio |
+| `bbe4b64` | fix: on-hold items 2–6 — pure tickDecisions helpers + tests, laser placeholder tests strengthened (beam visibility/scale/dot), reader panel button dropped on all platforms (hint names the closer), crate child meshes flagged dynamic for the bake, renderer.info manual per-frame reset (autoReset off) |
 | `790b9d4` | fix: typecheck debt zeroed (49→0 errors): process test-detection → shared isTestEnv (import.meta.env.MODE), createWindows indexed-access guards, explicit sectionBoxes type |
 | `b58a1e4` | fix: sampled footsteps (Kenney CC0 wood steps in public/sounds/footsteps, random no-repeat pick, sprint rate/gain) with procedural synth as fallback — user-approved natural redesign after the bandpass version read as hammering |
 | `554a066` | fix: footstep audibility on small speakers — mid-band sole-slap layer (640/760 Hz bandpass noise) + louder/wider friction noise; all-sub-150Hz step was inaudible on phone/laptop speakers |
@@ -217,10 +218,27 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   stats cover all composer passes. Targeted suites green (44 tests),
   build green, typecheck still 0.
 
+- **Dead-code cleanup (this commit)**: verified-zero-reference hunt
+  across app+tests (export reference counts, file references,
+  `vue-tsc --noUnusedLocals/Parameters` clean). Deleted:
+  `createFloorTexture.ts` (never imported; floor uses the ground texture
+  asset) and the two unused barrels `utils/three/index.ts` +
+  `utils/three/objects/index.ts` (the `config/three` barrel is used and
+  stays). Unexported 37 file-local symbols (config sub-interfaces,
+  rig-internal types, two windowLayout constants, drawTechPoster) —
+  declarations kept, only the export keyword dropped. Deleted unused
+  `resetDeviceState`; `resumeAudio` collapsed to the internal resume in
+  `getAudioContext`. Kept deliberately: the diagnostics hook (doc 06
+  verification depends on it), GLB-failure console.warns, social-link
+  TODO URLs (user's to fill), low-reference test-reset store helpers.
+
 ## Known limitations / not done
 
-- No remote, no CI, no Playwright/e2e suite (unit tests only; tick wiring is
-  covered by hand-mimic tests, not real-frame tests — on-hold item 2).
+- No CI, no Playwright/e2e suite (unit tests only; tick decision logic is
+  covered via tickDecisions helpers, full-frame wiring rests on browser
+  walkthroughs). GitHub origin exists (`Akamovsky/3d-portfolio`); the two
+  footstep-audio commits are deliberately unpushed (local master ahead of
+  origin by user choice).
 - Touch devices are landscape-gated by design (portrait = rotate overlay);
   hybrid devices with a fine primary pointer + hover use the desktop
   mouse/keyboard path, not the touch layer.

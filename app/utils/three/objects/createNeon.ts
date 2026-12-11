@@ -10,7 +10,7 @@ export interface NeonRig {
   dispose: () => void
 }
 
-export interface NeonNoiseSeed {
+interface NeonNoiseSeed {
   freq1: number
   freq2: number
   phase1: number
@@ -18,7 +18,7 @@ export interface NeonNoiseSeed {
   glitchChance?: number
 }
 
-export interface NeonOptions {
+interface NeonOptions {
   config?: NeonConfig
   rotationY?: number
   corridorDirZ?: number

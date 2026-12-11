@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { enabledSocialLinks, type SocialLinkItem } from '~/config/content/socialLinks.config'
 import type { RoomBoxBounds } from './createRoomBoxes'
 
-export interface SocialSign {
+interface SocialSign {
   index: number
   link: SocialLinkItem
   mesh: THREE.Mesh

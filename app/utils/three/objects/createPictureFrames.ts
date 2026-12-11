@@ -4,7 +4,7 @@ import { environmentConfig } from '~/config/three/environment.config'
 import { setFluorescentOn } from '~/stores/neonState'
 import { createTechPosterTexture } from './createTechPosterTexture'
 
-export interface FrameInstance {
+interface FrameInstance {
   item: TechStackItem
   group: THREE.Group
   posterMesh: THREE.Mesh
@@ -15,7 +15,7 @@ export interface FrameInstance {
   col: number
 }
 
-export interface FluorescentRig {
+interface FluorescentRig {
   fixtureGroup: THREE.Group
   casingMesh: THREE.Mesh
   casingMaterial: THREE.MeshStandardMaterial

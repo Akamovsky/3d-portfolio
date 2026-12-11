@@ -4,7 +4,7 @@ import { degToRad } from '~/utils/three/math'
 import { createPaperTexture } from './createPaperTexture'
 import { createInspectionLight, type InspectionLight } from './createInspectionLight'
 
-export interface PaperPose {
+interface PaperPose {
   position: THREE.Vector3
   quaternion: THREE.Quaternion
 }

@@ -128,10 +128,8 @@ export function initAudio(): void {
 }
 
 export function resumeAudio(): void {
-  const ctx = getAudioContext()
-  if (ctx && ctx.state === 'suspended') {
-    ctx.resume().catch(() => {})
-  }
+  // getAudioContext already resumes a suspended context internally.
+  getAudioContext()
 }
 
 /**

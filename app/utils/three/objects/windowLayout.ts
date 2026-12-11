@@ -36,10 +36,10 @@ export interface WindowLayout {
 }
 
 /** Base second-corridor inner length before any extension (x ∈ [-9, -2]). */
-export const BASE_CORRIDOR_LENGTH = 7
+const BASE_CORRIDOR_LENGTH = 7
 
 /** Every hallway grows by one third of its length. */
-export const CORRIDOR_EXTENSION_FACTOR = 4 / 3
+const CORRIDOR_EXTENSION_FACTOR = 4 / 3
 
 /** Far-end doorway into the bright room. */
 export const DOOR_WIDTH = 1.0

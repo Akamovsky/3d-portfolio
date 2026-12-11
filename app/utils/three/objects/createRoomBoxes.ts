@@ -8,7 +8,7 @@ export interface RoomBoxBounds {
   zMax: number
 }
 
-export interface RoomBoxCrate {
+interface RoomBoxCrate {
   index: number
   /** The raycastable body — userData.boxIndex identifies it. */
   mesh: THREE.Mesh

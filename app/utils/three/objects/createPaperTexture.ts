@@ -147,4 +147,4 @@ export function createPaperTexture(): THREE.CanvasTexture | null {
 }
 
 // Ensure the null-safe return type flows to callers.
-export type PaperTexture = THREE.CanvasTexture | null
+type PaperTexture = THREE.CanvasTexture | null

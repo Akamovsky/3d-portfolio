@@ -15,7 +15,7 @@ import { createStarfield, type StarfieldRig } from './createStarfield'
 import type { CollisionBox } from '~/utils/three/collision'
 
 /** A streaming section: hideable/disposable GPU content + its collision. */
-export interface StageSection {
+interface StageSection {
   group: THREE.Group
   /** True while the section's meshes are shown (and re-uploaded). */
   shown: boolean
@@ -23,7 +23,7 @@ export interface StageSection {
   hide(): void
 }
 
-export interface StageSections {
+interface StageSections {
   /** Desk + paper — occluded by the mouth geometry once deep in hall2. */
   hall1Deep: StageSection
   /** Frame gallery + fluorescent + first arrow — in the junction vista. */

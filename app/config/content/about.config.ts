@@ -1,4 +1,4 @@
-export interface AboutContentConfig {
+interface AboutContentConfig {
   heading: string
   paragraphs: string[]
   photoSrc: string | null

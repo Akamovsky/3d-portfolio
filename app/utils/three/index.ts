@@ -1,5 +1,0 @@
-export { toVector3, resolveToneMapping, resolveShadowMapType, clampPixelRatio, computeAspect } from './math'
-export { createScene } from './createScene'
-export { createPerspectiveCamera, updateCameraAspect } from './createCamera'
-export { createRenderer, resizeRenderer } from './createRenderer'
-export { createLights, addLightsToScene, type SceneLights } from './createLights'

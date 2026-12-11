@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { playNeonIgnition } from '~/utils/audio/sfx'
 
-export type NeonState = 'off' | 'activating' | 'on'
+type NeonState = 'off' | 'activating' | 'on'
 
 interface NeonStore {
   neon: Ref<NeonState>

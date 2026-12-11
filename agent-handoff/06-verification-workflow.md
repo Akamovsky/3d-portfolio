@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (on-hold 2–6 fixes; typecheck zeroed; sampled footsteps).
+Last verified: 2026-12-11 (dead-code cleanup; on-hold 2–6 fixes; typecheck zeroed; sampled footsteps).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`

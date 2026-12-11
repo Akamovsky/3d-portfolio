@@ -5,7 +5,7 @@
  * crate per project, its label carrying the project title. Add an entry and
  * the room grows another crate.
  */
-export interface ProjectItem {
+interface ProjectItem {
   id: string
   /** Displayed on the crate's label plate. */
   title: string

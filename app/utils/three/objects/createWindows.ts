@@ -28,7 +28,7 @@ export interface WindowInstance {
   glowLight: THREE.PointLight
 }
 
-export type ScreenState = 'static' | 'transition' | 'content'
+type ScreenState = 'static' | 'transition' | 'content'
 
 export interface WindowSeriesRig {
   group: THREE.Group

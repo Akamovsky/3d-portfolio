@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { isTestEnv } from '~/utils/three/math'
 
-export interface LaserAimResult {
+interface LaserAimResult {
   /** Index of the hovered room box, or null when aiming at shell/void. */
   boxIndex: number | null
   /** Index of the hovered social plaque (enabled list), or null. */

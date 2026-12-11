@@ -4,7 +4,7 @@
 > that affect it (stack, commands, structure, datasets, config values). Update
 > the "Last verified" line below in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (typecheck zeroed; sampled footsteps; on-hold 2–6 fixes).
+Last verified: 2026-12-11 (typecheck zeroed; sampled footsteps; on-hold 2–6 fixes; dead-code cleanup).
 
 ## What it is
 

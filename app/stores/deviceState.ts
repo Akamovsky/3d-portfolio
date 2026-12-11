@@ -27,7 +27,3 @@ export function setLaserEquipped(equipped: boolean): void {
     s.laserEquipped.value = equipped
   }
 }
-
-export function resetDeviceState(): void {
-  state = null
-}

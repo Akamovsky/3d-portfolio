@@ -5,9 +5,44 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (on-hold items 2–6 fixed; typecheck debt zeroed; touch walk/sprint split, sampled footsteps).
+Last verified: 2026-12-11 (dead-code cleanup; on-hold items 2–6 fixed; typecheck debt zeroed; sampled footsteps).
 
-## DONE — on-hold items 2–6 (tick helpers, placeholders, reader UX, bake children, renderer.info) (this commit, 2026-12-11)
+## DONE — dead-code cleanup (unused files/exports/duplicates) (this commit, 2026-12-11)
+
+- **User follow-up**: after the on-hold items, hunt anything unused
+  (files/functions/variables/folders, test leftovers) and anything
+  duplicated doing the same job — carefully, without breaking the app.
+- **Method**: export-reference census over app+tests (word-boundary
+  counts excluding the defining file), file-reference scan, duplicate
+  export-name scan, `vue-tsc --noUnusedLocals --noUnusedParameters`
+  sweep (clean), tracked-junk scan (none), TODO/console scan.
+- **Deleted**: `createFloorTexture.ts` (zero references anywhere — the
+  floor uses the ground texture asset) and the unused barrels
+  `app/utils/three/index.ts` + `app/utils/three/objects/index.ts`
+  (no import of either path anywhere; the duplicate-name list was
+  entirely these re-exports — `config/three/index.ts` IS used by
+  rendererState and stays). Deleted zero-reference `resetDeviceState`.
+- **Unexported (kept, now file-local)**: 37 symbols with zero external
+  references — config sub-interfaces in `types.ts` (16), rig/store
+  internal types (FluorescentRig, FrameInstance, LaserAimResult,
+  NeonState, PaperPose, PaperTexture, ProjectItem, RendererStatus,
+  RoomBoxCrate, ScreenState, SocialSign, StageSection(s), TouchMode,
+  TouchConfig, NeonNoiseSeed/Options, JoystickVector, ViewportSize,
+  AboutContentConfig), constants BASE_CORRIDOR_LENGTH /
+  CORRIDOR_EXTENSION_FACTOR, and `drawTechPoster` (internal to its
+  texture module). All verified zero-ref by census before touching.
+- **Deduped**: `resumeAudio` collapsed (getAudioContext already resumes
+  internally — the second suspended-check was dead logic).
+- **Kept deliberately**: `__THREE_GAME_DIAGNOSTICS__` hook (doc 06
+  verification + any future Playwright smoke depend on it), GLB-failure
+  `console.warn`s (real diagnostics), social-link TODO URLs (user's
+  profiles to fill), test-only reset/setter store helpers that tests
+  do reference, empty untracked local dirs (not in git).
+- **Verification**: typecheck still 0, `vue-tsc --noUnused*` clean,
+  full suite + production build green (barrel/auto-import safety net),
+  browser walkthrough on :3000 unchanged.
+
+## DONE — on-hold items 2–6 (tick helpers, placeholders, reader UX, bake children, renderer.info) (commit `bbe4b64`, 2026-12-11)
 
 - **Item 2 (tick untested)**: pure branches extracted to
   `utils/three/tickDecisions.ts` (swap click, shadow re-bake incl. settle

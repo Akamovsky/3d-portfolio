@@ -1,9 +1,9 @@
 import { ref, type Ref } from 'vue'
 import { DEFAULT_VIEWPORT } from '~/config/three'
 
-export type RendererStatus = 'idle' | 'ready' | 'error'
+type RendererStatus = 'idle' | 'ready' | 'error'
 
-export interface ViewportSize {
+interface ViewportSize {
   width: number
   height: number
 }

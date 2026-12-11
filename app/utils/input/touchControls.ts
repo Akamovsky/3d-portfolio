@@ -9,7 +9,7 @@ import { clampPixelRatio } from '~/utils/three/math'
  * the shaped axes into the shared move command.
  */
 
-export interface JoystickVector {
+interface JoystickVector {
   /** Analog strafe: -1 (left) .. 1 (right). */
   axisX: number
   /** Analog forward: -1 (backward) .. 1 (forward). */
