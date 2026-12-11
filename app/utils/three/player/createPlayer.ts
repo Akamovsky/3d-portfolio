@@ -54,7 +54,9 @@ export function createPlayer(camera: THREE.PerspectiveCamera, world: CollisionWo
       const stepIndex = Math.floor(bobPhase / Math.PI)
       if (stepIndex !== lastStepIndex) {
         lastStepIndex = stepIndex
-        playFootstep(stepIndex % 2 === 0)
+        // Walk ~1.0, sprint ~1.3: footsteps get louder/brighter with speed.
+        const intensity = Math.min(1.3, Math.max(0.75, 0.75 + speedRatio * 0.25))
+        playFootstep(stepIndex % 2 === 0, intensity)
       }
 
       // Vertical bob: reaches lowest point (-vertAmp) exactly at bobPhase = k * π (when foot plants),

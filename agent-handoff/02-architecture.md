@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio, brightness slider, unified HudTag prompts, footstep audibility).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio, brightness slider, unified HudTag prompts, sampled footsteps).
 
 ## Entry chain
 
@@ -297,6 +297,12 @@ and must never pay a synchronous re-upload in front of the player.
   up-fade λ=4.5 (lockstep with the swing), down-fade λ=16 with a snap below
   0.02. The faster down-fade kills the light-leak tail through the door's
   2 cm sliver that used to wash the corridor for ~1 s after the leaf shut.
+- `sfx.ts` footsteps are SAMPLED first: five CC0 wood-step recordings
+  (`public/sounds/footsteps/`, Kenney Impact Sounds, trimmed + globally
+  level-matched) picked at random with a never-repeat-the-same rule and
+  rate jitter; sprint weight comes from `intensity` (createPlayer plays
+  steps at ~1.0 walking / ~1.3 sprinting). The procedural broadband
+  synth remains as the pre-load/failure fallback.
 - `createNeon`: two arrow signs with faint red glow lights; neonState store.
 - `createStarfield`, `createPictureFrames`: corridor dressing.
 - `createComposer`: bloom pass + tone mapping; `renderer.info` only shows the

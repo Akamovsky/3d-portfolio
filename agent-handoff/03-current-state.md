@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, footstep audibility).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: footstep audibility on small speakers — mid-band sole-slap layer (640/760 Hz bandpass noise) + louder/wider friction noise; all-sub-150Hz step was inaudible on phone/laptop speakers |
+| *(this commit)* | fix: sampled footsteps (Kenney CC0 wood steps in public/sounds/footsteps, random no-repeat pick, sprint rate/gain) with procedural synth as fallback — user-approved natural redesign after the bandpass version read as hammering |
+| `554a066` | fix: footstep audibility on small speakers — mid-band sole-slap layer (640/760 Hz bandpass noise) + louder/wider friction noise; all-sub-150Hz step was inaudible on phone/laptop speakers |
 | `5c6687e` | fix: unified HudTag shell for all HUD prompts (identical pill shape/size/slot; small + bottom-edge on touch, desktop bottom-8% unchanged) + auto-fullscreen attempt on rotate back to landscape |
 | `7483b97` | fix: tiny top-left brightness slider on touch (setFlashlightBrightness, flashlight-in-hand only) + prompts name the live ACT label via shared useActLabel (Tap PICK UP/PUT BACK/VIEW/VISIT, never generic Tap ACT) |
 | `82d3c83` | fix: touch render pixel ratio cap 2 (resolvePixelRatio: desktop 1x, touch min(dpr,2), re-applied on resize) — 1x framebuffer upscaled to DPR 2–3 phones was unreadable blur |
@@ -54,7 +55,7 @@ Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscree
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **282 passing / 34 files**, 0 failures.
+- `npm test`: **285 passing / 34 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **49 pre-existing errors** (unchanged by f1dc183;
   `npm run build` does not typecheck, so these don't block builds):
@@ -196,6 +197,17 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   real graph: bandpass layer in 300–2000 Hz with L/R difference, low
   thump layers retained). Browser walk on :3000 moved with zero
   console/page errors.
+
+- **Sampled footsteps (this commit)**: user-approved replacement of the
+  procedural step (bandpass version read as hammering). Five Kenney CC0
+  wood recordings (trimmed, one global gain, mono 22050 Hz) in
+  `public/sounds/footsteps/` load lazily via `decodeAudioData`; playback
+  picks randomly with a never-repeat rule + rate jitter, sprint steps
+  rate/gain up via the existing intensity. Procedural synth kept as
+  pre-load/failure fallback. Verified: 285 tests (sampled-path tests
+  pin random no-repeat picking + sprint gain over the fake graph),
+  build green, typecheck at the 49 baseline, samples serve 200
+  `audio/wav` on :3000, browser walk clean.
 
 ## Known limitations / not done
 

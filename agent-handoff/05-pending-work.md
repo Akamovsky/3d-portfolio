@@ -5,9 +5,34 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, footstep audibility).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
 
-## DONE — footstep audibility on small speakers (this commit, 2026-12-11)
+## DONE — sampled footsteps (real CC0 recordings) (this commit, 2026-12-11)
+
+- **User feedback**: the procedural redesign (bandpass sole layer) still
+  sounded like hammering. User approved replacing the sound entirely
+  (web research/copying explicitly allowed) and committing once it
+  sounded like actual human steps, walk and sprint alike.
+- **Fix**: five real wood-footstep recordings from Kenney's Impact
+  Sounds pack (CC0), decoded/trimmed/level-matched as mono 22050 Hz
+  wavs in `public/sounds/footsteps/` (license note alongside). The
+  engine lazy-loads them via `decodeAudioData` on first context
+  creation; playback picks randomly with a never-repeat-the-same rule,
+  rate jitter, and sprint rate/gain lift via the existing intensity
+  (createPlayer: ~1.0 walk / ~1.3 sprint). The previous procedural
+  synth (broadband redesign from the uncommitted round) remains only
+  as the pre-load/failure fallback, so steps work before/without the
+  samples. Supersedes the `554a066` bandpass design, which stays in
+  history as the fallback's predecessor.
+- **Verification**: 285/285 tests / 34 files (+2 sampled-path tests over
+  the fake graph: random no-repeat picking from injected buffers,
+  sprint gain > walking gain; fallback spectrum tests retained),
+  build green, typecheck at the 49 baseline (one new indexed-access
+  error found and fixed in-gate). Samples serve `200 audio/wav` on
+  :3000; browser touch walk clean, zero console errors. Final
+  listen/approval was the user's on-device check before this commit.
+
+## DONE — footstep audibility on small speakers (commit `554a066`, 2026-12-11)
 
 - **User report**: footsteps don't reach the ear at all (on the phone).
   Root cause was spectral, not routing: every footstep layer sat below

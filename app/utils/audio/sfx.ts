@@ -13,6 +13,36 @@ let audioCtx: AudioContext | null = null
 let masterGain: GainNode | null = null
 let noiseBuffer: AudioBuffer | null = null
 
+// Real-recorded footstep samples (public/sounds/footsteps/, CC0 Kenney
+// wood steps). Loaded lazily on first audio-context creation; until (or
+// unless) they decode, playFootstep falls back to the procedural synth.
+let footstepBuffers: AudioBuffer[] = []
+let footstepLoadAttempted = false
+let lastFootstepIndex = -1
+const FOOTSTEP_FILES = ['step-01.wav', 'step-02.wav', 'step-03.wav', 'step-04.wav', 'step-05.wav']
+
+export function setFootstepSamples(buffers: AudioBuffer[]): void {
+  footstepBuffers = buffers
+}
+
+function loadFootstepSamples(ctx: AudioContext): void {
+  if (footstepLoadAttempted || typeof fetch !== 'function') return
+  footstepLoadAttempted = true
+  Promise.all(
+    FOOTSTEP_FILES.map(async (file) => {
+      const response = await fetch(`/sounds/footsteps/${file}`)
+      if (!response.ok) throw new Error(`footstep sample ${file}: ${response.status}`)
+      return ctx.decodeAudioData(await response.arrayBuffer())
+    })
+  )
+    .then((buffers) => {
+      footstepBuffers = buffers
+    })
+    .catch(() => {
+      footstepBuffers = []
+    })
+}
+
 const MUTE_STORAGE_KEY = 'portfolio:muted'
 let muted = false
 
@@ -72,6 +102,8 @@ function getAudioContext(): AudioContext | null {
       for (let i = 0; i < sampleRate; i++) {
         data[i] = Math.random() * 2 - 1
       }
+
+      loadFootstepSamples(audioCtx)
     }
   }
 
@@ -103,112 +135,115 @@ export function resumeAudio(): void {
 }
 
 /**
- * Indoor footstep sound: low heel thump + sub body (headphones/desktop
- * speakers) AND a mid-band sole slap (bandpass noise, ~650-760 Hz).
- * The mid layer is load-bearing, not decoration: phone/laptop speakers
- * reproduce almost nothing below ~150 Hz, so an all-sub-bass step is
- * literally inaudible on a phone even though the graph is running.
+ * Footstep: real recorded steps (Kenney CC0 wood samples, randomly
+ * picked, never the same twice in a row, rate-jittered) whenever they
+ * have loaded; before that (or if decoding fails) a procedural fallback
+ * — soft low body thump + broadband sole noise burst + friction tail,
+ * with per-step random offset/rate/filter jitter so no two steps play
+ * the same waveform. `intensity` (~1 walking, ~1.3 sprinting, driven by
+ * actual speed in createPlayer) scales loudness (and fallback brightness).
  */
-export function playFootstep(isLeft = true): void {
+export function playFootstep(isLeft = true, intensity = 1): void {
   const ctx = getAudioContext()
   if (!ctx || !masterGain || !noiseBuffer) return
 
   const now = ctx.currentTime
+  const level = Number.isFinite(intensity) ? Math.min(1.3, Math.max(0.7, intensity)) : 1
+  const jitter = (): number => 1 + (Math.random() * 2 - 1) * 0.12
 
-  // Natural pitch and resonance difference between left and right feet
-  const baseFreq = isLeft ? 74 : 80
-  const endFreq = isLeft ? 38 : 42
-  const bodyResonance = isLeft ? 184 : 200
+  // Sampled steps: random recording, never the same one twice in a row,
+  // slight rate jitter; sprint steps play a touch faster and louder.
+  if (footstepBuffers.length > 0) {
+    let index = Math.floor(Math.random() * footstepBuffers.length)
+    if (footstepBuffers.length > 1) {
+      while (index === lastFootstepIndex) {
+        index = Math.floor(Math.random() * footstepBuffers.length)
+      }
+    }
+    lastFootstepIndex = index
+    const buffer = footstepBuffers[index]
+    if (!buffer) return
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.playbackRate.value = (0.94 + Math.random() * 0.12) * (level > 1.15 ? 1.08 : 1)
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.9 * level, now)
+    src.connect(gain)
+    gain.connect(masterGain)
+    src.start(now)
+    return
+  }
 
-  // 1. Warm floor cavity impact / heel strike
-  const thumpOsc = ctx.createOscillator()
-  const thumpGain = ctx.createGain()
-  const thumpFilter = ctx.createBiquadFilter()
+  // 1. Soft floor body: steady low sine, gentle attack, no pitch knock.
+  const bodyOsc = ctx.createOscillator()
+  const bodyGain = ctx.createGain()
+  const bodyFilter = ctx.createBiquadFilter()
 
-  thumpOsc.type = 'sine'
-  thumpOsc.frequency.setValueAtTime(baseFreq, now)
-  thumpOsc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.16)
+  bodyOsc.type = 'sine'
+  const bodyFreq = (isLeft ? 58 : 64) * jitter()
+  bodyOsc.frequency.setValueAtTime(bodyFreq, now)
+  bodyOsc.frequency.exponentialRampToValueAtTime(bodyFreq * 0.9, now + 0.12)
 
-  // Resonant lowpass creates natural wooden/concrete floor acoustic weight
-  thumpFilter.type = 'lowpass'
-  thumpFilter.frequency.setValueAtTime(bodyResonance, now)
-  thumpFilter.Q.setValueAtTime(2.2, now)
+  bodyFilter.type = 'lowpass'
+  bodyFilter.frequency.setValueAtTime(150, now)
+  bodyFilter.Q.setValueAtTime(0.6, now)
 
-  // Soft 16ms linear attack prevents any sharp digital pop or click
-  thumpGain.gain.setValueAtTime(0.0001, now)
-  thumpGain.gain.linearRampToValueAtTime(0.34, now + 0.016)
-  thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22)
+  bodyGain.gain.setValueAtTime(0.0001, now)
+  bodyGain.gain.linearRampToValueAtTime(0.18 * level, now + 0.012)
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16)
 
-  thumpOsc.connect(thumpFilter)
-  thumpFilter.connect(thumpGain)
-  thumpGain.connect(masterGain)
-  thumpOsc.start(now)
-  thumpOsc.stop(now + 0.24)
+  bodyOsc.connect(bodyFilter)
+  bodyFilter.connect(bodyGain)
+  bodyGain.connect(masterGain)
+  bodyOsc.start(now)
+  bodyOsc.stop(now + 0.18)
 
-  // 2. Deep sub-bass floorboard absorption
-  const subOsc = ctx.createOscillator()
-  const subGain = ctx.createGain()
-  const subFilter = ctx.createBiquadFilter()
+  // 2. Broadband sole contact: filtered noise burst (random slice of the
+  // shared noise buffer at a random rate — never the same segment twice).
+  const sole = ctx.createBufferSource()
+  sole.buffer = noiseBuffer
+  sole.playbackRate.value = (0.92 + Math.random() * 0.16) * (isLeft ? 0.98 : 1.02)
 
-  subOsc.type = 'sine'
-  subOsc.frequency.setValueAtTime(isLeft ? 50 : 54, now)
-  subOsc.frequency.exponentialRampToValueAtTime(26, now + 0.14)
+  const soleFilter = ctx.createBiquadFilter()
+  soleFilter.type = 'lowpass'
+  soleFilter.frequency.setValueAtTime(
+    (isLeft ? 950 : 1050) * jitter() * (0.85 + 0.15 * level),
+    now
+  )
+  soleFilter.Q.setValueAtTime(0.5, now)
 
-  subFilter.type = 'lowpass'
-  subFilter.frequency.setValueAtTime(70, now)
+  const soleGain = ctx.createGain()
+  soleGain.gain.setValueAtTime(0.0001, now)
+  soleGain.gain.linearRampToValueAtTime(0.3 * level, now + 0.008)
+  soleGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13)
 
-  subGain.gain.setValueAtTime(0.0001, now)
-  subGain.gain.linearRampToValueAtTime(0.1, now + 0.02)
-  subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+  sole.connect(soleFilter)
+  soleFilter.connect(soleGain)
+  soleGain.connect(masterGain)
+  sole.start(now, Math.random() * 0.7)
+  sole.stop(now + 0.15)
 
-  subOsc.connect(subFilter)
-  subFilter.connect(subGain)
-  subGain.connect(masterGain)
-  subOsc.start(now)
-  subOsc.stop(now + 0.2)
+  // 3. Quiet friction tail: darker, slower noise trailing the impact.
+  const tailStart = now + 0.01
+  const tail = ctx.createBufferSource()
+  tail.buffer = noiseBuffer
+  tail.playbackRate.value = 0.75 + Math.random() * 0.1
 
-  // 3. Muffled sole contact (warm, low-filtered friction with smooth 18ms onset)
-  const noiseSource = ctx.createBufferSource()
-  noiseSource.buffer = noiseBuffer
+  const tailFilter = ctx.createBiquadFilter()
+  tailFilter.type = 'lowpass'
+  tailFilter.frequency.setValueAtTime(420 * jitter(), tailStart)
+  tailFilter.Q.setValueAtTime(0.5, tailStart)
 
-  const noiseFilter = ctx.createBiquadFilter()
-  noiseFilter.type = 'lowpass'
-  noiseFilter.frequency.setValueAtTime(isLeft ? 320 : 360, now)
-  noiseFilter.Q.setValueAtTime(0.8, now)
+  const tailGain = ctx.createGain()
+  tailGain.gain.setValueAtTime(0.0001, tailStart)
+  tailGain.gain.linearRampToValueAtTime(0.07 * level, tailStart + 0.02)
+  tailGain.gain.exponentialRampToValueAtTime(0.0001, tailStart + 0.2)
 
-  const noiseGain = ctx.createGain()
-  noiseGain.gain.setValueAtTime(0.0001, now)
-  noiseGain.gain.linearRampToValueAtTime(0.1, now + 0.018)
-  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1)
-
-  noiseSource.connect(noiseFilter)
-  noiseFilter.connect(noiseGain)
-  noiseGain.connect(masterGain)
-  noiseSource.start(now)
-  noiseSource.stop(now + 0.11)
-
-  // 4. Mid-band sole slap — the layer small speakers actually reproduce.
-  // Bandpassed noise struck with a 4ms attack: contact transient without
-  // a digital click. Left/right centers differ like the thump pitches.
-  const slapSource = ctx.createBufferSource()
-  slapSource.buffer = noiseBuffer
-  slapSource.playbackRate.value = isLeft ? 0.95 : 1.05
-
-  const slapFilter = ctx.createBiquadFilter()
-  slapFilter.type = 'bandpass'
-  slapFilter.frequency.setValueAtTime(isLeft ? 640 : 760, now)
-  slapFilter.Q.setValueAtTime(1.1, now)
-
-  const slapGain = ctx.createGain()
-  slapGain.gain.setValueAtTime(0.0001, now)
-  slapGain.gain.linearRampToValueAtTime(0.22, now + 0.004)
-  slapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09)
-
-  slapSource.connect(slapFilter)
-  slapFilter.connect(slapGain)
-  slapGain.connect(masterGain)
-  slapSource.start(now)
-  slapSource.stop(now + 0.1)
+  tail.connect(tailFilter)
+  tailFilter.connect(tailGain)
+  tailGain.connect(masterGain)
+  tail.start(tailStart, Math.random() * 0.7)
+  tail.stop(tailStart + 0.22)
 }
 
 /**
