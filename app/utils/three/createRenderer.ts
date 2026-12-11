@@ -56,6 +56,10 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   )
   renderer.setPixelRatio(pixelRatio)
   renderer.setSize(canvas.clientWidth || 1, canvas.clientHeight || 1)
+  // The composer renders several passes per frame; with autoReset on,
+  // renderer.info would only ever describe the final pass. The tick
+  // resets it manually once per frame (see useThreeScene.tick).
+  renderer.info.autoReset = false
 
   renderer.shadowMap.enabled = rendererConfig.shadowsEnabled
   renderer.shadowMap.type = resolveShadowMapType(rendererConfig.shadowMapType)

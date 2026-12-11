@@ -4,7 +4,7 @@
 > that affect it (new systems, changed wiring, new conventions, renamed files).
 > Update the "Last verified" line in the same commit as the change. See README.md.
 
-Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio, brightness slider, unified HudTag prompts, sampled footsteps, typecheck zeroed).
+Last verified: 2026-12-11 (touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio, brightness slider, unified HudTag prompts, sampled footsteps, typecheck zeroed, tick helpers/reader/bake/info fixes).
 
 ## Entry chain
 
@@ -39,6 +39,11 @@ Per frame, roughly in order:
    (`window.open(url, '_blank', 'noopener,noreferrer')`).
 7. Composer render (bloom on emissives, then tone-map to sRGB).
 
+Pure tick branches live in `utils/three/tickDecisions.ts` (swap click,
+shadow re-bake, window zone, gallery trigger) with truth-table tests in
+`tests/unit/scene/tickDecisions.test.ts`; the tick calls them inline —
+keep it that way instead of re-inlining the logic.
+
 **Convention that causes silent bugs:** rig-level unit tests drive rigs
 directly and hand-mimic the tick; they do NOT catch missing call sites in
 `useThreeScene.tick`. When a feature "tests green but does nothing in app",
@@ -53,9 +58,9 @@ to save per-frame matrix work, and streams/dedupes where possible.
 
 **Anything that MOVES must set `userData.dynamic = true`** or the bake freezes
 it. Current compliers: hall-door pivot, TV cart, paper, crate groups.
-Caveat: the bake skips the flagged object but STILL freezes its CHILDREN —
-child raycast matrices lag a lifted group by the lift height (currently 6 cm;
-acceptable today, see on-hold item 5 in doc 05).
+Caveat: the bake skips the flagged object but STILL freezes its CHILDREN
+unless they carry the flag too — crate meshes (body/lid/posts/plate/label)
+now do, so their raycast matrices track the 6 cm hover lift.
 
 **Shadow-map policy (same trap, different mechanism):** the bright-room lamp
 is a point light with a CUBE shadow map and `shadow.autoUpdate = false` (baked

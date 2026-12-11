@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useBoxReader, closeBoxReader } from '~/stores/boxReader'
+import { useBoxReader } from '~/stores/boxReader'
 import { projectsConfig } from '~/config/content/projects.config'
 import { useTouchMode } from '~/composables/useTouchMode'
 
 /**
  * Laser-pointer crate reader panel: opens when the player clicks a targeted
  * crate, showing the archive contents. Pointer lock is KEPT while open —
- * E or another click closes the panel and returns to the walkthrough. (The
- * close button is only reachable after Esc releases the lock.)
- * On touch there is NO panel button: ACT (labelled CLOSE) is the single
- * closer, so the two never duplicate the same action.
+ * E or another click (desktop) / the ACT button labelled CLOSE (touch)
+ * closes the panel. There is deliberately NO in-panel button on any
+ * platform: while pointer-locked it was unreachable on desktop, and on
+ * touch it duplicated ACT — one closer per platform, named by the hint.
  */
 const { open } = useBoxReader()
 const { touchOnly } = useTouchMode()
@@ -33,9 +33,9 @@ const content = computed(() => {
       <ul>
         <li v-for="line in content.lines" :key="line">{{ line }}</li>
       </ul>
-      <button v-if="!touchOnly" type="button" class="close" @click="closeBoxReader()">
-        {{ touchOnly ? 'Put it back' : 'Put it back (E)' }}
-      </button>
+      <p class="hint">
+        {{ touchOnly ? 'Tap CLOSE to put it back' : 'Press E or click to put it back' }}
+      </p>
     </article>
   </div>
 </template>
@@ -87,24 +87,16 @@ li {
   line-height: 1.55;
 }
 
-.close {
-  display: block;
-  width: 100%;
-  margin-top: 0.35rem;
+.hint {
+  margin: 0.35rem 0 0;
   padding: 0.45rem 0.8rem;
   background: #1a1916;
   color: #c9c4b8;
   border: 1px solid #34302a;
   border-radius: 3px;
-  font: inherit;
   font-size: 0.86rem;
   letter-spacing: 0.08em;
-  cursor: pointer;
-}
-
-.close:hover {
-  border-color: var(--accent);
-  color: #efe9da;
+  text-align: center;
 }
 
 /* Touch: center the panel (the bottom slot collides with the joystick /
@@ -122,7 +114,7 @@ li {
   .panel {
     max-height: 80dvh;
   }
-  .close {
+  .hint {
     padding: 0.7rem 0.8rem;
   }
 }

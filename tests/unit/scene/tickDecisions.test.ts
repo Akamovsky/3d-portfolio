@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest'
+import {
+  isInWindowZone,
+  shadowRebakeNow,
+  shouldActivateGallery,
+  shouldPlaySwapClick
+} from '~/utils/three/tickDecisions'
+
+/**
+ * The tick's pure branches, extracted so they are tested directly
+ * (the tick itself needs a live WebGL scene jsdom cannot provide).
+ */
+describe('tick decisions', () => {
+  it('plays the swap click only when the boundary disagrees with the rig', () => {
+    expect(shouldPlaySwapClick(true, false)).toBe(true)
+    expect(shouldPlaySwapClick(false, true)).toBe(true)
+    expect(shouldPlaySwapClick(true, true)).toBe(false)
+    expect(shouldPlaySwapClick(false, false)).toBe(false)
+  })
+
+  it('re-bakes every moving frame plus one settle frame, never idle', () => {
+    // Idle stays idle.
+    expect(shadowRebakeNow(false, false, false, false)).toBe(false)
+    // Motion in progress (either caster).
+    expect(shadowRebakeNow(true, false, false, false)).toBe(true)
+    expect(shadowRebakeNow(false, true, false, false)).toBe(true)
+    // Settle edges: previous frame moved, this frame stopped.
+    expect(shadowRebakeNow(false, false, true, false)).toBe(true)
+    expect(shadowRebakeNow(false, false, false, true)).toBe(true)
+    // Still moving after moving (no settle yet, but motion covers it).
+    expect(shadowRebakeNow(false, true, true, false)).toBe(true)
+  })
+
+  it('window zone bounds are inclusive on both ends', () => {
+    // Layout convention: zoneStartX > zoneEndX (corridor runs toward -x).
+    expect(isInWindowZone(0, 0, -10)).toBe(true)
+    expect(isInWindowZone(-10, 0, -10)).toBe(true)
+    expect(isInWindowZone(-5, 0, -10)).toBe(true)
+    expect(isInWindowZone(0.5, 0, -10)).toBe(false)
+    expect(isInWindowZone(-10.5, 0, -10)).toBe(false)
+  })
+
+  it('gallery phase needs an active arrow and reaching the bend', () => {
+    expect(shouldActivateGallery('on', -0.4)).toBe(true)
+    expect(shouldActivateGallery('activating', -2)).toBe(true)
+    expect(shouldActivateGallery('on', -0.39)).toBe(false)
+    expect(shouldActivateGallery('off', -2)).toBe(false)
+  })
+})

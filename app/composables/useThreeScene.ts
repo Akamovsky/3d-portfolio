@@ -6,6 +6,12 @@ import { createRenderer, resizeRenderer } from '~/utils/three/createRenderer'
 import { createComposer, type PostProcessingRig } from '~/utils/three/createComposer'
 import { setRendererStatus, setViewport, setPixelRatio, setFps } from '~/stores/rendererState'
 import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
+import {
+  isInWindowZone,
+  shadowRebakeNow,
+  shouldActivateGallery,
+  shouldPlaySwapClick
+} from '~/utils/three/tickDecisions'
 import { createStageEnvironment, type StageEnvironment } from '~/utils/three/objects/createStageEnvironment'
 import { createLights, addLightsToScene, type SceneLights } from '~/utils/three/createLights'
 import { createPlayer, type Player } from '~/utils/three/player/createPlayer'
@@ -101,16 +107,15 @@ export function useThreeScene() {
   function updateRoomShadow(doorSwinging: boolean, cratesAnimating: boolean): void {
     const ctx = instance.value
     if (!ctx) return
-    const request = (): void => ctx.environment.room.requestShadowUpdate()
-    const moving = doorSwinging || cratesAnimating
-    // EVERY frame while a caster moves. The old 15 Hz throttle re-baked the
-    // cube only ~7 times per swing: the leaf's self-shadow alternated between
-    // stale and fresh poses, which read as hatched/striped shimmer across the
-    // door for the duration of the swing. This only runs the ~0.5 s a swing or
-    // lift lasts; idle frames still bake nothing.
-    if (moving) request()
-    if (doorSwingPrev && !doorSwinging) request()
-    if (cratesPrev && !cratesAnimating) request()
+    // EVERY frame while a caster moves (see shadowRebakeNow). The old
+    // 15 Hz throttle re-baked the cube only ~7 times per swing: the leaf's
+    // self-shadow alternated between stale and fresh poses, which read as
+    // hatched/striped shimmer across the door for the duration of the
+    // swing. This only runs the ~0.5 s a swing or lift lasts; idle frames
+    // bake nothing.
+    if (shadowRebakeNow(doorSwinging, cratesAnimating, doorSwingPrev, cratesPrev)) {
+      ctx.environment.room.requestShadowUpdate()
+    }
     doorSwingPrev = doorSwinging
     cratesPrev = cratesAnimating
   }
@@ -168,10 +173,8 @@ export function useThreeScene() {
     setPaperInteractable(inRange)
 
     // Gallery phase trigger: only after paper has been returned (arrow 1 is active/on)
-    if (neonStore.arrow1.value === 'on' || neonStore.arrow1.value === 'activating') {
-      if (ctx.player.body.z <= -0.4) {
-        activateGalleryPhase()
-      }
+    if (shouldActivateGallery(neonStore.arrow1.value, ctx.player.body.z)) {
+      activateGalleryPhase()
     }
 
     ctx.environment.paper.update(paperStore.paper.value, dt)
@@ -193,7 +196,7 @@ export function useThreeScene() {
     // the laser first, then stages the flashlight's re-mount. The two devices
     // are never in the hand at the same time.
     const insideRoom = ctx.player.body.x < ctx.environment.room.roomEnterX
-    if (insideRoom !== ctx.laser.equipped) playFlashlightClick(insideRoom)
+    if (shouldPlaySwapClick(insideRoom, ctx.laser.equipped)) playFlashlightClick(insideRoom)
     if (insideRoom) {
       ctx.flashlight.unmount()
       ctx.laser.setEquipped(true)
@@ -228,13 +231,18 @@ export function useThreeScene() {
 
     // The flashlight is dead inside the window gallery and returns to its
     // previous state the moment the player exits — backward or forward.
-    const inWindowZone =
-      ctx.player.body.x <= ctx.environment.windows.layout.zoneStartX &&
-      ctx.player.body.x >= ctx.environment.windows.layout.zoneEndX
+    const inWindowZone = isInWindowZone(
+      ctx.player.body.x,
+      ctx.environment.windows.layout.zoneStartX,
+      ctx.environment.windows.layout.zoneEndX
+    )
     if (isWindowZoneLock() !== inWindowZone) setWindowZoneLock(inWindowZone)
 
     // Linear-lighting pipeline: composer renders the scene in linear space,
     // blooms emissive surfaces (flashlight lens), then tone-maps to sRGB.
+    // Manual info reset (autoReset=false at creation) so renderer.info
+    // accumulates every pass of this frame instead of only the last one.
+    ctx.renderer.info.reset()
     ctx.post.composer.render(dt)
     animationFrameId = requestAnimationFrame(tick)
   }

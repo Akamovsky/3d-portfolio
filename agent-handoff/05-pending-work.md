@@ -5,9 +5,37 @@
 > and keep statuses honest. Any agent finishing an item MUST update this file
 > in the same commit. See README.md.
 
-Last verified: 2026-12-11 (typecheck debt zeroed; touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
+Last verified: 2026-12-11 (on-hold items 2–6 fixed; typecheck debt zeroed; touch walk/sprint split, sampled footsteps).
 
-## DONE — typecheck debt zeroed (49 → 0 errors) (this commit, 2026-12-11)
+## DONE — on-hold items 2–6 (tick helpers, placeholders, reader UX, bake children, renderer.info) (this commit, 2026-12-11)
+
+- **Item 2 (tick untested)**: pure branches extracted to
+  `utils/three/tickDecisions.ts` (swap click, shadow re-bake incl. settle
+  edges, window zone, gallery trigger) + truth-table tests
+  (`tests/unit/scene/tickDecisions.test.ts`); tick calls them inline —
+  single grep-verifiable call sites, no behavior change.
+- **Item 3 (placeholder tests)**: both `void beam` stubs in
+  `laserRoom.test.ts` replaced with real assertions — unequipped: all
+  beam-group meshes + dot invisible; equipped: both beam layers visible
+  with scale.z spanning the tip→hit distance and the dot parked at the
+  aim point.
+- **Item 4 (reader UX)**: in-panel close button dropped on desktop too
+  (it was unreachable under pointer lock; touch already closed via ACT).
+  One closer per platform, named by the panel hint: "Press E or click…"
+  / "Tap CLOSE…". The earlier empty-space-click fallthrough fix stands.
+- **Item 5 (bake freezes crate children)**: every crate child mesh
+  (body/lid/posts/plate/label) now carries `userData.dynamic = true`
+  alongside the group, so the bake cannot freeze their matrices behind
+  the hover lift. Pinned in laserRoom tests (group + children flagged).
+- **Item 6 (renderer.info)**: `autoReset=false` at renderer creation +
+  one manual `info.reset()` per tick before the composer renders, so
+  stats accumulate across all passes instead of only the final one.
+- **Verification**: targeted suites green (tickDecisions/laserRoom/
+  crateHover/sceneSetup/composer/controls, 44 tests), build green,
+  typecheck still 0. Full-suite count and browser spot-checks land
+  with the cleanup phase that follows.
+
+## DONE — typecheck debt zeroed (49 → 0 errors) (commit `790b9d4`, 2026-12-11)
 
 - **On-hold item 1 closed**: `npx nuxi typecheck` is now clean.
   - 9 × `process` refs (test-env detection in createDesk/flashlight/
@@ -445,23 +473,25 @@ commands.
 1. **Typecheck debt — DONE (this commit)**: was 49 errors (29 createWindows
    strict-indexed-access, 9 `process` refs, 11 possibly-undefined); now
    `npx nuxi typecheck` is clean (0 errors). Details in DONE above.
-2. **tick() untested**: rig tests hand-mimic the tick; missing call sites slip
-   through (caused the dd71bbb bug class). Recommended: Playwright smoke test
-   (diagnostics hook already exists) or extract pure tick helpers.
-3. **Placeholder tests**: tests/unit/spatial/laserRoom.test.ts still has
-   `void beam` no-assertion placeholders (the old body-emissive test was
-   replaced in f1dc183) — remove or strengthen.
-4. **Reader UX**: empty-space click fallthrough — FIXED (flashlight toggle
-   now gated while the laser is equipped; see DONE above). Remaining: the
-   reader's close button is unreachable while pointer-locked — the panel
-   closes with E or another click instead; decide whether to surface the
-   cursor or drop the button. (On touch the close button IS reachable and
-   ACT closes the panel too — done; the desktop pointer-lock decision
-   remains on hold.)
-5. **Bake freezes crate CHILD meshes**: raycast matrices lag the visual by the
-   6 cm lift. Acceptable today; if lift grows, flag children dynamic too.
-6. **renderer.info.autoReset**: composer makes info show only the final pass
-   (calls=1). Set autoReset=false + manual reset per frame for real stats.
+2. **tick() untested — DONE (pure-helper path)**: swap-click, shadow
+   re-bake, window-zone and gallery decisions extracted to
+   `utils/three/tickDecisions.ts` with truth-table tests; the tick calls
+   them inline (grep-verifiable single call sites). A full Playwright
+   e2e remains available via the diagnostics hook if ever wanted.
+3. **Placeholder tests — DONE**: both `void beam` stubs in laserRoom.test.ts
+   replaced with real beam/dot assertions (visibility, scale span, dot
+   position).
+4. **Reader UX — DONE**: empty-space click fallthrough FIXED earlier
+   (flashlight toggle gated while the laser is equipped). The unreachable
+   desktop close button is now DROPPED on every platform: one closer per
+   platform (E/click desktop, ACT-labelled CLOSE touch), named by the
+   panel hint.
+5. **Bake freezes crate CHILD meshes — DONE**: every crate child mesh now
+   carries `userData.dynamic = true` with the group, so raycast matrices
+   track the hover lift.
+6. **renderer.info.autoReset — DONE**: `autoReset=false` at creation +
+   manual `info.reset()` once per tick before the composer renders, so
+   stats cover all passes.
 
 ## User preferences & working style (observe these)
 

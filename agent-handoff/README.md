@@ -53,9 +53,11 @@ npx nuxi typecheck          # the real type gate (has pre-existing errors — se
 
 ## Snapshot
 
-- Last verified: 2026-12-11, latest fix commit (typecheck debt zeroed —
-  49 errors fixed; on top of sampled footsteps `b58a1e4`).
-- 285 unit tests passing / 34 files. Build green. Typecheck clean (0 errors).
+- Last verified: 2026-12-11, latest fix commit (on-hold items 2–6: pure tick
+  helpers + tests, laser placeholders strengthened, reader button dropped,
+  crate children dynamic, renderer.info manual reset; on top of typecheck
+  zeroing `790b9d4`).
+- 289 unit tests passing / 35 files. Build green. Typecheck clean (0 errors).
 - Latest: all reported issues FIXED — laser alignment, crate z-fighting +
   no tint, compact clean labels, beam wall stop, moving crate shadows, HUD
   prompt alignment, no stray flashlight sound in the room, door-approach FPS

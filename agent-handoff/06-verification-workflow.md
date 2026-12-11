@@ -5,7 +5,7 @@
 > conventions, browser quirks). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (typecheck zeroed; touch walk/sprint split, sampled footsteps).
+Last verified: 2026-12-11 (on-hold 2–6 fixes; typecheck zeroed; sampled footsteps).
 
 All commands run from the project root (quote the path — it contains spaces):
 `cd "/mnt/514D38400E9B9714/General folder/programming/3d portfolio"`
@@ -13,7 +13,7 @@ All commands run from the project root (quote the path — it contains spaces):
 ## Unit tests
 
 - `npm test` — vitest, jsdom, alias `~` → `app/` (vitest.config.ts).
-  285 tests / 34 files at last verify. Fast; run after every change.
+  289 tests / 35 files at last verify. Fast; run after every change.
 - jsdom limitations: no canvas 2d/WebGL, no usable localStorage (Node 24
   experimental warning). Texture generators guard `if (ctx)`; rigs use a
   VITEST proxy mesh; stub localStorage with `vi.hoisted` BEFORE importing

@@ -21,6 +21,10 @@ describe('room archive boxes', () => {
     expect(rig.boxes).toHaveLength(projectsConfig.length)
     rig.boxes.forEach((crate, i) => {
       expect(crate.mesh.userData.boxIndex).toBe(i)
+      // Bake contract: the group AND every child mesh are dynamic, so the
+      // stage bake cannot freeze a child's matrixWorld behind the lift.
+      expect(crate.group.userData.dynamic).toBe(true)
+      expect(crate.group.children.every((c) => c.userData.dynamic === true)).toBe(true)
       // The crates are group-wrapped (hover lift) — read the group placement.
       const p = crate.group.position
       expect(p.x).toBeGreaterThan(layout.xWest)
@@ -112,8 +116,14 @@ describe('laser pointer', () => {
     rig.setEquipped(false)
     for (let i = 0; i < 60; i++) rig.update(0.016, camera, [crate, wall])
     expect(rig.group.getObjectByName('laser-pointer') !== null).toBe(true)
-    const beam = rig.group.children.find((c) => (c as THREE.Mesh).isMesh && c.type === 'Mesh') // placeholder
-    void beam
+    // Beam core + halo meshes and the impact dot all stay hidden while
+    // unequipped (the rig's frame update forces them off below 60% equip).
+    const beamMeshes = rig.beamGroup.children.filter((c) => (c as THREE.Mesh).isMesh)
+    expect(beamMeshes.length).toBeGreaterThan(0)
+    expect(beamMeshes.every((m) => !m.visible)).toBe(true)
+    const dots = rig.beamGroup.children.filter((c) => (c as THREE.Sprite).isSprite)
+    expect(dots.length).toBeGreaterThan(0)
+    expect(dots.every((d) => !d.visible)).toBe(true)
     rig.dispose()
   })
 
@@ -124,9 +134,22 @@ describe('laser pointer', () => {
     const aim = rig.update(0.016, camera, [crate])
     expect(aim).not.toBeNull()
     expect(aim!.boxIndex).toBe(3)
-    // Beam stretches from the pointer tip to the crate (~2m).
-    const beam = rig.group.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh
-    void beam
+    // Beam stretches from the pointer tip to the crate (~2m): both layers
+    // visible with scale.z spanning tip->hit, dot parked on the aim point.
+    const beamMeshes = rig.beamGroup.children.filter(
+      (c) => (c as THREE.Mesh).isMesh
+    ) as THREE.Mesh[]
+    expect(beamMeshes.length).toBeGreaterThan(0)
+    expect(beamMeshes.every((m) => m.visible)).toBe(true)
+    for (const m of beamMeshes) {
+      expect(m.scale.z).toBeGreaterThan(1.2)
+      expect(m.scale.z).toBeLessThan(2.2)
+    }
+    const dot = rig.beamGroup.children.find(
+      (c) => (c as THREE.Sprite).isSprite
+    ) as THREE.Sprite
+    expect(dot.visible).toBe(true)
+    expect(dot.position.distanceTo(aim!.point)).toBeLessThan(0.1)
     expect(rig.equipped01).toBe(1)
     rig.dispose()
   })

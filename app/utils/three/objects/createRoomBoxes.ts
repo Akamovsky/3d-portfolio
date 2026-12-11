@@ -244,6 +244,9 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     crateGroup.name = `archive-crate-${i}`
     // The hover lift animates this group's position — exempt it from the
     // stage's static matrix bake (same convention as door pivot / TV cart).
+    // Every child mesh is flagged dynamic too: the bake skips a flagged
+    // node but still freezes its children, whose raycast matrices would
+    // then lag the lifted group.
     crateGroup.userData.dynamic = true
     crateGroup.position.set(rowX, 0, z)
     group.add(crateGroup)
@@ -253,6 +256,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     mesh.castShadow = true
     mesh.receiveShadow = true
     mesh.userData.boxIndex = i
+    mesh.userData.dynamic = true
     crateGroup.add(mesh)
 
     // Overhanging lid, EMBEDDED 1 mm into the body top: a flush lid left its
@@ -265,6 +269,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     // beam stops on the body's top face 3.4 cm inside the lid and reads as
     // passing through the crate.
     lid.userData.boxIndex = i
+    lid.userData.dynamic = true
     crateGroup.add(lid)
     pickTargets.push(lid)
 
@@ -280,6 +285,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
       )
       post.castShadow = false
       post.receiveShadow = true
+      post.userData.dynamic = true
       crateGroup.add(post)
     }
 
@@ -290,6 +296,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     plate.castShadow = false
     plate.receiveShadow = true
     plate.userData.boxIndex = i
+    plate.userData.dynamic = true
     crateGroup.add(plate)
     pickTargets.push(plate)
 
@@ -299,6 +306,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
     label.castShadow = false
     label.receiveShadow = false
     label.userData.boxIndex = i
+    label.userData.dynamic = true
     crateGroup.add(label)
     pickTargets.push(label)
 

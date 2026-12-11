@@ -5,7 +5,7 @@
 > re-measured, not guessed). Update the "Last verified" line in the same
 > commit as the change. See README.md.
 
-Last verified: 2026-12-11 (typecheck debt zeroed 49→0; touch walk/sprint split, minimal touch HUD, fullscreen + auto-fullscreen on rotate, ACT dedup, touch pixel ratio 2x, brightness slider, unified HudTag prompts, sampled footsteps).
+Last verified: 2026-12-11 (on-hold 2–6 fixes; typecheck debt zeroed 49→0; touch walk/sprint split, sampled footsteps).
 
 ## Git
 
@@ -15,7 +15,8 @@ Last verified: 2026-12-11 (typecheck debt zeroed 49→0; touch walk/sprint split
 
 | Commit | Subject |
 |---|---|
-| *(this commit)* | fix: typecheck debt zeroed (49→0 errors): process test-detection → shared isTestEnv (import.meta.env.MODE), createWindows indexed-access guards, explicit sectionBoxes type |
+| *(this commit)* | fix: on-hold items 2–6 — pure tickDecisions helpers + tests, laser placeholder tests strengthened (beam visibility/scale/dot), reader panel button dropped on all platforms (hint names the closer), crate child meshes flagged dynamic for the bake, renderer.info manual per-frame reset (autoReset off) |
+| `790b9d4` | fix: typecheck debt zeroed (49→0 errors): process test-detection → shared isTestEnv (import.meta.env.MODE), createWindows indexed-access guards, explicit sectionBoxes type |
 | `b58a1e4` | fix: sampled footsteps (Kenney CC0 wood steps in public/sounds/footsteps, random no-repeat pick, sprint rate/gain) with procedural synth as fallback — user-approved natural redesign after the bandpass version read as hammering |
 | `554a066` | fix: footstep audibility on small speakers — mid-band sole-slap layer (640/760 Hz bandpass noise) + louder/wider friction noise; all-sub-150Hz step was inaudible on phone/laptop speakers |
 | `5c6687e` | fix: unified HudTag shell for all HUD prompts (identical pill shape/size/slot; small + bottom-edge on touch, desktop bottom-8% unchanged) + auto-fullscreen attempt on rotate back to landscape |
@@ -56,7 +57,7 @@ Last verified: 2026-12-11 (typecheck debt zeroed 49→0; touch walk/sprint split
 
 ## Health metrics (measured at the latest commit)
 
-- `npm test`: **285 passing / 34 files**, 0 failures.
+- `npm test`: **289 passing / 35 files**, 0 failures.
 - `npm run build`: **green** (client ~2.3 s, server ~1.1 s, nitro prerenders `/`).
 - `npx nuxi typecheck`: **0 errors** (debt zeroed this commit — was 49:
   29 createWindows indexed-access, 9 `process` refs now the shared
@@ -205,6 +206,16 @@ Verified end-to-end in the built app (see doc 06 for the recipe):
   pin random no-repeat picking + sprint gain over the fake graph),
   build green, typecheck at the 49 baseline, samples serve 200
   `audio/wav` on :3000, browser walk clean.
+
+- **On-hold items 2–6 (this commit)**: tick decisions extracted to
+  `tickDecisions.ts` + truth-table tests (tick remains thin wiring);
+  laser `void beam` placeholders replaced with beam/dot visibility,
+  scale-span and dot-position assertions; reader panel button dropped
+  on desktop too (hint names E/click vs Tap CLOSE); crate child meshes
+  flagged `dynamic` so raycast matrices track the hover lift;
+  `renderer.info.autoReset=false` with a manual `reset()` per tick so
+  stats cover all composer passes. Targeted suites green (44 tests),
+  build green, typecheck still 0.
 
 ## Known limitations / not done
 
