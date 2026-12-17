@@ -5,6 +5,7 @@ import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useInteractionState } from '~/stores/interactionState'
 import { useDeviceState } from '~/stores/deviceState'
 import { useTvState } from '~/stores/tvState'
+import { enabledSocialLinks, socialLinkUrl } from '~/config/content/socialLinks.config'
 
 /**
  * The touch ACT button's current label, shared by the button itself and
@@ -19,15 +20,19 @@ export function useActLabel(): ComputedRef<string> {
   const { laserEquipped } = useDeviceState()
   const { activeWindow } = useTvState()
 
-  return computed(() =>
-    touchActionLabel({
+  return computed(() => {
+    const hovered = socialHovered.value
+    const socialAvailable =
+      hovered === null ? true : socialLinkUrl(enabledSocialLinks()[hovered]) !== null
+    return touchActionLabel({
       readerOpen: open.value !== null,
       paperHeld: paper.value === 'held',
       paperInteractable: interactable.value,
       tvActive: activeWindow.value !== null,
       boxHovered: boxHovered.value !== null,
-      socialHovered: socialHovered.value !== null,
+      socialHovered: hovered !== null,
+      socialAvailable,
       laserEquipped: laserEquipped.value
     })
-  )
+  })
 }

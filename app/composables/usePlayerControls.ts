@@ -13,7 +13,7 @@ import { tryPickUpPaper, returnPaperToDesk, useInteractionState } from '~/stores
 import { openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
 import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useTvState } from '~/stores/tvState'
-import { enabledSocialLinks } from '~/config/content/socialLinks.config'
+import { enabledSocialLinks, socialLinkUrl } from '~/config/content/socialLinks.config'
 import { activateArrow1 } from '~/stores/neonState'
 import { resumeAudio } from '~/utils/audio/sfx'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
@@ -98,8 +98,8 @@ export function usePlayerControls(
     // (pointerdown on desktop, the ACT button press on touch).
     const social = useSocialLinkState()
     if (social.hovered.value !== null) {
-      const link = enabledSocialLinks()[social.hovered.value]
-      if (link) window.open(link.url, '_blank', 'noopener,noreferrer')
+      const url = socialLinkUrl(enabledSocialLinks()[social.hovered.value])
+      if (url) window.open(url, '_blank', 'noopener,noreferrer')
       return
     }
 

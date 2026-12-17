@@ -156,6 +156,13 @@ describe('touchActionLabel (ACT text harmonized with the HUD prompts)', () => {
   it('crate/social hovers mirror BoxHint/SocialHint wording', () => {
     expect(touchActionLabel({ ...base, boxHovered: true, socialHovered: true })).toBe('VIEW')
     expect(touchActionLabel({ ...base, socialHovered: true })).toBe('VISIT')
+    expect(touchActionLabel({ ...base, socialHovered: true, socialAvailable: true })).toBe(
+      'VISIT'
+    )
+    // A plaque with no URL yet reports NO DATA instead of promising a visit.
+    expect(touchActionLabel({ ...base, socialHovered: true, socialAvailable: false })).toBe(
+      'NO DATA'
+    )
   })
 
   it('in front of a TV window the button reads OPEN LINK (paper still wins)', () => {

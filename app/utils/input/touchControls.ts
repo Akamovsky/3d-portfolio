@@ -105,7 +105,8 @@ export function isTouchOnlyDevice(
  * Context snapshot behind the touch ACT label. The label is derived here
  * (pure, unit-tested) so the button text and the HUD prompt text can be
  * kept word-for-word in sync: PICK UP / PUT BACK / VIEW / VISIT mirror
- * InteractionPrompt / BoxHint / SocialHint exactly.
+ * InteractionPrompt / BoxHint / SocialHint exactly. A hovered social
+ * plaque with no URL yet reports NO DATA instead of VISIT.
  */
 export interface TouchActionContext {
   readerOpen: boolean
@@ -115,6 +116,8 @@ export interface TouchActionContext {
   tvActive?: boolean
   boxHovered: boolean
   socialHovered: boolean
+  /** False when the hovered social plaque has no URL (defaults to live). */
+  socialAvailable?: boolean
   laserEquipped: boolean
 }
 
@@ -129,7 +132,7 @@ export function touchActionLabel(ctx: TouchActionContext): string {
   if (ctx.paperInteractable) return 'PICK UP'
   if (ctx.tvActive) return 'OPEN LINK'
   if (ctx.boxHovered) return 'VIEW'
-  if (ctx.socialHovered) return 'VISIT'
+  if (ctx.socialHovered) return ctx.socialAvailable === false ? 'NO DATA' : 'VISIT'
   if (!ctx.laserEquipped) return 'LIGHT'
   return 'ACT'
 }

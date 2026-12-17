@@ -157,14 +157,44 @@ describe('flashlight toggle gating while the laser is equipped', () => {
     const originalOpen = window.open
     window.open = openSpy as unknown as typeof window.open
     try {
-      setSocialLinkHovered(0)
+      // GitHub is the live plaque; Telegram/LinkedIn carry no URL yet.
+      const githubIndex = enabledSocialLinks().findIndex((l) => l.id === 'github')
+      expect(githubIndex).toBeGreaterThanOrEqual(0)
+      setSocialLinkHovered(githubIndex)
       actions!.contextAction()
       expect(openSpy).toHaveBeenCalledTimes(1)
       expect(openSpy).toHaveBeenCalledWith(
-        enabledSocialLinks()[0]!.url,
+        enabledSocialLinks()[githubIndex]!.url,
         '_blank',
         expect.stringContaining('noopener')
       )
+    } finally {
+      window.open = originalOpen
+      setSocialLinkHovered(null)
+    }
+  })
+
+  it('touch contextAction on a no-data social plaque is inert (no tab, no light toggle)', () => {
+    resetInteractionState()
+    closeBoxReader()
+    setBoxHovered(null)
+    // Flashlight in hand: a fall-through to toggleFlashlight() would turn it off.
+    mountControls(false)
+    locked = null
+    const openSpy = vi.fn()
+    const originalOpen = window.open
+    window.open = openSpy as unknown as typeof window.open
+    const { enabled } = useFlashlightState()
+    expect(enabled.value).toBe(true)
+    try {
+      for (const id of ['telegram', 'linkedin']) {
+        const index = enabledSocialLinks().findIndex((l) => l.id === id)
+        expect(index).toBeGreaterThanOrEqual(0)
+        setSocialLinkHovered(index)
+        actions!.contextAction()
+        expect(openSpy).not.toHaveBeenCalled()
+        expect(enabled.value).toBe(true)
+      }
     } finally {
       window.open = originalOpen
       setSocialLinkHovered(null)
