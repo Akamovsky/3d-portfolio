@@ -156,7 +156,8 @@ describe('dynamic section streaming', () => {
     expect(slab.visible).toBe(true)
     // The room lamp stays in the graph (constant light count) — gated, not streamed.
     expect(env.room.roomLamp.visible).toBe(true)
-    expect(env.room.roomLamp.intensity).toBeGreaterThanOrEqual(40)
+    // Lit vs off is the contract (flicker makes the exact level random).
+    expect(env.room.roomLamp.intensity).toBeGreaterThan(10)
     env.dispose()
   })
 

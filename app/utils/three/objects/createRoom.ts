@@ -3,6 +3,7 @@ import { environmentConfig } from '~/config/three/environment.config'
 import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
 import { computeWindowLayout, DOOR_BAND_THICKNESS, DOOR_HEIGHT, DOOR_WIDTH } from './windowLayout'
 import type { CollisionBox } from '~/utils/three/collision'
+import { playElectricalCrackle } from '~/utils/audio/sfx'
 
 export interface RoomBuild {
   group: THREE.Group
@@ -516,8 +517,8 @@ export function createRoom(): RoomBuild {
   // family) + one shadow-casting ceiling flood. Exactly one point light: the
   // per-fragment light budget is deliberate (see light-budget.test).
   const panelMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xffe4c0,
+    color: 0xfff1dd,
+    emissive: 0xffd9a3,
     emissiveIntensity: 0 // fades up with the lamp once the player enters
   })
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.2), panelMat)
@@ -525,7 +526,7 @@ export function createRoom(): RoomBuild {
   panel.position.set(roomXMid, cfg.height - 0.02, roomZMid)
   brightRoomShell.add(panel)
 
-  const roomLamp = new THREE.PointLight(0xffd9a3, 0, 14, 2)
+  const roomLamp = new THREE.PointLight(0xffc98a, 0, 14, 2)
   roomLamp.position.set(roomXMid, cfg.height - 0.35, roomZMid)
   // The shadow map IS the light containment: it stops the lamp at the room's
   // walls so no light leaks into the hallway through edges or corners.
@@ -549,10 +550,15 @@ export function createRoom(): RoomBuild {
   roomLamp.shadow.needsUpdate = true
   group.add(roomLamp)
 
-  const ROOM_LAMP_INTENSITY = 45
+  const ROOM_LAMP_INTENSITY = 34
   const PANEL_EMISSIVE = 1.5
   const ENTER_X = roomEastFaceX - 0.4 // "entered" = 0.4m inside the doorway face
   let lit01 = 0
+  // Aging-fixture flicker state: a smoothed random walk (mostly steady,
+  // occasional dips), applied on top of the door gate below.
+  let flicker = 1
+  let flickerTarget = 1
+  let flickerTimer = 0
   function updateLights(playerX: number, dt: number, doorSealed: boolean): void {
     // The light RIDES THE DOOR: on while the leaf is open or swinging (the
     // room reads as lit through the doorway from either side), fading down
@@ -568,8 +574,19 @@ export function createRoom(): RoomBuild {
     lit01 = THREE.MathUtils.damp(lit01, target, rate, dt)
     if (target === 0 && lit01 < 0.02) lit01 = 0
     if (Math.abs(lit01 - target) < 0.001) lit01 = target
-    roomLamp.intensity = ROOM_LAMP_INTENSITY * lit01
-    panelMat.emissiveIntensity = PANEL_EMISSIVE * lit01
+    // Random flicker atop the gate: mostly steady warm light with
+    // occasional dips; a dip usually crackles electrically. Only while
+    // lit — a sealed dark room stays dark and silent.
+    flickerTimer -= dt
+    if (flickerTimer <= 0) {
+      flickerTimer = 0.06 + Math.random() * 0.14
+      const dip = Math.random() < 0.14
+      flickerTarget = dip ? 0.5 + Math.random() * 0.3 : 0.93 + Math.random() * 0.07
+      if (dip && lit01 > 0.5 && Math.random() < 0.6) playElectricalCrackle()
+    }
+    flicker = THREE.MathUtils.damp(flicker, flickerTarget, 16, dt)
+    roomLamp.intensity = ROOM_LAMP_INTENSITY * lit01 * flicker
+    panelMat.emissiveIntensity = PANEL_EMISSIVE * lit01 * flicker
   }
 
   // -------------------------------------------------------------------------
