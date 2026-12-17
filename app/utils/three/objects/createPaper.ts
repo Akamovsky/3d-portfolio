@@ -11,7 +11,9 @@ interface PaperPose {
 
 export interface PaperObject {
   mesh: THREE.Mesh
-  update: (state: 'onDesk' | 'held', dt: number) => void
+  update: (state: 'onDesk' | 'held', dt: number, time?: number) => void
+  /** Current About portrait mood (normal / creepy) for diagnostics. */
+  photoMood: () => 'normal' | 'creepy'
   inspectionLight: InspectionLight
   dispose: () => void
 }
@@ -37,7 +39,7 @@ export function createPaper(root: THREE.Object3D, camera: THREE.Camera): PaperOb
     side: THREE.DoubleSide
   })
   const texture = createPaperTexture()
-  if (texture) material.map = texture
+  if (texture) material.map = texture.texture
   const mesh = new THREE.Mesh(geometry, material)
   mesh.castShadow = true
   // The sheet does NOT receive shadows: it lies 2 mm above the desk — thinner
@@ -59,9 +61,14 @@ export function createPaper(root: THREE.Object3D, camera: THREE.Camera): PaperOb
   root.add(mesh)
 
   let held = false
+  // Seconds since the paper rig was created — drives the portrait scare
+  // loop. Callers may pass the scene clock explicitly; otherwise dt sums.
+  let elapsed = 0
   const inspectionLight = createInspectionLight(cfg.inspectionLight, camera)
 
-  function update(state: 'onDesk' | 'held', dt: number) {
+  function update(state: 'onDesk' | 'held', dt: number, time?: number): void {
+    elapsed = time === undefined ? elapsed + dt : time
+    texture?.update(elapsed * 1000)
     if (state === 'held' && !held) {
       held = true
       camera.attach(mesh)
@@ -88,9 +95,16 @@ export function createPaper(root: THREE.Object3D, camera: THREE.Camera): PaperOb
 
   function dispose() {
     inspectionLight.dispose()
+    texture?.dispose()
     geometry.dispose()
     material.dispose()
   }
 
-  return { mesh, update, inspectionLight, dispose }
+  return {
+    mesh,
+    update,
+    photoMood: () => texture?.getMood() ?? 'normal',
+    inspectionLight,
+    dispose
+  }
 }
