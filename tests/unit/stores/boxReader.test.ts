@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   useBoxReader,
   useBoxHintVisible,
@@ -63,5 +63,24 @@ describe('box reader store', () => {
     expect(hint.open).toBe(useBoxReader().open)
     openBoxReader(0)
     expect(hint.open.value).toBe(0)
+  })
+
+  it('opening a crate releases pointer lock so panel links are clickable', () => {
+    const exitSpy = vi.fn()
+    Object.defineProperty(document, 'pointerLockElement', {
+      configurable: true,
+      get: () => ({})
+    })
+    ;(document as unknown as { exitPointerLock: () => void }).exitPointerLock = exitSpy
+    try {
+      openBoxReader(1)
+      expect(exitSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(document, 'pointerLockElement', {
+        configurable: true,
+        get: () => null
+      })
+      ;(document as unknown as { exitPointerLock?: unknown }).exitPointerLock = undefined
+    }
   })
 })

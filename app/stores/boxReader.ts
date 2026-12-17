@@ -32,6 +32,15 @@ export function setBoxHovered(index: number | null): void {
 
 export function openBoxReader(index: number): void {
   useBoxReader().open.value = index
+  // Release the captured cursor so links inside the panel are clickable
+  // (desktop; touch has no lock to release). E/click re-locks next play.
+  if (
+    typeof document !== 'undefined' &&
+    document.pointerLockElement &&
+    typeof document.exitPointerLock === 'function'
+  ) {
+    document.exitPointerLock()
+  }
 }
 
 export function closeBoxReader(): void {

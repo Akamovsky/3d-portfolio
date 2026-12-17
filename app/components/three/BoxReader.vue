@@ -3,14 +3,15 @@ import { computed } from 'vue'
 import { useBoxReader } from '~/stores/boxReader'
 import { projectsConfig } from '~/config/content/projects.config'
 import { useTouchMode } from '~/composables/useTouchMode'
+import GlassPanel from '~/components/three/GlassPanel.vue'
 
 /**
- * Laser-pointer crate reader panel: opens when the player clicks a targeted
- * crate, showing the archive contents. Pointer lock is KEPT while open —
- * E or another click (desktop) / the ACT button labelled CLOSE (touch)
- * closes the panel. There is deliberately NO in-panel button on any
- * platform: while pointer-locked it was unreachable on desktop, and on
- * touch it duplicated ACT — one closer per platform, named by the hint.
+ * Laser-pointer crate reader: a centered GlassPanel card (project
+ * accent, blurred backdrop) with the full project text, its tech stack
+ * as chips, and the live link when present. Opening it releases the
+ * pointer lock (see boxReader store) so links are clickable; E / click
+ * (desktop) or ACT labelled CLOSE (touch) puts it back. No in-panel
+ * close BUTTON: the hint pill at the foot names the closer.
  */
 const { open } = useBoxReader()
 const { touchOnly } = useTouchMode()
@@ -22,100 +23,109 @@ const content = computed(() => {
 </script>
 
 <template>
-  <div v-if="content" class="box-reader">
-    <article
-      class="panel"
-      :style="{ '--accent': content.accentColor }"
-      role="dialog"
-      aria-label="Archive crate contents"
-    >
-      <h2>{{ content.title }}</h2>
-      <ul>
-        <li v-for="line in content.lines" :key="line">{{ line }}</li>
-      </ul>
+  <GlassPanel
+    v-if="content"
+    backdrop
+    wide
+    :accent="content.accentColor"
+    aria-label="Archive crate contents"
+  >
+    <h2>{{ content.title }}</h2>
+    <p v-for="paragraph in content.description" :key="paragraph" class="desc">
+      {{ paragraph }}
+    </p>
+
+    <p class="tech-label">Stack</p>
+    <div class="tech-row">
+      <span v-for="tech in content.tech" :key="tech" class="tech-chip">{{ tech }}</span>
+    </div>
+
+    <div class="reader-foot">
       <p class="hint">
         {{ touchOnly ? 'Tap CLOSE to put it back' : 'Press E or click to put it back' }}
       </p>
-    </article>
-  </div>
+      <a
+        v-if="content.link"
+        class="project-link"
+        data-testid="project-link"
+        :href="content.link"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Visit project ↗
+      </a>
+    </div>
+  </GlassPanel>
 </template>
 
 <style scoped>
-.box-reader {
-  position: fixed;
-  inset: 0;
-  /* Above the touch layer (z-15/16) so the close button stays tappable
-     on mobile; still below the loading/error overlay (z-50). */
-  z-index: 25;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 6vh;
-  pointer-events: none;
-}
-
-.panel {
-  pointer-events: auto;
-  width: min(30rem, 92vw);
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  background: rgba(14, 13, 11, 0.92);
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, #1a1916);
-  border-top: 3px solid var(--accent);
-  border-radius: 4px;
-  padding: 1.1rem 1.4rem 1rem;
-  color: #d8d2c4;
-  font-family: Georgia, serif;
-}
-
 h2 {
-  margin: 0 0 0.55rem;
-  font-size: 1.02rem;
-  letter-spacing: 0.12em;
-  color: var(--accent);
+  margin: 0 0 0.8rem;
+  font-size: 1.25rem;
   font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--glass-accent, #d8d3c8);
 }
 
-ul {
-  margin: 0;
-  padding: 0 0 0.4rem;
-  list-style: none;
+.desc {
+  margin: 0 0 0.7rem;
+  font-size: 0.98rem;
+  line-height: 1.65;
 }
 
-li {
-  font-size: 0.94rem;
-  line-height: 1.55;
+.tech-label {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(216, 211, 200, 0.6);
 }
 
+.tech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tech-chip {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--glass-accent, #fff) 55%, transparent);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--glass-accent, #e8dec8);
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+}
+
+.reader-foot {
+  margin-top: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+/* Small tip at the foot of the box — names the closer, is not a button. */
 .hint {
-  margin: 0.35rem 0 0;
-  padding: 0.45rem 0.8rem;
-  background: #1a1916;
-  color: #c9c4b8;
-  border: 1px solid #34302a;
-  border-radius: 3px;
-  font-size: 0.86rem;
-  letter-spacing: 0.08em;
-  text-align: center;
+  margin: 0;
+  padding: 0.32rem 0.7rem;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  color: rgba(216, 211, 200, 0.75);
 }
 
-/* Touch: center the panel (the bottom slot collides with the joystick /
-   ACT cluster in landscape) and keep a comfortable tap target. */
-@media (pointer: coarse) {
-  .box-reader {
-    align-items: center;
-    padding: 1rem;
-    /* Keep the panel clear of the ACT button (bottom-right): ACT is the
-       only closer on touch and must stay tappable while the reader is open. */
-    padding-right: calc(env(safe-area-inset-right, 0px) + 6.5rem);
-    padding-left: calc(env(safe-area-inset-left, 0px) + 1rem);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
-  }
-  .panel {
-    max-height: 80dvh;
-  }
-  .hint {
-    padding: 0.7rem 0.8rem;
-  }
+.project-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--glass-accent, #fff) 65%, transparent);
+  color: var(--glass-accent, #e8dec8);
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  touch-action: none;
 }
 </style>
