@@ -17,7 +17,8 @@ import {
   isInWindowZone,
   shadowRebakeNow,
   shouldActivateGallery,
-  shouldPlaySwapClick
+  shouldPlaySwapClick,
+  shouldShowPaperFirstHint
 } from '~/utils/three/tickDecisions'
 import { createStageEnvironment, type StageEnvironment } from '~/utils/three/objects/createStageEnvironment'
 import { createLights, addLightsToScene, type SceneLights } from '~/utils/three/createLights'
@@ -34,7 +35,11 @@ import {
   setWindowZoneLock,
   isWindowZoneLock
 } from '~/stores/flashlightState'
-import { useInteractionState, setPaperInteractable } from '~/stores/interactionState'
+import {
+  useInteractionState,
+  setPaperInteractable,
+  setPaperFirstHint
+} from '~/stores/interactionState'
 import { setLaserEquipped } from '~/stores/deviceState'
 import { setActiveWindow } from '~/stores/tvState'
 import { useNeonState, activateGalleryPhase } from '~/stores/neonState'
@@ -229,6 +234,13 @@ export function useThreeScene() {
         environmentConfig.paper.aimToleranceDeg
       )
     setPaperInteractable(inRange)
+    setPaperFirstHint(
+      shouldShowPaperFirstHint(
+        ctx.player.body.x,
+        ctx.player.body.z,
+        paperStore.paperEverPicked.value
+      )
+    )
 
     // Gallery phase trigger: only after paper has been returned (arrow 1 is active/on)
     if (shouldActivateGallery(neonStore.arrow1.value, ctx.player.body.z)) {
@@ -449,6 +461,8 @@ export function useThreeScene() {
               flashlight: useFlashlightState().enabled.value,
               brightness: useFlashlightState().brightness.value,
               paper: useInteractionState().paper.value,
+              paperEverPicked: paperStore.paperEverPicked.value,
+              paperFirstHint: paperStore.paperFirstHint.value,
               aboutPhotoMood: environment.paper.photoMood(),
               neon: useNeonState().neon.value
             }

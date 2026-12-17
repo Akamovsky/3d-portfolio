@@ -63,3 +63,26 @@ export function isInWindowZone(
 export function shouldActivateGallery(arrow1State: string, playerZ: number): boolean {
   return (arrow1State === 'on' || arrow1State === 'activating') && playerZ <= -0.4
 }
+
+/** Near the tech-stack poster wall (main corridor's far north end, z = -9.33). */
+export const SKILL_WALL_HINT_Z = -5.5
+/** Main-corridor side of the hall2 opening (x = -2): hint stays off in hall2. */
+export const SKILL_WALL_HINT_MIN_X = -1.9
+
+/**
+ * "Paper first" hint: the visitor reached the skills wall without ever having
+ * picked up the sheet on the desk. Hidden after the first pickup (including
+ * after the sheet is returned — arrow 1 is already lit by then) and once the
+ * player steps off into the window-gallery branch (x < -1.9).
+ */
+export function shouldShowPaperFirstHint(
+  playerX: number,
+  playerZ: number,
+  paperEverPicked: boolean
+): boolean {
+  return (
+    !paperEverPicked &&
+    playerZ <= SKILL_WALL_HINT_Z &&
+    playerX >= SKILL_WALL_HINT_MIN_X
+  )
+}

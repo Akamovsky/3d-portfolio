@@ -5,6 +5,10 @@ export type PaperInteractionState = 'onDesk' | 'held'
 interface InteractionState {
   paper: Ref<PaperInteractionState>
   interactable: Ref<boolean>
+  /** True once the paper has been picked up at least once this session. */
+  paperEverPicked: Ref<boolean>
+  /** Near the skills wall before the paper has ever been picked up. */
+  paperFirstHint: Ref<boolean>
 }
 
 let state: InteractionState | null = null
@@ -13,10 +17,19 @@ export function useInteractionState(): InteractionState {
   if (!state) {
     state = {
       paper: ref<PaperInteractionState>('onDesk'),
-      interactable: ref(false)
+      interactable: ref(false),
+      paperEverPicked: ref(false),
+      paperFirstHint: ref(false)
     }
   }
   return state
+}
+
+export function setPaperFirstHint(visible: boolean): void {
+  const s = useInteractionState()
+  if (s.paperFirstHint.value !== visible) {
+    s.paperFirstHint.value = visible
+  }
 }
 
 export function setPaperState(next: PaperInteractionState): void {
@@ -36,6 +49,8 @@ export function tryPickUpPaper(): boolean {
   if (s.paper.value !== 'onDesk' || !s.interactable.value) return false
   s.paper.value = 'held'
   s.interactable.value = false
+  s.paperEverPicked.value = true
+  s.paperFirstHint.value = false
   return true
 }
 

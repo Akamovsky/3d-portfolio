@@ -4,7 +4,10 @@ import {
   isInWindowZone,
   shadowRebakeNow,
   shouldActivateGallery,
-  shouldPlaySwapClick
+  shouldPlaySwapClick,
+  shouldShowPaperFirstHint,
+  SKILL_WALL_HINT_Z,
+  SKILL_WALL_HINT_MIN_X
 } from '~/utils/three/tickDecisions'
 
 /**
@@ -60,5 +63,18 @@ describe('tick decisions', () => {
     expect(shouldActivateGallery('activating', -2)).toBe(true)
     expect(shouldActivateGallery('on', -0.39)).toBe(false)
     expect(shouldActivateGallery('off', -2)).toBe(false)
+  })
+
+  it('shows the paper-first hint only near the skills wall before the first pickup', () => {
+    // On the way down the corridor: no hint yet.
+    expect(shouldShowPaperFirstHint(0, 2, false)).toBe(false)
+    // In front of the skills wall (main corridor side): hint visible.
+    expect(shouldShowPaperFirstHint(0, SKILL_WALL_HINT_Z, false)).toBe(true)
+    expect(shouldShowPaperFirstHint(0, -8.5, false)).toBe(true)
+    // Once picked up (held or returned), the hint never returns.
+    expect(shouldShowPaperFirstHint(0, -8.5, true)).toBe(false)
+    // Stepping into the window-gallery branch (x < -1.9) hides it.
+    expect(shouldShowPaperFirstHint(SKILL_WALL_HINT_MIN_X, -8.5, false)).toBe(true)
+    expect(shouldShowPaperFirstHint(SKILL_WALL_HINT_MIN_X - 0.2, -8.5, false)).toBe(false)
   })
 })

@@ -3,6 +3,7 @@ import {
   useInteractionState,
   setPaperState,
   setPaperInteractable,
+  setPaperFirstHint,
   tryPickUpPaper,
   returnPaperToDesk,
   resetInteractionState
@@ -61,6 +62,36 @@ describe('interaction state machine', () => {
 
   it('is a singleton', () => {
     expect(useInteractionState()).toBe(useInteractionState())
+  })
+
+  it('tracks the first pickup and keeps it after the sheet is returned', () => {
+    const s = useInteractionState()
+    expect(s.paperEverPicked.value).toBe(false)
+
+    setPaperInteractable(true)
+    tryPickUpPaper()
+    expect(s.paperEverPicked.value).toBe(true)
+
+    returnPaperToDesk()
+    expect(s.paper.value).toBe('onDesk')
+    expect(s.paperEverPicked.value).toBe(true)
+
+    resetInteractionState()
+    expect(useInteractionState().paperEverPicked.value).toBe(false)
+  })
+
+  it('paper-first hint hides on pickup and resets with the store', () => {
+    const s = useInteractionState()
+    setPaperFirstHint(true)
+    expect(s.paperFirstHint.value).toBe(true)
+
+    setPaperInteractable(true)
+    tryPickUpPaper()
+    expect(s.paperFirstHint.value).toBe(false)
+
+    setPaperFirstHint(true)
+    resetInteractionState()
+    expect(useInteractionState().paperFirstHint.value).toBe(false)
   })
 })
 

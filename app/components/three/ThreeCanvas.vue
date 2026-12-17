@@ -4,6 +4,7 @@ import { useThreeScene } from '~/composables/useThreeScene'
 import { usePlayerControls } from '~/composables/usePlayerControls'
 import { initAudio } from '~/utils/audio/sfx'
 import InteractionPrompt from '~/components/three/InteractionPrompt.vue'
+import PaperFirstHint from '~/components/three/PaperFirstHint.vue'
 import SceneStatus from '~/components/three/SceneStatus.vue'
 import HudHelp from '~/components/three/HudHelp.vue'
 import HudFullscreen from '~/components/three/HudFullscreen.vue'
@@ -35,6 +36,7 @@ onBeforeUnmount(dispose)
     <SocialHint />
     <BoxReader />
     <InteractionPrompt />
+    <PaperFirstHint />
     <SceneStatus />
     <HudFullscreen />
     <HudHelp />
