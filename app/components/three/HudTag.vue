@@ -30,9 +30,12 @@
   gap: 0.5rem;
   max-width: 92vw;
   padding: 0.38rem 0.8rem;
-  border-radius: 999px;
-  background: rgba(8, 8, 10, 0.72);
-  border: 1px solid rgba(232, 222, 200, 0.22);
+  border-radius: 12px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   color: #d8d3c8;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 0.85rem;

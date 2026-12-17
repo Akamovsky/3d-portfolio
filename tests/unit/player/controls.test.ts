@@ -201,6 +201,38 @@ describe('flashlight toggle gating while the laser is equipped', () => {
     }
   })
 
+  it('pointerdown on UI chrome inside the container neither locks nor activates', () => {
+    const container = document.createElement('div')
+    const canvas = document.createElement('canvas')
+    const button = document.createElement('button')
+    container.append(canvas, button)
+    document.body.appendChild(container)
+    const lockSpy = vi.fn()
+    ;(container as unknown as { requestPointerLock: () => void }).requestPointerLock = lockSpy
+    const target = ref<HTMLElement | null>(container)
+    const instance = ref<ThreeSceneInstance | null>({
+      laser: { equipped: false }
+    } as unknown as ThreeSceneInstance)
+    const Comp = defineComponent({
+      setup() {
+        usePlayerControls(target, instance)
+        return () => h('div')
+      }
+    })
+    wrapper = mount(Comp)
+    locked = null
+    const { enabled } = useFlashlightState()
+    button.dispatchEvent(
+      new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })
+    )
+    expect(lockSpy).not.toHaveBeenCalled()
+    expect(enabled.value).toBe(true)
+    canvas.dispatchEvent(
+      new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })
+    )
+    expect(lockSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('arrow keys scroll the TV, Enter opens its link, vertical touch drag scrolls instead of looking', () => {
     const scrollSpy = vi.fn()
     const openSpy = vi.fn()

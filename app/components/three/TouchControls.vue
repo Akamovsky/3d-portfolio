@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useTouchMode } from '~/composables/useTouchMode'
 import { joystickVector } from '~/utils/input/touchControls'
 import { setMoveAxes } from '~/utils/input/moveInput'
@@ -8,6 +8,7 @@ import { useDeviceState } from '~/stores/deviceState'
 import { useFlashlightState, setFlashlightBrightness } from '~/stores/flashlightState'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { resumeAudio } from '~/utils/audio/sfx'
+import { useFullscreen } from '~/composables/useFullscreen'
 
 /**
  * Minimal touch controls (phones/tablets in landscape) — deliberately
@@ -163,40 +164,14 @@ function onRunPress(event: PointerEvent): void {
   }
 }
 
-const isFullscreen = ref(false)
+// Shared with the desktop fullscreen button: listens for fullscreenchange
+// and swallows rejected promises (no transient activation / unsupported).
+const { isFullscreen, enterFullscreen, toggleFullscreen } = useFullscreen()
 
-function onFullscreenChange(): void {
-  isFullscreen.value = document.fullscreenElement !== null
-}
-
-async function enterFullscreen(): Promise<void> {
-  try {
-    if (document.fullscreenElement) return
-    if (typeof document.documentElement.requestFullscreen !== 'function') return
-    await document.documentElement.requestFullscreen()
-  } catch {
-    // Rejected (no transient activation — e.g. rotating without a recent
-    // tap) or unsupported (iPhone Safari elements): stay windowed and
-    // let the fullscreen button do it on the next tap.
-  }
-}
-
-async function onFullscreenPress(event: PointerEvent): Promise<void> {
+function onFullscreenPress(event: PointerEvent): void {
   event.preventDefault()
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    } else {
-      await enterFullscreen()
-    }
-  } catch {
-    // Stay windowed.
-  }
+  void toggleFullscreen()
 }
-
-onMounted(() => {
-  document.addEventListener('fullscreenchange', onFullscreenChange)
-})
 
 // Rotating to portrait mid-drag orphans the tracked pointers (the gate
 // covers the screen); drop the stick and the sprint toggle so the
@@ -215,7 +190,6 @@ watch(portrait, (isPortrait) => {
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
   setMoveAxes(0, 0, false)
 })
 </script>
@@ -462,8 +436,10 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 0.45rem;
   border-radius: 50%;
-  border: 1px solid rgba(232, 222, 200, 0.4);
-  background: rgba(10, 10, 12, 0.55);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
   color: #e8dec8;
   font-family: Georgia, 'Times New Roman', serif;
   letter-spacing: 0.1em;
@@ -503,16 +479,18 @@ onBeforeUnmount(() => {
 
 .brightness-control {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
-  left: calc(env(safe-area-inset-left, 0px) + 0.9rem);
+  top: var(--hud-edge-top);
+  left: var(--hud-edge-left);
   z-index: 16;
   display: flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.4rem 0.6rem;
   border-radius: 999px;
-  background: rgba(8, 8, 10, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid var(--glass-border);
   color: #e8dec8;
   pointer-events: auto;
 }
@@ -531,11 +509,11 @@ onBeforeUnmount(() => {
 
 .fullscreen-btn {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
-  right: calc(env(safe-area-inset-right, 0px) + 0.9rem);
+  top: var(--hud-edge-top);
+  right: var(--hud-edge-right);
   z-index: 16;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--hud-btn-size);
+  height: var(--hud-btn-size);
 }
 
 .fs-icon {
@@ -625,10 +603,6 @@ onBeforeUnmount(() => {
     width: 4.25rem;
     height: 2.5rem;
     font-size: 0.66rem;
-  }
-  .fullscreen-btn {
-    width: 2.5rem;
-    height: 2.5rem;
   }
   .brightness-slider {
     width: 4.5rem;

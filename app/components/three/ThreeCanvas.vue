@@ -5,7 +5,9 @@ import { usePlayerControls } from '~/composables/usePlayerControls'
 import { initAudio } from '~/utils/audio/sfx'
 import InteractionPrompt from '~/components/three/InteractionPrompt.vue'
 import SceneStatus from '~/components/three/SceneStatus.vue'
-import HudControls from '~/components/three/HudControls.vue'
+import HudHelp from '~/components/three/HudHelp.vue'
+import HudFullscreen from '~/components/three/HudFullscreen.vue'
+import TvTip from '~/components/three/TvTip.vue'
 import TouchControls from '~/components/three/TouchControls.vue'
 import BoxReader from '~/components/three/BoxReader.vue'
 import BoxHint from '~/components/three/BoxHint.vue'
@@ -34,7 +36,9 @@ onBeforeUnmount(dispose)
     <BoxReader />
     <InteractionPrompt />
     <SceneStatus />
-    <HudControls />
+    <HudFullscreen />
+    <HudHelp />
+    <TvTip />
     <TouchControls @look="controls.lookBy" @action="controls.contextAction" />
   </div>
 </template>

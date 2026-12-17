@@ -6,6 +6,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // Shared glass design tokens for every popup/panel/tag (see glass.css).
+  css: ['~/assets/css/glass.css'],
+
   // SPA mode: this is a WebGL experience with no server-rendered content.
   // Disabling SSR drops the Nitro server entirely, so the build deploys as
   // static files to any host and the canvas never fights hydration.

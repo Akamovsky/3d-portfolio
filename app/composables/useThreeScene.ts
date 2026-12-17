@@ -4,7 +4,13 @@ import { createScene } from '~/utils/three/createScene'
 import { createPerspectiveCamera, updateCameraAspect } from '~/utils/three/createCamera'
 import { createRenderer, resizeRenderer } from '~/utils/three/createRenderer'
 import { createComposer, type PostProcessingRig } from '~/utils/three/createComposer'
-import { setRendererStatus, setViewport, setPixelRatio, setFps } from '~/stores/rendererState'
+import {
+  setRendererStatus,
+  setViewport,
+  setPixelRatio,
+  setFps,
+  setLoadingProgress
+} from '~/stores/rendererState'
 import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
 import {
   flashlightShadowRebake,
@@ -59,6 +65,9 @@ export function useThreeScene() {
   const neonStore = useNeonState()
 
   let containerEl: HTMLElement | null = null
+  // Bumped on dispose so a staged async init() bails instead of
+  // resurrecting a torn-down scene after its awaits.
+  let initGeneration = 0
   let resizeObserver: ResizeObserver | null = null
   let animationFrameId: number | null = null
   let lastTime: number | null = null
@@ -81,6 +90,14 @@ export function useThreeScene() {
   // after its state flips to 'onDesk', so its own moved flag (plus one
   // settle frame) must re-bake the map, not just the 'held' state.
   let paperMovedPrev = false
+
+  // Yields to the next paint so the full-page loader can show each
+  // stage before the next synchronous build chunk blocks the main thread.
+  function yieldFrame(): Promise<void> {
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
+  }
 
   function applyCurrentPixelRatio() {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
@@ -291,20 +308,30 @@ export function useThreeScene() {
     animationFrameId = requestAnimationFrame(tick)
   }
 
-  function init(container: HTMLElement, canvas: HTMLCanvasElement) {
+  async function init(container: HTMLElement, canvas: HTMLCanvasElement) {
+    const generation = ++initGeneration
     try {
       containerEl = container
+      setLoadingProgress(0, 0)
 
       const scene = createScene()
       const camera = createPerspectiveCamera(container.clientWidth || 1, container.clientHeight || 1)
       const renderer = createRenderer(canvas)
       const post = createComposer(renderer, scene, camera)
 
+      await yieldFrame()
+      if (generation !== initGeneration) return
+      setLoadingProgress(1, 20)
+
       const environment = createStageEnvironment(camera)
       scene.add(environment.root)
 
       const lights = createLights()
       addLightsToScene(scene, lights)
+
+      await yieldFrame()
+      if (generation !== initGeneration) return
+      setLoadingProgress(2, 40)
 
       const player = createPlayer(camera, buildCollisionWorld(environment.collisionBoxes))
       scene.add(camera)
@@ -326,6 +353,10 @@ export function useThreeScene() {
         flashlightConfig.handOffset.y - 0.36,
         flashlightConfig.handOffset.z + 0.04
       )
+
+      await yieldFrame()
+      if (generation !== initGeneration) return
+      setLoadingProgress(3, 60)
 
       // Laser raycast targets: the crates plus every shell surface, so the
       // beam terminates realistically on walls and floor. The corridor shell
@@ -364,6 +395,10 @@ export function useThreeScene() {
       handleResize()
       applyCurrentPixelRatio()
 
+      await yieldFrame()
+      if (generation !== initGeneration) return
+      setLoadingProgress(4, 80)
+
       // Warm-up renders with every streamed section visible, while the
       // loading overlay is still up. Shader programs compile and section
       // textures upload HERE — not in the frame the player first opens the
@@ -380,6 +415,11 @@ export function useThreeScene() {
       camera.lookAt(b.xEast - 1, 1.3, roomMidZ)
       camera.updateMatrixWorld(true)
       post.composer.render(0)
+
+      await yieldFrame()
+      if (generation !== initGeneration) return
+      setLoadingProgress(4, 90)
+
       // (b) inside the room — shell, crates, labels, ceiling panel
       camera.position.set(roomMidX + 2.6, 1.65, roomMidZ)
       camera.lookAt(roomMidX - 1.5, 1.1, roomMidZ)
@@ -422,13 +462,16 @@ export function useThreeScene() {
         }
       }
 
+      setLoadingProgress(4, 100)
       setRendererStatus('ready')
     } catch (error) {
+      if (generation !== initGeneration) return
       setRendererStatus('error', error instanceof Error ? error.message : String(error))
     }
   }
 
   function dispose() {
+    initGeneration++
     if (animationFrameId !== null) {
       cancelAnimationFrame(animationFrameId)
       animationFrameId = null

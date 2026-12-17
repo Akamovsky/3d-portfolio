@@ -219,6 +219,12 @@ export function usePlayerControls(
   function onPointerDown(event: PointerEvent) {
     resumeAudio()
     if (event.button !== 0) return
+    // UI chrome inside the container (help button, sound toggle,
+    // brightness slider…) must never fall through to scene clicks or
+    // pointer lock — clicking a button would otherwise capture the
+    // cursor for looking. Reader-panel clicks still pass (not buttons).
+    const eventTarget = event.target as Element | null
+    if (eventTarget?.closest?.('button, input, select, textarea, a')) return
     const el = target.value
     if (!el) return
     event.preventDefault()

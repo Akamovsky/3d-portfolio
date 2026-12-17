@@ -5,6 +5,8 @@ import {
   setViewport,
   setPixelRatio,
   setFps,
+  setLoadingProgress,
+  LOADING_STAGES,
   resetRendererState
 } from '~/stores/rendererState'
 
@@ -43,6 +45,16 @@ describe('rendererState', () => {
     setViewport({ width: 800, height: 600 })
     const state = useRendererState()
     expect(state.viewport.value).toEqual({ width: 800, height: 600 })
+  })
+
+  it('tracks staged loading progress for the full-page loader', () => {
+    const state = useRendererState()
+    expect(state.loading.value).toEqual({ stage: 0, percent: 0 })
+    expect(LOADING_STAGES.length).toBeGreaterThanOrEqual(4)
+    setLoadingProgress(2, 45)
+    expect(state.loading.value).toEqual({ stage: 2, percent: 45 })
+    setLoadingProgress(LOADING_STAGES.length - 1, 100)
+    expect(state.loading.value.percent).toBe(100)
   })
 
   it('sets pixel ratio and rounds fps', () => {
