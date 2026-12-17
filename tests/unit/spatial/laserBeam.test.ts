@@ -121,14 +121,14 @@ describe('laser beam + dot (world space)', () => {
     rig.dispose()
   })
 
-  it('with nothing in range the beam runs its full 9m and no dot is drawn', () => {
+  it('with nothing in range the beam runs its full range and no dot is drawn', () => {
     const { rig, camera } = makeScene()
     equip(rig, camera, [])
     const aim = rig.update(0.016, camera, [])
     expect(aim).toBeNull()
     expect(beamOf(rig).visible).toBe(true)
-    expect(beamOf(rig).scale.z).toBeGreaterThan(8)
-    expect(beamOf(rig).scale.z).toBeLessThan(9.5)
+    expect(beamOf(rig).scale.z).toBeGreaterThan(27)
+    expect(beamOf(rig).scale.z).toBeLessThan(29)
     expect(spriteOf(rig).visible).toBe(false)
     rig.dispose()
   })

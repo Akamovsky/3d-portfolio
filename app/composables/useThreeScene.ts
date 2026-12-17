@@ -24,6 +24,7 @@ import { createLights, addLightsToScene, type SceneLights } from '~/utils/three/
 import { createPlayer, type Player } from '~/utils/three/player/createPlayer'
 import { createFlashlight, type FlashlightRig } from '~/utils/three/player/flashlight'
 import { createLaserPointer, type LaserPointerRig } from '~/utils/three/player/createLaserPointer'
+import { collectLaserTargets } from '~/utils/three/player/laserTargets'
 import { setBoxHovered, openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
 import { setSocialLinkHovered } from '~/stores/socialLinkState'
 import { playFlashlightClick } from '~/utils/audio/sfx'
@@ -358,26 +359,19 @@ export function useThreeScene() {
       if (generation !== initGeneration) return
       setLoadingProgress(3, 60)
 
-      // Laser raycast targets: the crates plus every shell surface, so the
-      // beam terminates realistically on walls and floor. The corridor shell
-      // (environment.room.group) is essential: without it the beam ran
-      // straight through the wall the hall door is set into. The door leaf
-      // is included too — a closed door must block the beam.
-      const laserTargets: THREE.Object3D[] = [
-        ...environment.roomBoxes.pickTargets,
-        ...environment.socialSigns.pickTargets
-      ]
-      const shell = environment.root.getObjectByName('bright-room-shell')
-      if (shell) {
-        shell.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) laserTargets.push(obj as THREE.Mesh)
-        })
-      }
-      for (const groupRoot of [environment.room.group, environment.hallDoor.group]) {
-        groupRoot.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) laserTargets.push(obj as THREE.Mesh)
-        })
-      }
+      // Laser raycast targets: EVERY solid stage mesh — crates, plaques, both
+      // corridor shells, the bright room, windows/TV cart and the door — so
+      // the beam always terminates on whatever the player can see, including
+      // the gallery corridor seen back through the open doorway. (The old
+      // list traversed only room.group + hallDoor.group, which missed the
+      // hall2 floor/ceiling/window wall after streaming re-parented them —
+      // the beam ran its full range with no impact dot.) Clear films / decals
+      // are filtered out; the paper sheet is skipped so a held page never
+      // eats the beam.
+      const laserTargets = collectLaserTargets(
+        environment.root,
+        new Set<THREE.Object3D>([environment.paper.mesh])
+      )
 
       instance.value = {
         scene,

@@ -34,8 +34,12 @@ export interface LaserPointerRig {
   dispose: () => void
 }
 
-/** Aim range of the beam inside the room. */
-const BEAM_RANGE = 9
+/**
+ * Aim range of the beam: long enough to reach the gallery corridor's far end
+ * from the doorway (~25 m) so a level shot back into the hallway still lands
+ * on a surface and draws the impact dot instead of stopping in mid-air.
+ */
+const BEAM_RANGE = 28
 /** Handheld pointer length the GLB normalizes to. */
 const DEVICE_LENGTH = 0.17
 /** Equip raise amount (meters) — mirrors the flashlight's holster drop. */
@@ -122,7 +126,10 @@ export function createLaserPointer(): LaserPointerRig {
     opacity: 0.9,
     map: makeBeamGradient(),
     blending: THREE.AdditiveBlending,
-    depthWrite: false
+    depthWrite: false,
+    // Emissive light is not fogged: a 25 m shot back into the corridor must
+    // stay crisp red, not wash out toward the fog colour.
+    fog: false
   })
   const beamGlowMaterial = new THREE.MeshBasicMaterial({
     color: 0xff2018,
@@ -130,7 +137,8 @@ export function createLaserPointer(): LaserPointerRig {
     opacity: 0.16,
     map: beamMaterial.map,
     blending: THREE.AdditiveBlending,
-    depthWrite: false
+    depthWrite: false,
+    fog: false
   })
   materials.push(bodyMaterial, tipMaterial, beamMaterial, beamGlowMaterial)
   if (beamMaterial.map) textures.push(beamMaterial.map)
@@ -267,7 +275,8 @@ export function createLaserPointer(): LaserPointerRig {
     map: dotTex,
     transparent: true,
     blending: THREE.AdditiveBlending,
-    depthWrite: false
+    depthWrite: false,
+    fog: false
   })
   materials.push(dotSpriteMaterial)
   const dotSprite = new THREE.Sprite(dotSpriteMaterial)
@@ -279,9 +288,9 @@ export function createLaserPointer(): LaserPointerRig {
   // impact point and a softer fill along the barrel — so the laser paints its
   // surroundings red. They stay in the graph permanently with intensity 0 when
   // idle: toggling visibility would recompile every shader on first equip.
-  const impactLight = new THREE.PointLight(0xff2a24, 0, 2.4, 2)
+  const impactLight = new THREE.PointLight(0xff2a24, 0, 1.15, 2)
   impactLight.name = 'laser-impact-light'
-  const beamLight = new THREE.PointLight(0xff2a24, 0, 3.6, 2)
+  const beamLight = new THREE.PointLight(0xff2a24, 0, 2.0, 2)
   beamLight.name = 'laser-beam-light'
   beamGroup.add(impactLight, beamLight)
 
@@ -400,9 +409,9 @@ export function createLaserPointer(): LaserPointerRig {
       dotSprite.position.copy(hit.point).addScaledVector(normal, 0.015)
       // Red spill onto the surface: bright at the impact, softer along the beam.
       impactLight.position.copy(hit.point).addScaledVector(normal, 0.05)
-      impactLight.intensity = 2.4
+      impactLight.intensity = 1.15
       beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
-      beamLight.intensity = 0.8
+      beamLight.intensity = 0.4
       const onBox = typeof hit.object.userData.boxIndex === 'number'
       const rawSocial = hit.object.userData.socialIndex
       const socialIndex = typeof rawSocial === 'number' ? rawSocial : null
@@ -416,7 +425,7 @@ export function createLaserPointer(): LaserPointerRig {
     // Aiming into the void: the beam itself still glows, the impact does not.
     impactLight.intensity = 0
     beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
-    beamLight.intensity = 0.35
+    beamLight.intensity = 0.18
     return null
   }
 

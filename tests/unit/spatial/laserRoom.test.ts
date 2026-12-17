@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { createRoomBoxes } from '~/utils/three/objects/createRoomBoxes'
 import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
+import { collectLaserTargets } from '~/utils/three/player/laserTargets'
 import { createFlashlight } from '~/utils/three/player/flashlight'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { createRoom } from '~/utils/three/objects/createRoom'
@@ -170,13 +171,9 @@ describe('laser beam vs the corridor shell', () => {
     const scene = new THREE.Scene()
     scene.add(env.root)
     scene.add(camera)
-    // Same target set the app builds: crates + shell + corridor + door leaf.
-    const targets: THREE.Object3D[] = [...env.roomBoxes.pickTargets]
-    const shell = env.root.getObjectByName('bright-room-shell')
-    if (shell) shell.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) targets.push(o) })
-    for (const root of [env.room.group, env.hallDoor.group]) {
-      root.traverse((o: THREE.Object3D) => { if ((o as THREE.Mesh).isMesh) targets.push(o) })
-    }
+    // Same target set the app builds: every solid stage mesh, clear films and
+    // the paper sheet excluded.
+    const targets = collectLaserTargets(env.root, new Set([env.paper.mesh]))
     const laser = createLaserPointer()
     laser.mount(camera)
     scene.add(laser.beamGroup)
@@ -194,7 +191,7 @@ describe('laser beam vs the corridor shell', () => {
     let aim: ReturnType<typeof laser.update> = null
     for (let i = 0; i < 90; i++) aim = laser.update(0.016, camera, targets)
     expect(aim).not.toBeNull()
-    // The beam must terminate on the wall (~1.5m), NOT run its full 9m range
+    // The beam must terminate on the wall (~1.5m), NOT run its full range
     // through the wall into the corridor.
     expect(aim!.distance).toBeLessThan(4)
     expect(aim!.boxIndex).toBeNull()
@@ -202,6 +199,92 @@ describe('laser beam vs the corridor shell', () => {
     expect(beam.scale.z).toBeLessThan(4)
     env.dispose()
     laser.dispose()
+  })
+
+  it('aims back into the gallery corridor from the doorway: floor and ceiling catch the beam + dot', () => {
+    const camera = new THREE.PerspectiveCamera()
+    const env = createStageEnvironment(camera)
+    const scene = new THREE.Scene()
+    scene.add(env.root)
+    scene.add(camera)
+    const targets = collectLaserTargets(env.root, new Set([env.paper.mesh]))
+    const laser = createLaserPointer()
+    laser.mount(camera)
+    scene.add(laser.beamGroup)
+
+    // Doorway band: inside the room (laser equipped) while the door is still
+    // open — the player turns around and aims down the gallery corridor.
+    const doorZ = (env.room.bounds.zMin + env.room.bounds.zMax) / 2
+    const x = env.room.roomEnterX - 0.25
+    for (let i = 0; i < 80; i++) {
+      env.hallDoor.update(x, doorZ, 0.016)
+      env.room.update(x, 0.016, env.hallDoor.sealed)
+      env.updateSections(x, true)
+    }
+    expect(env.hallDoor.sealed).toBe(false)
+    expect(x).toBeLessThan(env.room.roomEnterX)
+
+    camera.position.set(x, 1.65, doorZ)
+    camera.rotation.order = 'YXZ'
+    camera.rotation.y = -Math.PI / 2 // forward = +x (east, back to the corridor)
+    scene.updateMatrixWorld(true)
+
+    const dot = laser.beamGroup.children.find((c) => (c as THREE.Sprite).isSprite) as THREE.Sprite
+    laser.setEquipped(true)
+
+    // Slightly down -> hall2 floor (lives in the streamed hall2 section).
+    camera.rotation.x = -0.22
+    camera.updateMatrixWorld(true)
+    let aim: ReturnType<typeof laser.update> = null
+    for (let i = 0; i < 90; i++) aim = laser.update(0.016, camera, targets)
+    expect(aim).not.toBeNull()
+    expect(aim!.point.y).toBeCloseTo(0, 1)
+    expect(aim!.point.x).toBeGreaterThan(env.room.bounds.xEast)
+    expect(aim!.distance).toBeGreaterThan(4)
+    expect(aim!.distance).toBeLessThan(8.5)
+    expect(dot.visible).toBe(true)
+    expect(dot.position.distanceTo(aim!.point)).toBeLessThan(0.1)
+
+    // Slightly up -> hall2 ceiling (same section group).
+    camera.rotation.x = 0.22
+    camera.updateMatrixWorld(true)
+    aim = laser.update(0.016, camera, targets)
+    expect(aim).not.toBeNull()
+    expect(aim!.point.y).toBeCloseTo(environmentConfig.room.height, 1)
+    expect(aim!.distance).toBeLessThan(8.5)
+    expect(dot.visible).toBe(true)
+
+    // Level shot straight down the corridor -> the far wall at the end of the
+    // main corridor (~25 m) must still catch the beam within its range.
+    camera.rotation.x = 0
+    camera.updateMatrixWorld(true)
+    aim = laser.update(0.016, camera, targets)
+    expect(aim).not.toBeNull()
+    expect(aim!.distance).toBeGreaterThan(18)
+    expect(aim!.distance).toBeLessThan(28)
+    expect(dot.visible).toBe(true)
+
+    env.dispose()
+    laser.dispose()
+  })
+
+  it('skips clear glass / decals and the excluded paper sheet', () => {
+    const env = createStageEnvironment(new THREE.PerspectiveCamera())
+    const targets = collectLaserTargets(env.root, new Set([env.paper.mesh]))
+    expect(targets).not.toContain(env.paper.mesh)
+    expect(targets.length).toBeGreaterThan(50)
+    for (const mesh of targets) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const raw of mats) {
+        const mat = raw as THREE.Material & { transparent?: boolean; depthWrite?: boolean }
+        // No invisible film or depthWrite-off decal may stop the beam.
+        if (mat.transparent === true) expect(mat.depthWrite).not.toBe(false)
+      }
+    }
+    // The crates and social plaques are still in the list.
+    for (const t of env.roomBoxes.pickTargets) expect(targets).toContain(t)
+    for (const t of env.socialSigns.pickTargets) expect(targets).toContain(t)
+    env.dispose()
   })
 })
 
