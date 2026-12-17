@@ -103,15 +103,19 @@ describe('window series rig (frames + anti-glare glass, empty void behind)', () 
     }
   })
 
-  it('uses anti-glare glass with nothing behind it (empty void)', () => {
+  it('uses optically clear anti-glare glass so no pane film shows over the sky', () => {
     for (const win of rig.windows) {
       const mat = win.glassMesh.material as THREE.MeshBasicMaterial
       // Fully unlit pane: even Lambert diffuse would catch the glow light that
       // sits centimeters in front of the glass and blow a radial blob over the TV.
       expect(mat.isMeshBasicMaterial).toBe(true)
       expect(mat.transparent).toBe(true)
-      expect(mat.opacity).toBeLessThanOrEqual(0.15)
       expect(mat.depthWrite).toBe(false)
+      // No tint and no fog: a faint grey MeshBasic pane picks up the scene fog
+      // and reads as a visible blue-grey sheet laid over the black starfield.
+      expect(mat.opacity).toBe(0)
+      expect(mat.color.getHex()).toBe(0x000000)
+      expect(mat.fog).toBe(false)
 
       // A window group contains exactly 4 frame borders + 1 glass pane +
       // 1 lit title plate + 1 wire + 1 string of bulbs — no backing wall, no
@@ -140,14 +144,19 @@ describe('window series rig (frames + anti-glare glass, empty void behind)', () 
     }
   })
 
-  it('mounts a lit title plate above each window with the configured title', () => {
+  it('mounts a text-only luminous title decal above each window with the configured title', () => {
     rig.group.updateMatrixWorld(true)
     const world = new THREE.Vector3()
     for (let i = 0; i < rig.windows.length; i++) {
       const win = rig.windows[i]
       expect(win.item.title).toBe(windowItems[i].title)
-      const mat = win.titlePlate.material as THREE.MeshStandardMaterial
-      expect(mat.emissiveIntensity).toBeGreaterThan(0.5)
+      // Transparent unlit decal — no lit slab/background box may render over
+      // the wall from oblique angles, and it must not write depth.
+      const mat = win.titlePlate.material as THREE.MeshBasicMaterial
+      expect(mat.isMeshBasicMaterial).toBe(true)
+      expect(mat.transparent).toBe(true)
+      expect(mat.depthWrite).toBe(false)
+      expect(mat.toneMapped).toBe(false)
       // Plate world position sits above the window head, centered on the window
       win.titlePlate.getWorldPosition(world)
       expect(world.y).toBeGreaterThan(rig.layout.headY)

@@ -167,16 +167,19 @@ export function createWindowSeries(
     metalness: 0.7
   })
   const screenMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
-  const plateBaseColor = 0x15161a
   const glassMaterial = new THREE.MeshBasicMaterial({
-    // Fully unlit pane — the anti-glare contract. The window glow light sits
-    // 3.5cm in front of this glass at its center, and decay-2 irradiance at
-    // that range is enormous: any lit material (Lambert diffuse included)
-    // renders a blown radial blob over the TV. MeshBasic ignores lights.
-    color: 0xa3a3a3,
+    // Optically clear pane — the anti-glare contract. Fully unlit and fully
+    // transparent: the window glow light sits 3.5cm in front of this glass at
+    // its center, and decay-2 irradiance at that range is enormous, so any
+    // lit material would render a blown radial blob over the TV. Fog is off
+    // too: MeshBasicMaterial defaults to fog: true, which tinted the pane
+    // blue-grey against the black starfield behind it and read as a visible
+    // sheet of glass over the sky. The mesh stays in the scene for structure.
+    color: 0x000000,
     transparent: true,
-    opacity: 0.02,
-    depthWrite: false
+    opacity: 0,
+    depthWrite: false,
+    fog: false
   })
 
   disposables.push(
@@ -418,34 +421,55 @@ export function createWindowSeries(
     return tex
   }
 
+  const TITLE_TEX_ANISOTROPY = 8
+
   function makeTitleTexture(title: string, accentColor: string | undefined): THREE.CanvasTexture | null {
     if (typeof document === 'undefined') return null
+    // 2× canvas so the lettering stays crisp at grazing angles along the
+    // corridor, where the 1.3 m plate is heavily foreshortened.
     const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = 96
+    canvas.width = 1024
+    canvas.height = 192
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
 
-    ctx.fillStyle = '#000000'
-    ctx.fillRect(0, 0, 512, 96)
+    // Transparent background: ONLY the lettering and its accent rule are
+    // drawn, so from the side the plate reads as text on the wall — never as
+    // a dark rectangle/box pasted above the window.
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
 
     const accent = accentColor ?? '#c9c4b8'
     ctx.fillStyle = accent
-    ctx.fillRect(196, 84, 120, 4)
+    ctx.fillRect(392, 166, 240, 8)
 
     ctx.fillStyle = '#e8e2d4'
-    ctx.font = 'bold 40px Georgia, serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    const spacing = (ctx as CanvasRenderingContext2D & { letterSpacing?: string })
     try {
-      ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '10px'
+      spacing.letterSpacing = '20px'
     } catch {
       /* letterSpacing unsupported — plain spacing still reads fine */
     }
-    ctx.fillText(title, 256, 42)
+    // Fit long company names inside the plate instead of clipping them.
+    let titleSize = 80
+    ctx.font = `bold ${titleSize}px Georgia, serif`
+    while (ctx.measureText(title).width > 900 && titleSize > 48) {
+      titleSize -= 4
+      ctx.font = `bold ${titleSize}px Georgia, serif`
+    }
+    ctx.fillText(title, 512, 82)
+    try {
+      spacing.letterSpacing = '0px'
+    } catch {
+      /* no-op */
+    }
 
     const tex = new THREE.CanvasTexture(canvas)
     tex.colorSpace = THREE.SRGBColorSpace
+    // Anisotropic filtering keeps the oblique view from collapsing into a
+    // mip-blurred smear at corridor side angles.
+    tex.anisotropy = TITLE_TEX_ANISOTROPY
     return tex
   }
 
@@ -489,7 +513,7 @@ export function createWindowSeries(
     frameDepth
   )
   const glassGeometry = new THREE.PlaneGeometry(layout.glazingWidth, layout.glazingHeight)
-  const plateGeometry = new THREE.PlaneGeometry(1.3, 0.24)
+  const plateGeometry = new THREE.PlaneGeometry(1.3, 0.244)
   // String light: thin dark wire + discrete glowing bulbs spaced along the
   // inner reveal — recessed inside the opening, behind the glass.
   const revealPath = buildRectOutlinePath(
@@ -559,14 +583,18 @@ export function createWindowSeries(
     glassMesh.receiveShadow = false
     frameGroup.add(glassMesh)
 
-    // Lit title plate above the window (on the lintel face)
-    const plateMaterial = new THREE.MeshStandardMaterial({
-      color: 0x15161a,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.8,
-      roughness: 0.85
+    // Text-only luminous decal above the window (on the lintel face): the
+    // transparent glyph/rule canvas is drawn unlit and never receives or
+    // blocks light, so there is no dark slab to catch the flashlight or read
+    // as a box from oblique angles — only the company name and accent rule.
+    const titleTexture = titleTexs[i] ?? null
+    const plateMaterial = new THREE.MeshBasicMaterial({
+      map: titleTexture,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      opacity: titleTexture ? 1 : 0
     })
-    if (titleTexs[i]) plateMaterial.emissiveMap = titleTexs[i]!
     disposables.push(plateMaterial)
 
     const titlePlate = new THREE.Mesh(plateGeometry, plateMaterial)
