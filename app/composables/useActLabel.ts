@@ -4,6 +4,7 @@ import { useBoxReader } from '~/stores/boxReader'
 import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useInteractionState } from '~/stores/interactionState'
 import { useDeviceState } from '~/stores/deviceState'
+import { useTvState } from '~/stores/tvState'
 
 /**
  * The touch ACT button's current label, shared by the button itself and
@@ -16,12 +17,14 @@ export function useActLabel(): ComputedRef<string> {
   const { hovered: socialHovered } = useSocialLinkState()
   const { paper, interactable } = useInteractionState()
   const { laserEquipped } = useDeviceState()
+  const { activeWindow } = useTvState()
 
   return computed(() =>
     touchActionLabel({
       readerOpen: open.value !== null,
       paperHeld: paper.value === 'held',
       paperInteractable: interactable.value,
+      tvActive: activeWindow.value !== null,
       boxHovered: boxHovered.value !== null,
       socialHovered: socialHovered.value !== null,
       laserEquipped: laserEquipped.value

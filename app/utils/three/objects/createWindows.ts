@@ -40,6 +40,10 @@ export interface WindowSeriesRig {
   readonly activeIndex: number
   /** The single pooled window light, repositioned to whichever window is active. */
   readonly glowLight: THREE.PointLight
+  /** Scrolls the active window's TV text by one step (3 lines). */
+  scrollActiveTvText: (direction: 1 | -1) => void
+  /** Company link of the active window, if any. */
+  activeTvLink: () => string | null
   dispose: () => void
 }
 
@@ -63,8 +67,8 @@ const STATIC_CYCLE_INTERVAL = 0.085
 const STATIC_FRAME_COUNT = 6
 const STATIC_W = 256
 const STATIC_H = 144
-const CONTENT_W = 512
-const CONTENT_H = 288
+const CONTENT_W = 1024
+const CONTENT_H = 576
 
 // Dim string lighting inside each window opening (recessed behind the glass):
 // a thin dark wire hugging the inner reveal with small glowing bulbs spaced
@@ -236,14 +240,51 @@ export function createWindowSeries(
     for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1)
   }
 
-  function makeContentTexture(content: WindowContent, index: number): THREE.CanvasTexture | null {
-    if (typeof document === 'undefined') return null
-    const canvas = document.createElement('canvas')
-    canvas.width = CONTENT_W
-    canvas.height = CONTENT_H
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
+  interface ContentDraw {
+    ctx: CanvasRenderingContext2D
+    tex: THREE.CanvasTexture
+    content: WindowContent
+    index: number
+  }
+  const contentDraws: Array<ContentDraw | null> = []
+  const CONTENT_VISIBLE_LINES = 9
 
+  /** Word-wrap the explanation paragraphs to the panel width ('' = gap). */
+  function wrappedContentLines(
+    ctx: CanvasRenderingContext2D,
+    content: WindowContent
+  ): string[] {
+    ctx.font = '30px Georgia, serif'
+    const maxWidth = CONTENT_W - 170
+    const out: string[] = []
+    content.paragraphs.forEach((paragraph, pi) => {
+      if (pi > 0) out.push('')
+      let line = ''
+      for (const word of paragraph.split(' ')) {
+        const test = line ? `${line} ${word}` : word
+        if (line && ctx.measureText(test).width > maxWidth) {
+          out.push(line)
+          line = word
+        } else {
+          line = test
+        }
+      }
+      if (line) out.push(line)
+    })
+    return out
+  }
+
+  /**
+   * Draws one company's content onto its TV texture at a scroll offset.
+   * The screen shows CONTENT_VISIBLE_LINES wrapped lines at a time; the
+   * the ↑/↓ keys (or a vertical touch drag) scroll the rest (scrollActiveTvText).
+   */
+  function drawContent(
+    ctx: CanvasRenderingContext2D,
+    content: WindowContent,
+    index: number,
+    scrollLines: number
+  ): void {
     // A powered LCD is never pure black — the panel reads as dark gray, but
     // FLAT: no center lift. A radial bias glow here blooms into a hotspot that
     // washes out the body text; legibility needs the even dark panel.
@@ -253,25 +294,91 @@ export function createWindowSeries(
     const accent = content.accentColor ?? '#c9c4b8'
     // Accent corner tick
     ctx.fillStyle = accent
-    ctx.fillRect(36, 40, 8, 26)
+    ctx.fillRect(64, 64, 14, 44)
 
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = accent
-    ctx.font = 'bold 44px Georgia, serif'
-    ctx.fillText(content.heading, 60, 66)
+    // Auto-fit the heading: long company taglines shrink to fit one line
+    // instead of spilling off the panel.
+    let headingSize = 72
+    ctx.font = `bold ${headingSize}px Georgia, serif`
+    const headingWidth = ctx.measureText(content.heading).width
+    const maxHeadingWidth = CONTENT_W - 220
+    if (headingWidth > maxHeadingWidth) {
+      headingSize = Math.max(40, Math.floor(72 * (maxHeadingWidth / headingWidth)))
+      ctx.font = `bold ${headingSize}px Georgia, serif`
+    }
+    ctx.fillText(content.heading, 110, 116)
 
     ctx.fillStyle = '#c9c4b8'
-    ctx.font = '22px Georgia, serif'
-    content.lines.forEach((line, i) => {
-      ctx.fillText(line, 60, 130 + i * 32)
-    })
+    ctx.font = '30px Georgia, serif'
+    const wrappedLines = wrappedContentLines(ctx, content)
+    wrappedLines
+      .slice(scrollLines, scrollLines + CONTENT_VISIBLE_LINES)
+      .forEach((line, i) => {
+        ctx.fillText(line, 110, 196 + i * 40)
+      })
+
+    // Soft edge fades say "more text this way": shadowed bottom edge =
+    // scroll down for more, shadowed top edge = more above.
+    if (scrollLines > 0) {
+      const topFade = ctx.createLinearGradient(0, 0, 0, 90)
+      topFade.addColorStop(0, 'rgba(24, 28, 36, 0.85)')
+      topFade.addColorStop(1, 'rgba(24, 28, 36, 0)')
+      ctx.fillStyle = topFade
+      ctx.fillRect(0, 0, CONTENT_W, 90)
+    }
+    if (scrollLines + CONTENT_VISIBLE_LINES < wrappedLines.length) {
+      const bottomFade = ctx.createLinearGradient(0, CONTENT_H - 90, 0, CONTENT_H)
+      bottomFade.addColorStop(0, 'rgba(24, 28, 36, 0)')
+      bottomFade.addColorStop(1, 'rgba(24, 28, 36, 0.92)')
+      ctx.fillStyle = bottomFade
+      ctx.fillRect(0, CONTENT_H - 90, CONTENT_W, 90)
+    }
+
+    // Scrollbar (only when the text overflows): track + thumb sized by
+    // visible/total lines, so scroll position reads at a glance — plus a
+    // down chevron at the bottom edge while more text waits below.
+    if (wrappedLines.length > CONTENT_VISIBLE_LINES) {
+      const trackX = CONTENT_W - 52
+      const trackTop = 170
+      const trackH = CONTENT_H - 240
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.10)'
+      ctx.beginPath()
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(trackX, trackTop, 10, trackH, 5)
+      else ctx.rect(trackX, trackTop, 10, trackH)
+      ctx.fill()
+      const thumbH = Math.max(36, (trackH * CONTENT_VISIBLE_LINES) / wrappedLines.length)
+      const maxScroll = wrappedLines.length - CONTENT_VISIBLE_LINES
+      const thumbY =
+        trackTop + (maxScroll > 0 ? ((trackH - thumbH) * scrollLines) / maxScroll : 0)
+      ctx.fillStyle = 'rgba(255, 190, 90, 0.9)'
+      ctx.beginPath()
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(trackX, thumbY, 10, thumbH, 5)
+      else ctx.rect(trackX, thumbY, 10, thumbH)
+      ctx.fill()
+      if (scrollLines + CONTENT_VISIBLE_LINES < wrappedLines.length) {
+        // "More below" cue: parked in the empty left gutter beside the text
+        // column, well clear of the panel's bottom edge (the old centre
+        // chevron sat 14px from the edge and read as clipped).
+        const cueX = 84
+        const cueBaseY = 500
+        ctx.fillStyle = 'rgba(255, 190, 90, 0.95)'
+        ctx.beginPath()
+        ctx.moveTo(cueX - 15, cueBaseY)
+        ctx.lineTo(cueX + 15, cueBaseY)
+        ctx.lineTo(cueX, cueBaseY + 20)
+        ctx.closePath()
+        ctx.fill()
+      }
+    }
 
     // Channel tag
     ctx.fillStyle = 'rgba(255, 255, 255, 0.38)'
-    ctx.font = 'bold 15px "Courier New", monospace'
+    ctx.font = 'bold 24px "Courier New", monospace'
     ctx.textAlign = 'right'
-    ctx.fillText(`CH-0${index + 1}`, CONTENT_W - 28, CONTENT_H - 24)
+    ctx.fillText(`CH-0${index + 1}`, CONTENT_W - 48, CONTENT_H - 36)
 
     drawScanlines(ctx, CONTENT_W, CONTENT_H)
 
@@ -289,9 +396,25 @@ export function createWindowSeries(
     vignette.addColorStop(1, 'rgba(0, 0, 0, 0.45)')
     ctx.fillStyle = vignette
     ctx.fillRect(0, 0, CONTENT_W, CONTENT_H)
+  }
 
+  function makeContentTexture(content: WindowContent, index: number): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') {
+      contentDraws.push(null)
+      return null
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = CONTENT_W
+    canvas.height = CONTENT_H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      contentDraws.push(null)
+      return null
+    }
+    drawContent(ctx, content, index, 0)
     const tex = new THREE.CanvasTexture(canvas)
     tex.colorSpace = THREE.SRGBColorSpace
+    contentDraws.push({ ctx, tex, content, index })
     return tex
   }
 
@@ -760,6 +883,7 @@ export function createWindowSeries(
   let glitchSwapT = 0
   let glitchShowContent = false
   const windowGlow = windows.map(() => 0)
+  const scrollOffsets = items.map(() => 0)
 
   /**
    * Per-frame driver: proximity detection → cart-follow animation →
@@ -904,6 +1028,24 @@ export function createWindowSeries(
     glowLight.intensity = GLOW_LIGHT_INTENSITY * Math.max(GLOW_LIGHT_IDLE_FLOOR, brightestGlow)
   }
 
+  /** Scrolls the active window's TV texture text by one step (3 lines). */
+  function scrollActiveTvText(direction: 1 | -1): void {
+    const i = activeIndex
+    if (i < 0) return
+    const rec = contentDraws[i]
+    if (!rec) return
+    const total = wrappedContentLines(rec.ctx, rec.content).length
+    const maxOffset = Math.max(0, total - CONTENT_VISIBLE_LINES)
+    const current = scrollOffsets[i] ?? 0
+    scrollOffsets[i] = Math.min(maxOffset, Math.max(0, current + direction * 3))
+    drawContent(rec.ctx, rec.content, rec.index, scrollOffsets[i])
+    rec.tex.needsUpdate = true
+  }
+
+  function activeTvLink(): string | null {
+    return activeIndex >= 0 ? (items[activeIndex]?.link ?? null) : null
+  }
+
   function dispose(): void {
     for (const tex of staticFrames) tex.dispose()
     for (const tex of contentTexs) tex?.dispose()
@@ -928,6 +1070,8 @@ export function createWindowSeries(
     get glowLight(): THREE.PointLight {
       return glowLight
     },
+    scrollActiveTvText,
+    activeTvLink,
     dispose
   }
 }

@@ -157,6 +157,13 @@ describe('touchActionLabel (ACT text harmonized with the HUD prompts)', () => {
     expect(touchActionLabel({ ...base, boxHovered: true, socialHovered: true })).toBe('VIEW')
     expect(touchActionLabel({ ...base, socialHovered: true })).toBe('VISIT')
   })
+
+  it('in front of a TV window the button reads OPEN LINK (paper still wins)', () => {
+    expect(touchActionLabel({ ...base, tvActive: true })).toBe('OPEN LINK')
+    expect(
+      touchActionLabel({ ...base, tvActive: true, paperInteractable: true })
+    ).toBe('PICK UP')
+  })
 })
 
 describe('analog movement in the body integrator', () => {

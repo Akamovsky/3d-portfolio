@@ -28,6 +28,7 @@ import {
 } from '~/stores/flashlightState'
 import { useInteractionState, setPaperInteractable } from '~/stores/interactionState'
 import { setLaserEquipped } from '~/stores/deviceState'
+import { setActiveWindow } from '~/stores/tvState'
 import { useNeonState, activateGalleryPhase } from '~/stores/neonState'
 import { moveCommand } from '~/utils/input/moveInput'
 import { flashlightConfig } from '~/config/three/flashlight.config'
@@ -182,6 +183,11 @@ export function useThreeScene() {
     ctx.environment.neon2.update(neonStore.arrow2.value, elapsed, dt)
     ctx.environment.frames.update(neonStore.fluorescent.value, elapsed, dt)
     ctx.environment.windows.update(ctx.player.body.x, elapsed, dt)
+    setActiveWindow(
+      ctx.environment.windows.activeIndex >= 0
+        ? ctx.environment.windows.activeIndex
+        : null
+    )
     ctx.environment.hallDoor.update(ctx.player.body.x, dt)
     ctx.environment.room.update(ctx.player.body.x, dt, ctx.environment.hallDoor.sealed)
     ctx.environment.updateSections(

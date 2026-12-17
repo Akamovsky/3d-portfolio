@@ -10,6 +10,7 @@ import {
 } from '~/stores/interactionState'
 import { closeBoxReader, setBoxHovered, useBoxReader } from '~/stores/boxReader'
 import { setSocialLinkHovered } from '~/stores/socialLinkState'
+import { setActiveWindow } from '~/stores/tvState'
 import { enabledSocialLinks } from '~/config/content/socialLinks.config'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
@@ -167,6 +168,58 @@ describe('flashlight toggle gating while the laser is equipped', () => {
     } finally {
       window.open = originalOpen
       setSocialLinkHovered(null)
+    }
+  })
+
+  it('arrow keys scroll the TV, Enter opens its link, vertical touch drag scrolls instead of looking', () => {
+    const scrollSpy = vi.fn()
+    const openSpy = vi.fn()
+    const originalOpen = window.open
+    window.open = openSpy as unknown as typeof window.open
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const target = ref<HTMLElement | null>(container)
+    const instance = ref<ThreeSceneInstance | null>({
+      laser: { equipped: false },
+      player: { look: { yaw: 0, pitch: 0 } },
+      environment: {
+        windows: {
+          scrollActiveTvText: scrollSpy,
+          activeTvLink: () => 'https://example.com/copperleaf'
+        }
+      }
+    } as unknown as ThreeSceneInstance)
+    const Comp = defineComponent({
+      setup() {
+        actions = usePlayerControls(target, instance)
+        return () => h('div')
+      }
+    })
+    wrapper = mount(Comp)
+    setActiveWindow(0)
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' }))
+      expect(scrollSpy).toHaveBeenCalledWith(1)
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }))
+      expect(scrollSpy).toHaveBeenCalledWith(-1)
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }))
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://example.com/copperleaf',
+        '_blank',
+        expect.stringContaining('noopener')
+      )
+      scrollSpy.mockClear()
+      actions!.lookBy(0, -60)
+      expect(scrollSpy).toHaveBeenCalledWith(1)
+      const look = (
+        instance.value as unknown as { player: { look: { yaw: number } } }
+      ).player.look
+      expect(look.yaw).toBe(0)
+      actions!.lookBy(30, 0)
+      expect(look.yaw).not.toBe(0)
+    } finally {
+      setActiveWindow(null)
+      window.open = originalOpen
     }
   })
 })

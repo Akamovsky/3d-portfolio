@@ -111,6 +111,8 @@ export interface TouchActionContext {
   readerOpen: boolean
   paperHeld: boolean
   paperInteractable: boolean
+  /** Player stands in front of a gallery window (TV link available). */
+  tvActive?: boolean
   boxHovered: boolean
   socialHovered: boolean
   laserEquipped: boolean
@@ -125,6 +127,7 @@ export function touchActionLabel(ctx: TouchActionContext): string {
   if (ctx.readerOpen) return 'CLOSE'
   if (ctx.paperHeld) return 'PUT BACK'
   if (ctx.paperInteractable) return 'PICK UP'
+  if (ctx.tvActive) return 'OPEN LINK'
   if (ctx.boxHovered) return 'VIEW'
   if (ctx.socialHovered) return 'VISIT'
   if (!ctx.laserEquipped) return 'LIGHT'

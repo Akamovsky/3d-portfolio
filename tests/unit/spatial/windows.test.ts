@@ -213,6 +213,18 @@ describe('broadcast cart & rail behind the windows', () => {
     expect(screenMat.color.r).toBeLessThanOrEqual(1)
   })
 
+  it('TV text scrolls via the keyboard/touch API and exposes the company link', () => {
+    const localRig = createWindowSeries()
+    const centerX = localRig.layout.windowCentersX[0]!
+    for (let i = 0; i < 240; i++) localRig.update(centerX, i * 0.016, 0.016)
+    expect(localRig.activeIndex).toBe(0)
+    expect(localRig.activeTvLink()).toBe(windowItems[0]!.link)
+    expect(() => localRig.scrollActiveTvText(1)).not.toThrow()
+    expect(() => localRig.scrollActiveTvText(-1)).not.toThrow()
+    expect(localRig.activeTvLink()).toBe(windowItems[0]!.link)
+    localRig.dispose()
+  })
+
   it('separates the TV from the night sky without any halo gimmick', () => {
     const cart = rig.group.children.find((c) => c.name === 'tv-cart') as THREE.Group
     // No additive halo planes — separation comes from the lit panel + warm metals
