@@ -377,6 +377,7 @@ export function useThreeScene() {
               flashlight: useFlashlightState().enabled.value,
               brightness: useFlashlightState().brightness.value,
               paper: useInteractionState().paper.value,
+              aboutPhotoMood: environment.paper.photoMood(),
               neon: useNeonState().neon.value
             }
           }
