@@ -69,22 +69,27 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
 
   it('organizes frames in a structured grid layout across the wall', () => {
     const rig = createPictureFrames()
-    expect(rig.grid.rows).toBe(2)
-    expect(rig.grid.cols).toBe(3)
+    // Structural contract (count-agnostic): the grid covers every frame,
+    // rows = ceil(count / cols), full rows hold `cols` frames except the last.
+    expect(rig.grid.cols).toBeGreaterThan(0)
+    expect(rig.grid.rows).toBe(Math.ceil(techStackConfig.length / rig.grid.cols))
 
-    const row0 = rig.frames.filter((f) => f.row === 0)
-    const row1 = rig.frames.filter((f) => f.row === 1)
-
-    expect(row0).toHaveLength(3)
-    expect(row1).toHaveLength(3)
+    const rows = Array.from({ length: rig.grid.rows }, (_, r) =>
+      rig.frames.filter((f) => f.row === r)
+    )
+    expect(rows.reduce((sum, row) => sum + row.length, 0)).toBe(techStackConfig.length)
+    expect(rows[0]).toHaveLength(rig.grid.cols)
 
     // Top row is higher than bottom row
-    expect(row0[0]!.group.position.y).toBeGreaterThan(row1[0]!.group.position.y)
+    expect(rows[0]![0]!.group.position.y).toBeGreaterThan(
+      rows[rows.length - 1]![0]!.group.position.y
+    )
 
-    // Columns are ordered horizontally from left to right
-    for (let c = 1; c < row0.length; c++) {
-      expect(row0[c]!.group.position.x).toBeGreaterThan(row0[c - 1]!.group.position.x)
-      expect(row1[c]!.group.position.x).toBeGreaterThan(row1[c - 1]!.group.position.x)
+    // Columns are ordered horizontally from left to right in every row
+    for (const row of rows) {
+      for (let c = 1; c < row.length; c++) {
+        expect(row[c]!.group.position.x).toBeGreaterThan(row[c - 1]!.group.position.x)
+      }
     }
   })
 

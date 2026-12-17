@@ -1,5 +1,11 @@
 import * as THREE from 'three'
 import type { TechStackItem } from '~/config/content/techStack.config'
+import {
+  POSTGRES_LOGO_BODY,
+  POSTGRES_LOGO_EYES,
+  POSTGRES_LOGO_STROKES,
+  POSTGRES_LOGO_VIEW
+} from './postgresqlLogoGeometry'
 
 const POSTER_WIDTH = 512
 const POSTER_HEIGHT = 640
@@ -174,6 +180,132 @@ function drawTechLogo(
       ctx.bezierCurveTo(1.996 * s, 8.937 * s, 0.528 * s, 7.446 * s, -1.097 * s, 5.797 * s)
       ctx.bezierCurveTo(-3.744 * s, 3.11 * s, -6.808 * s, 0 * s, -13.5 * s, 0 * s)
       ctx.closePath()
+      ctx.fill()
+      break
+    }
+
+    case 'react': {
+      const s = size / 100
+      // React atom: nucleus + three elliptical orbits at 60° steps.
+      ctx.strokeStyle = color
+      ctx.lineWidth = 4.5 * s
+      for (const rot of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
+        ctx.beginPath()
+        ctx.ellipse(0, 0, 46 * s, 18 * s, rot, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 8 * s, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+
+    case 'postgresql': {
+      // Official Slonik elephant head (body filled in brand blue, white
+      // crease/outline strokes and eyes over it) scaled to the icon slot.
+      const s = size / POSTGRES_LOGO_VIEW.height
+      ctx.save()
+      ctx.translate(
+        -(POSTGRES_LOGO_VIEW.width / 2) * s,
+        -(POSTGRES_LOGO_VIEW.height / 2) * s
+      )
+      ctx.scale(s, s)
+
+      ctx.fillStyle = color
+      ctx.fill(new Path2D(POSTGRES_LOGO_BODY))
+
+      ctx.strokeStyle = '#eef4ff'
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 12.4651
+      for (const stroke of POSTGRES_LOGO_STROKES) {
+        ctx.lineJoin = stroke.bevel ? 'bevel' : 'round'
+        ctx.stroke(new Path2D(stroke.d))
+      }
+
+      ctx.fillStyle = '#ffffff'
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineCap = 'butt'
+      ctx.lineJoin = 'miter'
+      for (const eye of POSTGRES_LOGO_EYES) {
+        const path = new Path2D(eye.d)
+        ctx.lineWidth = eye.strokeWidth
+        ctx.fill(path)
+        ctx.stroke(path)
+      }
+      ctx.restore()
+      break
+    }
+
+    case 'redis': {
+      const s = size / 100
+      // Isometric cube (three shaded faces) with the white keyhole mark.
+      ctx.fillStyle = '#f2594b'
+      ctx.beginPath()
+      ctx.moveTo(0, -46 * s)
+      ctx.lineTo(40 * s, -23 * s)
+      ctx.lineTo(0, 0)
+      ctx.lineTo(-40 * s, -23 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(-40 * s, -23 * s)
+      ctx.lineTo(0, 0)
+      ctx.lineTo(0, 46 * s)
+      ctx.lineTo(-40 * s, 23 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#a92a22'
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(40 * s, -23 * s)
+      ctx.lineTo(40 * s, 23 * s)
+      ctx.lineTo(0, 46 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.moveTo(0, 2 * s)
+      ctx.lineTo(13 * s, 12 * s)
+      ctx.lineTo(0, 24 * s)
+      ctx.lineTo(-13 * s, 12 * s)
+      ctx.closePath()
+      ctx.fill()
+      break
+    }
+
+    case 'docker': {
+      const s = size / 100
+      // Whale body + tail, containers stacked on its back.
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(-46 * s, -8 * s, 78 * s, 38 * s, 18 * s)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.moveTo(28 * s, -2 * s)
+      ctx.lineTo(48 * s, -24 * s)
+      ctx.lineTo(48 * s, 6 * s)
+      ctx.lineTo(38 * s, 16 * s)
+      ctx.lineTo(30 * s, 10 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#dceefb'
+      const container = (x: number, y: number, w: number, h: number) => {
+        ctx.beginPath()
+        ctx.roundRect(x * s, y * s, w * s, h * s, 3 * s)
+        ctx.fill()
+      }
+      container(-38, -22, 15, 14)
+      container(-20, -26, 15, 14)
+      container(-2, -22, 15, 14)
+      container(-29, -38, 15, 13)
+      container(-11, -40, 15, 13)
+      // Eye cutout.
+      ctx.fillStyle = '#0d0f13'
+      ctx.beginPath()
+      ctx.arc(-32 * s, 8 * s, 3.2 * s, 0, Math.PI * 2)
       ctx.fill()
       break
     }
