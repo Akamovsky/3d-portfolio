@@ -8,18 +8,26 @@ export interface TechStackItem {
 }
 
 /**
- * Tech Stack Configuration
+ * Tech Stack Configuration (fictional sample content for Folany)
  * Picture frames on the opposite wall are dynamically generated to match
  * the exact count, order, and brand colors defined here.
  */
 export const techStackConfig: TechStackItem[] = [
+  {
+    id: 'typescript',
+    name: 'TypeScript',
+    category: 'LANGUAGE',
+    color: '#3178c6',
+    accentColor: '#235a97',
+    description: 'Strict types from schema to shader'
+  },
   {
     id: 'vue',
     name: 'Vue.js',
     category: 'FRONTEND',
     color: '#42b883',
     accentColor: '#35495e',
-    description: 'Progressive Reactive Framework'
+    description: 'Composable interfaces with typed state'
   },
   {
     id: 'nuxt',
@@ -27,15 +35,7 @@ export const techStackConfig: TechStackItem[] = [
     category: 'FULLSTACK',
     color: '#00dc82',
     accentColor: '#002e3b',
-    description: 'Universal SSR & Hybrid Engine'
-  },
-  {
-    id: 'typescript',
-    name: 'TypeScript',
-    category: 'LANGUAGE',
-    color: '#3178c6',
-    accentColor: '#235a97',
-    description: 'Strict Type Systems at Scale'
+    description: 'Server-rendered apps, edge to database'
   },
   {
     id: 'threejs',
@@ -43,7 +43,7 @@ export const techStackConfig: TechStackItem[] = [
     category: '3D GRAPHICS',
     color: '#049ef4',
     accentColor: '#003366',
-    description: 'WebGL Shaders & Spatial 3D'
+    description: 'Real-time WebGL scenes, shaders and light'
   },
   {
     id: 'nodejs',
@@ -51,7 +51,31 @@ export const techStackConfig: TechStackItem[] = [
     category: 'BACKEND',
     color: '#5fa04e',
     accentColor: '#333333',
-    description: 'Event-Driven High-Scale APIs'
+    description: 'Lean services, streams and background jobs'
+  },
+  {
+    id: 'postgresql',
+    name: 'PostgreSQL',
+    category: 'BACKEND',
+    color: '#4169e1',
+    accentColor: '#336791',
+    description: 'Relational models that stay honest'
+  },
+  {
+    id: 'redis',
+    name: 'Redis',
+    category: 'BACKEND',
+    color: '#dc382d',
+    accentColor: '#8f1d15',
+    description: 'Low-latency state for hot paths'
+  },
+  {
+    id: 'docker',
+    name: 'Docker',
+    category: 'DEVOPS',
+    color: '#2496ed',
+    accentColor: '#0b3b5e',
+    description: 'Reproducible builds, uneventful deploys'
   },
   {
     id: 'tailwind',
@@ -59,6 +83,14 @@ export const techStackConfig: TechStackItem[] = [
     category: 'DESIGN SYSTEM',
     color: '#38bdf8',
     accentColor: '#0f172a',
-    description: 'Utility-First Modern Styling'
+    description: 'Tokens and utilities that scale together'
+  },
+  {
+    id: 'react',
+    name: 'React',
+    category: 'FRONTEND',
+    color: '#61dafb',
+    accentColor: '#20232a',
+    description: 'Component systems for product teams'
   }
 ]
