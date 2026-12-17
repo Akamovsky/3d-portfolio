@@ -33,6 +33,23 @@ export function shadowRebakeNow(
   )
 }
 
+/**
+ * Flashlight shadow-map re-bake this frame. The camera is the rig's parent,
+ * so camera motion already covers a held sheet; the paper's own moved flag
+ * (current + previous frame for the settle bake) covers the return flight,
+ * when the state has already flipped to 'onDesk' but the sheet is still in
+ * the air. The previous-frame door/crate flags also add their settle bake.
+ */
+export function flashlightShadowRebake(
+  cameraMoved: boolean,
+  doorSwingPrev: boolean,
+  cratesPrev: boolean,
+  paperMoved: boolean,
+  paperMovedPrev: boolean
+): boolean {
+  return cameraMoved || doorSwingPrev || cratesPrev || paperMoved || paperMovedPrev
+}
+
 /** Window-gallery zone (flashlight dead inside): inclusive x bounds. */
 export function isInWindowZone(
   playerX: number,

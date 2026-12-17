@@ -7,6 +7,7 @@ import { createComposer, type PostProcessingRig } from '~/utils/three/createComp
 import { setRendererStatus, setViewport, setPixelRatio, setFps } from '~/stores/rendererState'
 import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
 import {
+  flashlightShadowRebake,
   isInWindowZone,
   shadowRebakeNow,
   shouldActivateGallery,
@@ -64,6 +65,9 @@ export function useThreeScene() {
   let elapsed = 0
   let frameCount = 0
   let lastBrightness = -1
+  const shadowCamPos = new THREE.Vector3()
+  const shadowCamQuat = new THREE.Quaternion()
+  let shadowCamInit = false
   // FPS sampling: accumulate frames over a window instead of per-frame math.
   let fpsFrames = 0
   let fpsElapsed = 0
@@ -73,6 +77,10 @@ export function useThreeScene() {
   // leaf's self-shadow step/hatch across the door.
   let doorSwingPrev = false
   let cratesPrev = false
+  // Paper motion for the flashlight shadow gate: the sheet keeps flying
+  // after its state flips to 'onDesk', so its own moved flag (plus one
+  // settle frame) must re-bake the map, not just the 'held' state.
+  let paperMovedPrev = false
 
   function applyCurrentPixelRatio() {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
@@ -145,12 +153,43 @@ export function useThreeScene() {
     ctx.player.update(moveCommand, dt)
     ctx.player.syncCamera()
 
+    // Run the paper BEFORE the flashlight shadow decision: its update reports
+    // whether the mesh moved this frame. The return flight starts while the
+    // state already reads 'onDesk' — gating the bake on 'held' froze the
+    // sheet's shadow halfway to the desk.
+    const paperMoved = ctx.environment.paper.update(
+      paperStore.paper.value,
+      dt,
+      elapsed
+    )
+
     const { enabled, brightness } = flashlightStore
     // Wheel brightness changes push the new multiplier straight into the rig
     if (lastBrightness !== brightness.value) {
       ctx.flashlight.setBrightness(brightness.value)
       lastBrightness = brightness.value
     }
+    // Flashlight shadow map re-renders only when the camera or a shadow
+    // caster moved since the last bake (idle frames reuse the map).
+    const cameraMoved =
+      !shadowCamInit ||
+      ctx.camera.position.distanceToSquared(shadowCamPos) > 1e-6 ||
+      Math.abs(ctx.camera.quaternion.dot(shadowCamQuat)) < 0.999999
+    if (
+      flashlightShadowRebake(
+        cameraMoved,
+        doorSwingPrev,
+        cratesPrev,
+        paperMoved,
+        paperMovedPrev
+      )
+    ) {
+      ctx.flashlight.light.shadow.needsUpdate = true
+      shadowCamPos.copy(ctx.camera.position)
+      shadowCamQuat.copy(ctx.camera.quaternion)
+      shadowCamInit = true
+    }
+    paperMovedPrev = paperMoved
     ctx.flashlight.update(enabled.value ? 'on' : 'off', elapsed, dt)
 
     const inRange =
@@ -178,7 +217,6 @@ export function useThreeScene() {
       activateGalleryPhase()
     }
 
-    ctx.environment.paper.update(paperStore.paper.value, dt)
     ctx.environment.neon.update(neonStore.arrow1.value, elapsed, dt)
     ctx.environment.neon2.update(neonStore.arrow2.value, elapsed, dt)
     ctx.environment.frames.update(neonStore.fluorescent.value, elapsed, dt)

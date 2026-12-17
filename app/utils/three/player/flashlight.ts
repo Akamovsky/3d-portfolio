@@ -155,6 +155,9 @@ export function createFlashlight(): FlashlightRig {
   light.shadow.camera.near = cfg.shadow.near
   light.shadow.camera.far = cfg.shadow.far
   light.shadow.camera.updateProjectionMatrix()
+  // Manual shadow updates: the tick sets needsUpdate only when the camera
+  // or a caster actually moved (standing still re-renders nothing).
+  light.shadow.autoUpdate = false
 
   // The spotlight target lives inside the group so the beam aims along the
   // barrel axis wherever the camera looks (an out-of-graph target would aim

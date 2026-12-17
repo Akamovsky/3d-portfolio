@@ -60,9 +60,23 @@ export interface StageEnvironment {
 export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const root = new THREE.Group()
 
+  // -------------------------------------------------------------------------
+  // Streaming containers. Created before the paper because the sheet's HOME
+  // is the hall1Deep section: returning it re-parents it back into this
+  // group (see createPaper), so the streaming system can still hide/show it.
+  // -------------------------------------------------------------------------
+  const hall1DeepGroup = new THREE.Group()
+  hall1DeepGroup.name = 'section-hall1-deep'
+  const hall1VistaGroup = new THREE.Group()
+  hall1VistaGroup.name = 'section-hall1-vista'
+  const hall2Group = new THREE.Group()
+  hall2Group.name = 'section-hall2'
+  const roomGroup = new THREE.Group()
+  roomGroup.name = 'section-room'
+
   const room = createRoom()
   const desk = createDesk()
-  const paper = createPaper(root, camera)
+  const paper = createPaper(hall1DeepGroup, camera)
 
   // Arrow 1: guides the player down the main corridor once paper is returned.
   // Transitions to steady 'on' state upon completion of starter flicker.
@@ -93,21 +107,12 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const starfield = createStarfield()
 
   // -------------------------------------------------------------------------
-  // Streaming sections. Each container holds the rigs whose GPU content can
-  // be unloaded while the player cannot see them. The light rigs stay put —
-  // their POINT LIGHTS are re-parented nowhere: hide() flips MESH visibility
-  // only, so the per-fragment light count (and the compiled shaders) never
-  // change mid-session.
+  // Streaming membership. Each container holds the rigs whose GPU content
+  // can be unloaded while the player cannot see them. The light rigs stay
+  // put — their POINT LIGHTS are re-parented nowhere: hide() flips MESH
+  // visibility only, so the per-fragment light count (and the compiled
+  // shaders) never change mid-session.
   // -------------------------------------------------------------------------
-  const hall1DeepGroup = new THREE.Group()
-  hall1DeepGroup.name = 'section-hall1-deep'
-  const hall1VistaGroup = new THREE.Group()
-  hall1VistaGroup.name = 'section-hall1-vista'
-  const hall2Group = new THREE.Group()
-  hall2Group.name = 'section-hall2'
-  const roomGroup = new THREE.Group()
-  roomGroup.name = 'section-room'
-
   root.add(
     starfield.group,
     room.group,
@@ -134,13 +139,12 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const brightRoomShell = room.group.getObjectByName('bright-room-shell')
   if (hall2West) hall2Group.add(hall2West)
   if (brightRoomShell) roomGroup.add(brightRoomShell)
-  // Paper: lives on the desk section (update() re-attaches it to the stage
-  // root while held, so it follows the camera across section boundaries).
-  // The mesh moves EVERY frame while held/held-returning (pose lerp +
-  // camera attach) — it must be flagged dynamic or the stage's static bake
-  // freezes its matrix and the pickup silently stops working.
+  // Paper: born in hall1DeepGroup (see the createPaper call). While held it
+  // follows the camera; update() re-attaches it to that same section on
+  // return, so streaming hide/show keeps reaching it. It moves EVERY frame
+  // during a pickup/return — flag it dynamic or the stage's static bake
+  // freezes its matrix and the animation silently stops working.
   paper.mesh.userData.dynamic = true
-  hall1DeepGroup.add(paper.mesh)
 
   // Collision tags: desk box -> hall1Deep; tagged room boxes -> their sections.
   // The master array IS the player's collision world (builtCollisionWorld
@@ -236,6 +240,8 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     room: makeSection(roomGroup, sectionBoxes.room, { keepResident: true })
   }
 
+  const SECTION_KEYS = Object.keys(sections) as (keyof StageSections)[]
+
   // Static bake AFTER sectioning (all containers included).
   for (const staticGroup of [
     starfield.group,
@@ -289,7 +295,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     }
 
     let changed = false
-    for (const key of Object.keys(sections) as (keyof StageSections)[]) {
+    for (const key of SECTION_KEYS) {
       const section = sections[key]
       if (want[key] && !section.shown) {
         section.show()
@@ -304,7 +310,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     // unloaded geometry.
     if (changed) {
       const next = [...coreBoxes]
-      for (const key of Object.keys(sections) as (keyof StageSections)[]) {
+      for (const key of SECTION_KEYS) {
         if (sections[key].shown) next.push(...sectionBoxes[key])
       }
       masterBoxes.length = 0

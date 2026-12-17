@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  flashlightShadowRebake,
   isInWindowZone,
   shadowRebakeNow,
   shouldActivateGallery,
@@ -38,6 +39,20 @@ describe('tick decisions', () => {
     expect(isInWindowZone(-5, 0, -10)).toBe(true)
     expect(isInWindowZone(0.5, 0, -10)).toBe(false)
     expect(isInWindowZone(-10.5, 0, -10)).toBe(false)
+  })
+
+  it('re-bakes the flashlight shadow while the paper moves and on its settle frame', () => {
+    // This is the shadow-freeze regression: while the state reads 'onDesk'
+    // after the key press, the sheet is still flying — paperMoved keeps the
+    // map live; paperMovedPrev adds the exact final bake.
+    expect(flashlightShadowRebake(false, false, false, true, false)).toBe(true)
+    expect(flashlightShadowRebake(false, false, false, false, true)).toBe(true)
+    // Idle frame: nothing moved, no bake.
+    expect(flashlightShadowRebake(false, false, false, false, false)).toBe(false)
+    // Camera motion and late door/crate settle frames still trigger it.
+    expect(flashlightShadowRebake(true, false, false, false, false)).toBe(true)
+    expect(flashlightShadowRebake(false, true, false, false, false)).toBe(true)
+    expect(flashlightShadowRebake(false, false, true, false, false)).toBe(true)
   })
 
   it('gallery phase needs an active arrow and reaching the bend', () => {

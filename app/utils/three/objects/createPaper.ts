@@ -11,7 +11,17 @@ interface PaperPose {
 
 export interface PaperObject {
   mesh: THREE.Mesh
-  update: (state: 'onDesk' | 'held', dt: number, time?: number) => void
+  /**
+   * Advances the pose animation and the About portrait scare loop, and
+   * returns true when the mesh transform was written this frame (state
+   * switch, in-flight lerp, or the final snap) — texture redraws alone do
+   * NOT count as motion, so the flashlight shadow map is not re-baked for
+   * every portrait flicker.
+   * The tick feeds the motion flag into the flashlight shadow gate: a sheet
+   * that is still flying back to the desk is a moving caster even though its
+   * state already reads 'onDesk', and its shadow froze mid-flight without it.
+   */
+  update: (state: 'onDesk' | 'held', dt: number, time?: number) => boolean
   /** Current About portrait mood (normal / creepy) for diagnostics. */
   photoMood: () => 'normal' | 'creepy'
   inspectionLight: InspectionLight
@@ -61,36 +71,59 @@ export function createPaper(root: THREE.Object3D, camera: THREE.Camera): PaperOb
   root.add(mesh)
 
   let held = false
+  // Set once the lerp has converged; keeps idle frames from dirtying the
+  // matrix (and from reporting motion the shadow gate would act on).
+  let settled = false
   // Seconds since the paper rig was created — drives the portrait scare
   // loop. Callers may pass the scene clock explicitly; otherwise dt sums.
   let elapsed = 0
   const inspectionLight = createInspectionLight(cfg.inspectionLight, camera)
 
-  function update(state: 'onDesk' | 'held', dt: number, time?: number): void {
+  function update(state: 'onDesk' | 'held', dt: number, time?: number): boolean {
+    let moved = false
+
     elapsed = time === undefined ? elapsed + dt : time
     texture?.update(elapsed * 1000)
+
     if (state === 'held' && !held) {
       held = true
+      // Preserve the current world pose while switching frames of reference:
+      // the sheet continues from wherever it is instead of jumping.
       camera.attach(mesh)
+      settled = false
+      moved = true
     } else if (state === 'onDesk' && held) {
       held = false
+      // Re-home to the streaming section the sheet belongs to, not the stage
+      // root — otherwise hide()/show() can no longer reach it.
       root.attach(mesh)
+      settled = false
+      moved = true
     }
 
     inspectionLight.update(held)
 
-    const target = held ? readingPose : deskPose
+    if (settled) return moved
 
-    // Skip transform writes once the smoothed pose has converged: a no-op
-    // lerp would still dirty matrixWorld and force an update every frame.
-    if (
-      mesh.position.distanceToSquared(target.position) > 1e-10 ||
-      Math.abs(mesh.quaternion.dot(target.quaternion)) < 1 - 1e-10
-    ) {
-      const alpha = 1 - Math.exp(-SMOOTHING * dt)
-      mesh.position.lerp(target.position, alpha)
-      mesh.quaternion.slerp(target.quaternion, alpha)
+    const target = held ? readingPose : deskPose
+    const positionDone = mesh.position.distanceToSquared(target.position) <= 1e-10
+    const rotationDone =
+      Math.abs(mesh.quaternion.dot(target.quaternion)) >= 1 - 1e-10
+
+    if (positionDone && rotationDone) {
+      // Snap to the exact rest pose once the exponential approach is
+      // visually done: the lerp only ever gets within ~1e-5 m, and that
+      // residual offset kept the desk shadow a hair off the sheet.
+      mesh.position.copy(target.position)
+      mesh.quaternion.copy(target.quaternion)
+      settled = true
+      return true
     }
+
+    const alpha = 1 - Math.exp(-SMOOTHING * dt)
+    mesh.position.lerp(target.position, alpha)
+    mesh.quaternion.slerp(target.quaternion, alpha)
+    return true
   }
 
   function dispose() {

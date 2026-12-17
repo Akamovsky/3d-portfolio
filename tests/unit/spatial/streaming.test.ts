@@ -108,6 +108,23 @@ describe('dynamic section streaming', () => {
     env.dispose()
   })
 
+  it('keeps the paper homed in the hall1Deep section across pickup and return', () => {
+    const camera = new THREE.PerspectiveCamera()
+    const env = createStageEnvironment(camera)
+    const home = env.sections.hall1Deep.group
+    // Born in the streamed section, not the stage root.
+    expect(env.paper.mesh.parent).toBe(home)
+    // Held: follows the camera so it crosses section boundaries with the player.
+    env.paper.update('held', 1 / 60)
+    expect(env.paper.mesh.parent).toBe(camera)
+    // Returned: back in its section — hide()/show() keep reaching it.
+    for (let i = 0; i < 300; i++) {
+      if (!env.paper.update('onDesk', 1 / 60)) break
+    }
+    expect(env.paper.mesh.parent).toBe(home)
+    env.dispose()
+  })
+
   it('keeps hall2 visible while the door is mid-close-swing behind the player', () => {
     const env = createStageEnvironment(new THREE.PerspectiveCamera())
     // Open the door from inside, then walk deep: the target flips to close
