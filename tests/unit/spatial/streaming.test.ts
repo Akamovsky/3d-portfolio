@@ -12,7 +12,7 @@ function driveTo(env: ReturnType<typeof createStageEnvironment>, x: number, fram
   for (let i = 0; i < frames; i++) {
     // Constant dt per frame — passing i * 0.016 would replay cumulative time
     // (24 frames = 4.4 simulated seconds), snapping the swing shut instantly.
-    env.hallDoor.update(x, 0.016)
+    env.hallDoor.update(x, layout.northWallFaceZ + environmentConfig.room.width / 2, 0.016)
     env.room.update(x, 0.016)
     env.updateSections(x, true)
   }

@@ -41,8 +41,8 @@ const BASE_CORRIDOR_LENGTH = 7
 /** Every hallway grows by one third of its length. */
 const CORRIDOR_EXTENSION_FACTOR = 4 / 3
 
-/** Far-end doorway into the bright room. */
-export const DOOR_WIDTH = 1.0
+/** Far-end doorway into the bright room — matches the corridor's clear width. */
+export const DOOR_WIDTH = 4.0
 export const DOOR_HEIGHT = 2.1
 /**
  * Thickness of the wall band the door is set into. It MATCHES the door

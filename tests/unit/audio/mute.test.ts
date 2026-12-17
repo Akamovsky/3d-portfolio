@@ -28,6 +28,7 @@ import {
   setMuted,
   toggleMuted,
   playFootstep,
+  playRollerShutter,
   playFlashlightClick,
   playNeonFlicker,
   playNeonIgnition,
@@ -83,6 +84,8 @@ describe('sfx mute preference', () => {
     expect(() => {
       playFootstep(true)
       playFootstep(false)
+      playRollerShutter(true)
+      playRollerShutter(false)
       playFlashlightClick(true)
       playFlashlightClick(false)
       playNeonFlicker()

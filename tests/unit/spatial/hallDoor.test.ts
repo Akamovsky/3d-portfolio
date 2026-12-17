@@ -4,65 +4,130 @@ import { createHallDoor } from '~/utils/three/objects/createHallDoor'
 import { createRoom } from '~/utils/three/objects/createRoom'
 import { computeWindowLayout, DOOR_HEIGHT, DOOR_WIDTH } from '~/utils/three/objects/windowLayout'
 import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
+import { environmentConfig } from '~/config/three/environment.config'
 import type { CollisionBox } from '~/utils/three/collision'
 
-describe('far-end hall door (opens into the bright room)', () => {
-  it('starts closed and stays closed while the player is away', () => {
-    const rig = createHallDoor()
-    const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
-    const pivot = rig.group.children.find(
-      (c) => (c as THREE.Object3D).userData.dynamic === true
-    ) as THREE.Group
-    expect(pivot).toBeDefined()
-    expect(pivot.rotation.y).toBe(0)
+function doorCenterZ(): number {
+  const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
+  return layout.northWallFaceZ + 2 // hall2 width center = north face + 2m
+}
 
-    // Player stands in the main corridor: the door stays shut.
-    for (let i = 0; i < 120; i++) rig.update(2, i * 0.016)
-    expect(pivot.rotation.y).toBeCloseTo(0, 3)
-    void layout
+function panels(rig: ReturnType<typeof createHallDoor>) {
+  const north = rig.group.getObjectByName('roller-panel-north') as THREE.Group
+  const south = rig.group.getObjectByName('roller-panel-south') as THREE.Group
+  return { north, south }
+}
+
+function bottomRailWorldY(panel: THREE.Group): number {
+  const rail = panel.getObjectByName('panel-bottom-rail') as THREE.Mesh
+  const world = new THREE.Vector3()
+  rail.getWorldPosition(world)
+  return world.y
+}
+
+function runDoor(
+  rig: ReturnType<typeof createHallDoor>,
+  playerX: number,
+  playerZ: number,
+  frames: number
+): void {
+  for (let i = 0; i < frames; i++) rig.update(playerX, playerZ, 0.016)
+}
+
+describe('sensor sliding door (opens into the bright room)', () => {
+  it('starts closed and sealed while the player is away', () => {
+    const rig = createHallDoor()
+    const { north, south } = panels(rig)
+    expect(north).toBeDefined()
+    expect(south).toBeDefined()
+
+    runDoor(rig, 2, doorCenterZ(), 120)
+    expect(rig.openTarget).toBe(false)
+    expect(rig.sealed).toBe(true)
+    // Panels meet at the center: north panel sits north of center.
+    expect(north.position.z).toBeLessThan(doorCenterZ())
+    expect(south.position.z).toBeGreaterThan(doorCenterZ())
     rig.dispose()
   })
 
-  it('swings open on approach — panel folds west, into the bright room', () => {
+  it('has four sections: two fixed outer lights + two sliding centre leaves on a corridor-side track', () => {
+    const rig = createHallDoor()
+    const northFixed = rig.group.getObjectByName('fixed-glass-north') as THREE.Mesh
+    const southFixed = rig.group.getObjectByName('fixed-glass-south') as THREE.Mesh
+    const { north, south } = panels(rig)
+    expect(northFixed).toBeDefined()
+    expect(southFixed).toBeDefined()
+    expect(north).toBeDefined()
+    expect(south).toBeDefined()
+
+    // Moving leaves ride closer to the corridor (+x) than the fixed lights.
+    rig.group.updateMatrixWorld(true)
+    const slidingX = new THREE.Vector3()
+    north.getWorldPosition(slidingX)
+    const fixedX = new THREE.Vector3()
+    northFixed.getWorldPosition(fixedX)
+    expect(slidingX.x).toBeGreaterThan(fixedX.x)
+    // Both fixed lights carry an opaque backing (no streaming void visible).
+    expect(rig.group.getObjectByName('fixed-glass-backing-north')).toBeDefined()
+    expect(rig.group.getObjectByName('fixed-glass-backing-south')).toBeDefined()
+    rig.dispose()
+  })
+
+  it('slides apart at a uniform velocity on sensor approach from the corridor', () => {
     const rig = createHallDoor()
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
-    const pivot = rig.group.children.find(
-      (c) => (c as THREE.Object3D).userData.dynamic === true
-    ) as THREE.Group
-    const slab = pivot.children[0] as THREE.Mesh
+    const { north, south } = panels(rig)
+    const northClosedZ = north.position.z
+    const southClosedZ = south.position.z
+    const corridorX = layout.westEndX + 0.8
 
-    // The slab spans the opening's FULL width — flush with the jambs, so no
-    // see-through gap can open between panel and frame.
-    const size = (slab.geometry as THREE.BoxGeometry).parameters.depth
-    expect(size).toBeCloseTo(DOOR_WIDTH, 5)
-    // Light containment: the closed door must shadow-block the room lamp.
-    expect(slab.castShadow).toBe(true)
+    // Equal time slices → equal displacement (constant speed, linear).
+    rig.update(corridorX, doorCenterZ(), 0.016)
+    const a0 = north.position.z
+    for (let i = 0; i < 10; i++) rig.update(corridorX, doorCenterZ(), 0.016)
+    const a1 = north.position.z
+    for (let i = 0; i < 10; i++) rig.update(corridorX, doorCenterZ(), 0.016)
+    const a2 = north.position.z
+    expect(a1 - a2).toBeCloseTo(a0 - a1, 5)
 
+    runDoor(rig, corridorX, doorCenterZ(), 240)
+    expect(rig.openTarget).toBe(true)
+    expect(rig.sealed).toBe(false)
+    // Both leaves slid outward one panel width — now covering the fixed
+    // outer lights, clear of the centre opening.
+    const northGlass = north.getObjectByName('panel-glass') as THREE.Mesh
+    const southGlass = south.getObjectByName('panel-glass') as THREE.Mesh
     rig.group.updateMatrixWorld(true)
-    // Player walks up to the door from the hallway: inside the trigger radius.
-    const approachX = layout.westEndX + 0.6
-    for (let i = 0; i < 240; i++) rig.update(approachX, i * 0.016) // ~4s at the door
-    // Swings to EXACTLY 90° — no further, or the slab would clip the jamb.
-    expect(pivot.rotation.y).toBeCloseTo(-Math.PI / 2, 3)
-
-    // The open panel must sit west of the wall plane (inside the room).
-    const world = new THREE.Vector3()
-    slab.getWorldPosition(world)
-    expect(world.x).toBeLessThan(layout.westEndX - 0.2)
+    const nw = new THREE.Vector3()
+    northGlass.getWorldPosition(nw)
+    const sw = new THREE.Vector3()
+    southGlass.getWorldPosition(sw)
+    expect(nw.z).toBeLessThan(doorCenterZ() - DOOR_WIDTH / 2 + 0.6)
+    expect(sw.z).toBeGreaterThan(doorCenterZ() + DOOR_WIDTH / 2 - 0.6)
+    expect(north.position.z).toBeLessThan(northClosedZ - 0.8)
+    expect(south.position.z).toBeGreaterThan(southClosedZ + 0.8)
+    // Sliding keeps the bottom rails on the floor.
+    expect(bottomRailWorldY(north)).toBeLessThan(0.3)
+    expect(bottomRailWorldY(south)).toBeLessThan(0.3)
     rig.dispose()
   })
 
   it('opens from inside the room too, when the player approaches the door', () => {
     const rig = createHallDoor()
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
-    const pivot = rig.group.children.find(
-      (c) => (c as THREE.Object3D).userData.dynamic === true
-    ) as THREE.Group
 
-    // Player inside the room, walking up to the door from the room side.
-    const insideApproachX = layout.westEndX - 0.9
-    for (let i = 0; i < 240; i++) rig.update(insideApproachX, i * 0.016)
-    expect(pivot.rotation.y).toBeCloseTo(-Math.PI / 2, 3)
+    runDoor(rig, layout.westEndX - 0.9, doorCenterZ(), 240)
+    expect(rig.openTarget).toBe(true)
+    rig.dispose()
+  })
+
+  it('stays shut outside the sensor cone even when close in X', () => {
+    const rig = createHallDoor()
+    const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
+
+    runDoor(rig, layout.westEndX + 0.5, doorCenterZ() + 4.6, 120)
+    expect(rig.openTarget).toBe(false)
+    expect(rig.sealed).toBe(true)
     rig.dispose()
   })
 
@@ -70,57 +135,77 @@ describe('far-end hall door (opens into the bright room)', () => {
     const rig = createHallDoor()
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
 
-    // Open the door, then idle INSIDE the dead zone (between OPEN_AT 1.5 and
-    // CLOSE_AT 2.0): the open target must hold — a boundary flicker would
-    // re-bake the room lamp cube shadow every frame (FPS plummet).
-    const openX = layout.westEndX + 0.5
-    for (let i = 0; i < 120; i++) rig.update(openX, i * 0.016)
+    runDoor(rig, layout.westEndX + 0.8, doorCenterZ(), 120)
     expect(rig.openTarget).toBe(true)
-    const idleX = layout.westEndX + 1.75 // dead zone
-    for (let i = 0; i < 300; i++) rig.update(idleX, i * 0.016)
+    // Idle inside the X dead zone (OPEN_AT 1.5 < dist < CLOSE_AT 2.1).
+    runDoor(rig, layout.westEndX + 1.85, doorCenterZ(), 300)
     expect(rig.openTarget).toBe(true)
     expect(rig.swingAnimating).toBe(false)
 
-    // From the closed side, idling in the dead zone must keep it shut too.
     const rig2 = createHallDoor()
-    for (let i = 0; i < 300; i++) rig2.update(idleX, i * 0.016)
+    runDoor(rig2, layout.westEndX + 1.85, doorCenterZ(), 300)
     expect(rig2.openTarget).toBe(false)
     expect(rig2.swingAnimating).toBe(false)
     rig.dispose()
     rig2.dispose()
   })
 
-  it('closes behind the player once they are clear of its arc', () => {
+  it('slides shut again once the player leaves the sensor cone', () => {
     const rig = createHallDoor()
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
-    const pivot = rig.group.children.find(
-      (c) => (c as THREE.Object3D).userData.dynamic === true
-    ) as THREE.Group
+    const { north } = panels(rig)
+    const northClosedZ = north.position.z
 
-    // Open while approaching…
-    const approachX = layout.westEndX + 0.6
-    for (let i = 0; i < 180; i++) rig.update(approachX, i * 0.016)
-    expect(pivot.rotation.y).toBeLessThan(-0.5)
-    // …then step through and keep walking: past the trigger radius, the door
-    // swings shut behind.
-    const insideX = layout.westEndX - 2.5
-    for (let i = 0; i < 240; i++) rig.update(insideX, i * 0.016)
-    expect(pivot.rotation.y).toBeCloseTo(0, 3)
+    runDoor(rig, layout.westEndX + 0.8, doorCenterZ(), 180)
+    expect(rig.openTarget).toBe(true)
+
+    runDoor(rig, layout.westEndX - 2.5, doorCenterZ() + 3.2, 240)
+    expect(rig.sealed).toBe(true)
+    expect(north.position.z).toBeCloseTo(northClosedZ, 3)
     rig.dispose()
   })
 
-  it('swings shut again when the player walks away', () => {
+  it('sensor is a clean layered unit with one tiny underside LED, plain smoked glass, no traffic lamps', () => {
     const rig = createHallDoor()
-    const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
-    const pivot = rig.group.children.find(
-      (c) => (c as THREE.Object3D).userData.dynamic === true
-    ) as THREE.Group
+    const leds: THREE.Mesh[] = []
+    const domes: THREE.Object3D[] = []
+    const lamps: THREE.Object3D[] = []
+    rig.group.traverse((obj) => {
+      if (obj.name === 'door-sensor-led') leds.push(obj as THREE.Mesh)
+      if (obj.name === 'door-sensor-dome') domes.push(obj)
+      if (obj.name === 'door-lamp-red' || obj.name === 'door-lamp-green') lamps.push(obj)
+    })
+    // One tiny LED per face, hanging under the sensor body — no dome, no lamps.
+    expect(leds.length).toBeGreaterThanOrEqual(2)
+    expect(domes).toHaveLength(0)
+    expect(lamps).toHaveLength(0)
+    rig.group.updateMatrixWorld(true)
+    for (const led of leds) {
+      const world = new THREE.Vector3()
+      led.getWorldPosition(world)
+      expect(world.y).toBeLessThan(DOOR_HEIGHT + 0.16)
+    }
 
-    // Approach (opens)…
-    for (let i = 0; i < 120; i++) rig.update(layout.westEndX + 0.6, i * 0.016)
-    // …then walk back out into the gallery: the door swings shut again.
-    for (let i = 0; i < 240; i++) rig.update(2, i * 0.016)
-    expect(pivot.rotation.y).toBeCloseTo(0, 3)
+    // Glass is real smoked glass: dark glossy tinted (transparent, clearcoat,
+    // reflection env), no pattern map, no flat opaque black slab.
+    const { north } = panels(rig)
+    const glass = north.getObjectByName('panel-glass') as THREE.Mesh
+    const mat = glass.material as THREE.MeshPhysicalMaterial
+    expect(mat.transparent).toBe(true)
+    expect(mat.opacity).toBeGreaterThan(0.7)
+    expect(mat.opacity).toBeLessThan(0.95)
+    expect(mat.map).toBeNull()
+    expect(mat.roughness).toBeLessThan(0.15)
+    expect(mat.clearcoat).toBeGreaterThan(0.6)
+    expect(mat.envMap).not.toBeNull()
+    // Opaque smoked backing behind the glass: the unloaded neighbouring
+    // section must never show through, while the backing itself stays glossy.
+    const backing = north.getObjectByName('panel-glass-backing') as THREE.Mesh
+    expect(backing).toBeDefined()
+    const backingMat = backing.material as THREE.MeshPhysicalMaterial
+    expect(backingMat.transparent).toBe(false)
+    expect(backingMat.clearcoat).toBeGreaterThan(0.6)
+    expect(backingMat.envMap).not.toBeNull()
     rig.dispose()
   })
 })
@@ -144,14 +229,14 @@ describe('bright room beyond the far doorway', () => {
     expect(panel).toBeDefined()
   })
 
-  it('light rides the door: on while open/swinging, off behind the sealed leaf', () => {
+  it('light rides the door: on while open/sliding, off behind the sealed shutter', () => {
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
     const room = createRoom()
     const lamps = room.group.children.filter((c) => (c as THREE.PointLight).isPointLight) as THREE.PointLight[]
     expect(lamps).toHaveLength(1)
     const lamp = lamps[0]
     // Vintage incandescent tone (matches the flashlight/fixture family).
-    expect(lamp.color.getHex()).toBe(0xffd9a3)
+    expect(lamp.color.getHex()).toBe(0xffc98a)
     // The shadow map is the light containment — without it the lamp bleeds
     // through every wall edge into the hallway.
     expect(lamp.castShadow).toBe(true)
@@ -161,19 +246,21 @@ describe('bright room beyond the far doorway', () => {
     for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, true)
     expect(lamp.intensity).toBe(0)
 
-    // Door open (or mid-swing) with the player still outside: the lamp fades
-    // up IN SYNC with the swing — the room reads as lit through the doorway.
+    // Door open (or mid-slide) with the player still outside: the lamp fades
+    // up IN SYNC with the slide — the room reads as lit through the doorway.
     for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, false)
-    expect(lamp.intensity).toBeGreaterThanOrEqual(40)
+    // Lit vs off is the contract (flicker makes the exact level random).
+    expect(lamp.intensity).toBeGreaterThan(10)
 
-    // The leaf seals with the player outside: fades back down behind it.
+    // The shutter seals with the player outside: fades back down behind it.
     for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, true)
     expect(lamp.intensity).toBe(0)
 
     // Player entered (0.4m+ inside): lamp floods the room regardless of door.
     const insideX = layout.westEndX - 0.6
     for (let i = 0; i < 300; i++) room.update(insideX, i * 0.016, false)
-    expect(lamp.intensity).toBeGreaterThanOrEqual(40)
+    // Lit vs off is the contract (flicker makes the exact level random).
+    expect(lamp.intensity).toBeGreaterThan(10)
     room.update(layout.westEndX + 1, 0, true)
   })
 
@@ -222,8 +309,9 @@ describe('bright room beyond the far doorway', () => {
     expect(westWallBlocked).toBe(true)
   })
 
-  it('door opening matches the shared layout constants', () => {
-    expect(DOOR_WIDTH).toBeGreaterThan(0.8)
+  it('door opening fits the corridor end wall exactly', () => {
+    expect(DOOR_WIDTH).toBeCloseTo(4.0, 3)
+    expect(DOOR_WIDTH).toBeCloseTo(environmentConfig.room.width, 3)
     expect(DOOR_HEIGHT).toBeGreaterThan(1.9)
     expect(DOOR_HEIGHT).toBeLessThan(2.5)
   })

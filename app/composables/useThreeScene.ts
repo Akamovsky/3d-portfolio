@@ -188,7 +188,7 @@ export function useThreeScene() {
         ? ctx.environment.windows.activeIndex
         : null
     )
-    ctx.environment.hallDoor.update(ctx.player.body.x, dt)
+    ctx.environment.hallDoor.update(ctx.player.body.x, ctx.player.body.z, dt)
     ctx.environment.room.update(ctx.player.body.x, dt, ctx.environment.hallDoor.sealed)
     ctx.environment.updateSections(
       ctx.player.body.x,
