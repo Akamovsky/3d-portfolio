@@ -17,10 +17,10 @@ function luminance(color: THREE.Color): number {
 }
 
 describe('TV frame visibility', () => {
-  it('frame materials are light enough to read against the dark wall', () => {
+  it('palette reads against the dark wall and stays entirely dielectric', () => {
     const rig = createWindowSeries()
 
-    // Find the bezel and rim by their geometry signatures on the cart.
+    // Collect every lit material on the cart.
     const cart = rig.group.getObjectByName('tv-cart')
     expect(cart).toBeDefined()
 
@@ -32,30 +32,30 @@ describe('TV frame visibility', () => {
       }
     })
 
-    // The brightest cart material is the aluminium rim; it must be clearly
-    // lighter than the near-black wall (0x171310) and the old 0x2a2c31 rim.
+    // The brightest cart material is the brushed trim (knob faces, hubs); it
+    // must read clearly lighter than the near-black wall (0x171310).
     const lums = [...materials].map((m) => luminance(m.color))
     const brightest = Math.max(...lums)
     expect(brightest).toBeGreaterThan(0.25)
 
-    // And the bezel itself must not be near-black any more.
+    // Palette across the piece: charcoal bezel, warm steel, brushed trim and
+    // walnut cabinets. The bezel itself must not be near-black.
     // NOTE: THREE.Color stores linear-space values (color management converts
     // the sRGB hex on construction), so these numbers are much lower than the
-    // hex would suggest. The old 0x141519 bezel sat at ~0.006.
-    const bezel = [...materials].find((m) => m.color.getHex() === 0x3d424b)
+    // hex would suggest.
+    const byHex = (hex: number) => [...materials].find((m) => m.color.getHex() === hex)
+    const bezel = byHex(0x282c33)
     expect(bezel).toBeDefined()
     expect(luminance(bezel!.color)).toBeGreaterThan(0.02)
+    expect(byHex(0x59606b)).toBeDefined() // steel cart frame
+    expect(byHex(0xb8bdc4)).toBeDefined() // trim accents
+    expect(byHex(0x7d5738)).toBeDefined() // walnut furniture
 
-    // The real cause of the invisible frame: this scene has no environment map,
+    // The real cause of an invisible frame: this scene has no environment map,
     // so a metallic material has no diffuse term to light and renders near-black
-    // regardless of its colour. The frame pieces must stay mostly dielectric.
-    // (Wheels are excluded — they are small, dark, and legitimately metallic.)
-    const frameMaterials = [...materials].filter((m) => {
-      const hex = m.color.getHex()
-      return hex === 0x2a2e35 || hex === 0x3d424b || hex === 0xb9c0ca
-    })
-    expect(frameMaterials.length).toBe(3)
-    for (const m of frameMaterials) {
+    // regardless of its colour. Every lit material stays mostly dielectric.
+    expect(materials.size).toBeGreaterThanOrEqual(7)
+    for (const m of materials) {
       expect(m.metalness).toBeLessThanOrEqual(0.25)
     }
 

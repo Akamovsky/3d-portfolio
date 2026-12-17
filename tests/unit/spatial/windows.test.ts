@@ -194,32 +194,141 @@ describe('broadcast cart & rail behind the windows', () => {
     expect(railSpan).toBeCloseTo(expectedSpan, 4)
   })
 
-  it('mounts the TV cart as a dynamic bar-frame trolley the bake does not freeze', () => {
+  it('mounts the broadcast cart as a dynamic walnut plinth + CRT TV the bake does not freeze', () => {
     const cart = rig.group.children.find((c) => c.name === 'tv-cart') as THREE.Group
     expect(cart).toBeDefined()
     expect(cart.userData.dynamic).toBe(true)
     expect(cart.matrixAutoUpdate).toBe(true)
 
-    const meshes = cart.children.filter((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh[]
-    // 4 poles + 8 bars + 8 joints + 4 wheels + bracket + bezel + 4 rims +
-    // screen + LED
-    expect(meshes.length).toBe(32)
+    const meshes: THREE.Mesh[] = []
+    cart.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) meshes.push(c as THREE.Mesh)
+    })
+    // 1 plinth + 4 legs + 4 caster forks + 4 wheels + 4 hubs + pedestal (base,
+    // neck) + cabinet + rear tube hump + bezel + screen + 2 rotary knobs (3
+    // parts each) + 6 speaker slats + badge + LED = 37
+    expect(meshes.length).toBe(37)
 
-    // Open pole frame: slender cylinders instead of a solid box body
-    const cylinders = meshes.filter((m) => m.geometry instanceof THREE.CylinderGeometry)
-    expect(cylinders.length).toBeGreaterThanOrEqual(16)
-    const biggestBox = meshes
-      .filter((m) => m.geometry instanceof THREE.BoxGeometry)
-      .map((m) => (m.geometry as THREE.BoxGeometry).parameters.width)
-      .sort((a, b) => b - a)[0]
-    expect(biggestBox).toBeLessThan(1.3) // no solid cart body remains
+    // One solid walnut plinth (no stacked tiers) and a deep extruded CRT
+    // cabinet with a rear tube hump instead of a paper-thin floating slab.
+    const woodHex = 0x7d5738
+    const plinths = meshes.filter(
+      (m) =>
+        m.geometry instanceof THREE.BoxGeometry &&
+        (m.geometry as THREE.BoxGeometry).parameters.width === 1.32
+    )
+    expect(plinths).toHaveLength(1)
+    expect((plinths[0]!.material as THREE.MeshStandardMaterial).color.getHex()).toBe(woodHex)
 
-    // Screen is self-lit (visible in the dark void) but below the bloom threshold
-    const screen = meshes.find((m) => m.geometry instanceof THREE.PlaneGeometry)
+    // Nothing sticks out beside the TV any more: every mesh stays inside the
+    // plinth footprint (the old push handle post sat proud at x = 0.6).
+    for (const mesh of meshes) {
+      mesh.geometry.computeBoundingBox()
+      const bb = mesh.geometry.boundingBox!
+      expect(mesh.position.x + Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x))).toBeLessThanOrEqual(
+        0.67
+      )
+    }
+
+    const extrusions = meshes.filter((m) => m.geometry instanceof THREE.ExtrudeGeometry)
+    expect(extrusions.length).toBe(3) // cabinet, tube hump, bezel
+    const cabinet = extrusions.find(
+      (m) => (m.material as THREE.MeshStandardMaterial).color.getHex() === woodHex
+    )!
+    expect(cabinet).toBeDefined()
+    cabinet.geometry.computeBoundingBox()
+    const cabDepth = cabinet.geometry.boundingBox!.max.z - cabinet.geometry.boundingBox!.min.z
+    expect(cabDepth).toBeGreaterThan(0.3) // CRT depth, not a 4.5cm board
+
+    // Screen is self-lit (visible in the dark void), below the bloom threshold,
+    // and recessed behind the bezel's front face so the bezel actually frames it.
+    const screen = meshes.find(
+      (m) => m.geometry instanceof THREE.PlaneGeometry && (m.geometry as THREE.PlaneGeometry).parameters.width > 1
+    )!
     expect(screen).toBeDefined()
-    const screenMat = screen!.material as THREE.MeshBasicMaterial
+    const screenMat = screen.material as THREE.MeshBasicMaterial
     expect(screenMat.isMeshBasicMaterial).toBe(true)
     expect(screenMat.color.r).toBeLessThanOrEqual(1)
+    expect(screenMat.blending).not.toBe(THREE.AdditiveBlending)
+
+    const bezel = extrusions.find(
+      (m) => (m.material as THREE.MeshStandardMaterial).color.getHex() === 0x282c33
+    )!
+    expect(bezel).toBeDefined()
+    bezel.geometry.computeBoundingBox()
+    const bezelFront = bezel.position.z + bezel.geometry.boundingBox!.max.z
+    expect(screen.position.z).toBeLessThan(bezelFront - 0.03)
+  })
+
+  it('grounds the TV on the cart and the cart on the rails', () => {
+    const root = createWindowSeries()
+    const cart = root.group.children.find((c) => c.name === 'tv-cart') as THREE.Group
+    const railGroup = root.group.children.find((c) => c.name === 'rail') as THREE.Group
+    root.group.updateMatrixWorld(true)
+
+    const world = new THREE.Vector3()
+    const wheelMeshes = cart.children.filter(
+      (c) =>
+        (c as THREE.Mesh).isMesh &&
+        (c as THREE.Mesh).geometry instanceof THREE.CylinderGeometry &&
+        ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHex() === 0x131417
+    ) as THREE.Mesh[]
+    expect(wheelMeshes).toHaveLength(4)
+
+    // Rails: two long boxes; wheel centers must line up with the rail pair
+    // and the wheel bottoms must rest on the rail tops.
+    const rails = railGroup.children.filter(
+      (c) =>
+        (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry instanceof THREE.BoxGeometry
+    ) as THREE.Mesh[]
+    const longRails = rails.filter(
+      (r) => (r.geometry as THREE.BoxGeometry).parameters.width > 1
+    )
+    expect(longRails).toHaveLength(2)
+    const railZs = longRails.map((r) => r.position.z).sort((a, b) => a - b)
+    const railTop = longRails[0]!.position.y + (longRails[0]!.geometry as THREE.BoxGeometry).parameters.height / 2
+    const wheelRadius = (wheelMeshes[0]!.geometry as THREE.CylinderGeometry).parameters.radiusTop
+    const wheelZs: number[] = []
+    for (const wheel of wheelMeshes) {
+      wheel.getWorldPosition(world)
+      wheelZs.push(world.z)
+      expect(world.y - wheelRadius).toBeCloseTo(railTop, 5)
+    }
+    const uniqueWheelZs = [...new Set(wheelZs.map((z) => z.toFixed(4)))]
+      .map(Number)
+      .sort((a, b) => a - b)
+    expect(uniqueWheelZs).toHaveLength(2)
+    for (let i = 0; i < 2; i++) {
+      expect(uniqueWheelZs[i]!).toBeCloseTo(railZs[i]!, 3)
+    }
+
+    // The pedestal neck bridges the top shelf and the cabinet bottom (no gap).
+    const neck = cart.children.find(
+      (c) =>
+        (c as THREE.Mesh).isMesh &&
+        (c as THREE.Mesh).geometry instanceof THREE.BoxGeometry &&
+        (c as THREE.Mesh).geometry.parameters.width === 0.44
+    ) as THREE.Mesh
+    expect(neck).toBeDefined()
+    const neckH = (neck.geometry as THREE.BoxGeometry).parameters.height
+    const neckWorldY = cart.position.y + neck.position.y
+    const cabinet = cart.children.find(
+      (c) =>
+        (c as THREE.Mesh).isMesh &&
+        (c as THREE.Mesh).geometry instanceof THREE.ExtrudeGeometry &&
+        ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHex() === 0x7d5738
+    ) as THREE.Mesh
+    expect(cabinet).toBeDefined()
+    cabinet.geometry.computeBoundingBox()
+    const cabBottom = cabinet.position.y + cabinet.geometry.boundingBox!.min.y
+    const cabTop = cabinet.position.y + cabinet.geometry.boundingBox!.max.y
+    expect(neckWorldY + neckH / 2).toBeGreaterThan(cabBottom) // reaches into cabinet
+    // pedestal base sits on the top shelf (surface y = 1.14) and is 0.05 tall
+    expect(neckWorldY - neckH / 2).toBeLessThan(1.19) // reaches into pedestal base
+    expect(neckWorldY - neckH / 2).toBeGreaterThan(1.14) // stays above the shelf
+    expect(cabTop).toBeGreaterThan(2.0)
+
+    root.dispose()
   })
 
   it('TV text scrolls via the keyboard/touch API and exposes the company link', () => {
@@ -236,29 +345,39 @@ describe('broadcast cart & rail behind the windows', () => {
 
   it('separates the TV from the night sky without any halo gimmick', () => {
     const cart = rig.group.children.find((c) => c.name === 'tv-cart') as THREE.Group
-    // No additive halo planes — separation comes from the lit panel + warm metals
-    const halo = cart.children.find(
-      (c) =>
-        (c as THREE.Mesh).isMesh &&
-        (c as THREE.Mesh).material instanceof THREE.MeshBasicMaterial &&
-        ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).blending ===
-          THREE.AdditiveBlending
-    )
-    expect(halo).toBeUndefined()
+    // No additive halo planes — separation comes from the self-lit screen and
+    // the warm-lit walnut/steel furniture around it.
+    cart.traverse((c) => {
+      const mesh = c as THREE.Mesh
+      if (
+        mesh.isMesh &&
+        mesh.material instanceof THREE.MeshBasicMaterial &&
+        mesh.material.map === null
+      ) {
+        expect(mesh.material.blending).not.toBe(THREE.AdditiveBlending)
+      }
+    })
 
-    // The bar frame is dark gunmetal — the old warm bronze caught the window
-    // glow so hard it bloomed a hotspot over the screen text; dark, with no
-    // warm cast, is the contract.
-    const bars = cart.children.filter(
-      (c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry instanceof THREE.CylinderGeometry
-    ) as THREE.Mesh[]
-    const frameBar = bars.find((b) => (b.geometry as THREE.CylinderGeometry).parameters.height === 1.01)
-    expect(frameBar).toBeDefined()
-    const barMat = frameBar!.material as THREE.MeshStandardMaterial
-    const lum = 0.2126 * barMat.color.r + 0.7152 * barMat.color.g + 0.0722 * barMat.color.b
-    expect(lum).toBeLessThan(0.25)
-    // No warm cast: red channel must not exceed blue
-    expect(barMat.color.r).toBeLessThanOrEqual(barMat.color.b)
+    // The steel cart frame stays dark and neutral — no warm cast that could
+    // bloom into a hotspot over the screen text.
+    const frameMats = new Set<THREE.MeshStandardMaterial>()
+    cart.traverse((c) => {
+      const mesh = c as THREE.Mesh
+      if (
+        mesh.isMesh &&
+        mesh.material instanceof THREE.MeshStandardMaterial &&
+        mesh.material.color.getHex() === 0x59606b
+      ) {
+        frameMats.add(mesh.material)
+      }
+    })
+    expect(frameMats.size).toBe(1)
+    for (const barMat of frameMats) {
+      const lum = 0.2126 * barMat.color.r + 0.7152 * barMat.color.g + 0.0722 * barMat.color.b
+      expect(lum).toBeLessThan(0.25)
+      // No warm cast: red channel must not exceed blue
+      expect(barMat.color.r).toBeLessThanOrEqual(barMat.color.b)
+    }
   })
 
   it('dims the recessed string light in when standing in front of a window', () => {

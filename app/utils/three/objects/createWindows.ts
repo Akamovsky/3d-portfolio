@@ -6,6 +6,7 @@ import {
   type WindowItem
 } from '~/config/content/windows.config'
 import { computeWindowLayout, type WindowLayout } from './windowLayout'
+import { createBroadcastCart, CART_WHEEL_RADIUS } from './createBroadcastCart'
 
 export interface WindowInstance {
   item: WindowItem
@@ -52,13 +53,13 @@ export interface WindowSeriesRig {
 // (first window → last window) and a TV cart glides between them.
 // ---------------------------------------------------------------------------
 const RAIL_END_MARGIN = 1.2 // rail extends past the first/last window centers
-// Depth offsets relative to the hall2 north wall inner face (layout.northWallFaceZ)
-const RAIL_Z_OFF_A = -0.38
-const RAIL_Z_OFF_B = -0.58
+// Depth offsets relative to the hall2 north wall inner face (layout.northWallFaceZ).
+// Must line up with the cart's wheel pair: world z = face + CART_Z_OFF + CART_WHEEL_Z.
+const RAIL_Z_OFF_A = -0.40
+const RAIL_Z_OFF_B = -0.70
 const CART_Z_OFF = -0.48
 const RAIL_Y = 0.055
 const TIE_SPACING = 0.55
-const WHEEL_RADIUS = 0.09
 const CART_LAMBDA = 3.0 // damping rate of the cart-follow animation
 const SETTLE_EPSILON = 0.05
 const ACTIVATION_RADIUS = 1.05 // |playerX - window center| trigger distance
@@ -161,11 +162,6 @@ export function createWindowSeries(
     metalness: 0.65
   })
   const tieMaterial = new THREE.MeshLambertMaterial({ color: 0x141519 })
-  const wheelMaterial = new THREE.MeshStandardMaterial({
-    color: 0x0c0d10,
-    roughness: 0.5,
-    metalness: 0.7
-  })
   const screenMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
   const glassMaterial = new THREE.MeshBasicMaterial({
     // Optically clear pane — the anti-glare contract. Fully unlit and fully
@@ -186,7 +182,6 @@ export function createWindowSeries(
     frameMaterial,
     railMaterial,
     tieMaterial,
-    wheelMaterial,
     screenMaterial,
     glassMaterial
   )
@@ -707,7 +702,7 @@ export function createWindowSeries(
     const railMidX = (railStartX + railEndX) / 2
 
     const railGeometry = new THREE.BoxGeometry(railSpan, 0.05, 0.05)
-    const tieGeometry = new THREE.BoxGeometry(0.14, 0.04, 0.36)
+    const tieGeometry = new THREE.BoxGeometry(0.14, 0.04, 0.44)
     disposables.push(railGeometry, tieGeometry)
 
     for (const zOff of [RAIL_Z_OFF_A, RAIL_Z_OFF_B]) {
@@ -729,170 +724,15 @@ export function createWindowSeries(
   }
 
   // -------------------------------------------------------------------------
-  // The broadcast cart: an open pole-frame trolley (no box — slender brushed
-  // metal bars with sphere weld joints) carrying a realistic TV on top.
-  // Marked dynamic so the stage's static matrix bake leaves it transform-
-  // animated.
+  // The broadcast cart: a walnut AV cart on casters carrying a CRT-style
+  // broadcast monitor. Marked dynamic so the stage's static matrix bake
+  // leaves it transform-animated.
   // -------------------------------------------------------------------------
-  const cartRoot = new THREE.Group()
-  cartRoot.name = 'tv-cart'
-  cartRoot.userData.dynamic = true
+  const cartRig = createBroadcastCart(screenMaterial)
+  const cartRoot = cartRig.root
   group.add(cartRoot)
-
-  const poleGeometry = new THREE.CylinderGeometry(0.025, 0.025, 0.89, 10)
-  const barXGeometry = new THREE.CylinderGeometry(0.02, 0.02, 1.01, 8).rotateZ(Math.PI / 2)
-  const barZGeometry = new THREE.CylinderGeometry(0.02, 0.02, 0.26, 8).rotateX(Math.PI / 2)
-  const jointGeometry = new THREE.SphereGeometry(0.028, 10, 8)
-  const wheelGeometry = new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, 0.06, 14).rotateX(
-    Math.PI / 2
-  )
-  const bracketGeometry = new THREE.BoxGeometry(0.5, 0.04, 0.08)
-  const bezelGeometry = new THREE.BoxGeometry(1.26, 0.78, 0.045)
-  const rimVertGeometry = new THREE.BoxGeometry(0.018, 0.636, 0.02)
-  const rimHorizGeometry = new THREE.BoxGeometry(1.136, 0.018, 0.02)
-  const screenGeometry = new THREE.PlaneGeometry(1.1, 0.62)
-  const ledGeometry = new THREE.BoxGeometry(0.014, 0.014, 0.006)
-  disposables.push(
-    poleGeometry,
-    barXGeometry,
-    barZGeometry,
-    jointGeometry,
-    wheelGeometry,
-    bracketGeometry,
-    bezelGeometry,
-    rimVertGeometry,
-    rimHorizGeometry,
-    screenGeometry,
-    ledGeometry
-  )
-
-  const barMetal = new THREE.MeshStandardMaterial({
-    // Dark gunmetal for the cart's poles, bars and joints.
-    // NOTE: this scene has no environment map, so a high metalness material has
-    // almost no diffuse response and renders near-black. Metalness is kept low
-    // so the cart frame actually picks up the window glow.
-    color: 0x2a2e35,
-    roughness: 0.55,
-    // Dielectric (≤ 0.25): with no environment map, metalness kills the
-    // diffuse term entirely and the frame renders near-black at any color.
-    metalness: 0.2
-  })
-  const bezelMetal = new THREE.MeshStandardMaterial({
-    // Charcoal bezel. Low metalness is deliberate: with no environment map a
-    // metallic surface has no diffuse term to light, which is exactly why the
-    // frame was invisible no matter what colour it was set to.
-    color: 0x3d424b,
-    roughness: 0.6,
-    metalness: 0.25
-  })
-  const rimMetal = new THREE.MeshStandardMaterial({
-    // Light brushed-metal trim. This is the edge that defines the TV. Kept
-    // mostly dielectric so it reads as a bright, lit frame rather than a black
-    // silhouette; roughness 0.4 spreads the warm glow into a soft highlight
-    // instead of a specular spike.
-    color: 0xb9c0ca,
-    roughness: 0.4,
-    metalness: 0.15
-  })
-  const ledMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1a0505,
-    emissive: 0xff3020,
-    emissiveIntensity: 1.1
-  })
-  disposables.push(barMetal, bezelMetal, rimMetal, ledMaterial)
-
-  // Four vertical corner poles (y 0.26 → 1.15)
-  for (const px of [-0.48, 0.48]) {
-    for (const pz of [-0.1, 0.1]) {
-      const pole = new THREE.Mesh(poleGeometry, barMetal)
-      pole.position.set(px, 0.705, pz)
-      pole.castShadow = false
-      pole.receiveShadow = true
-      cartRoot.add(pole)
-    }
-  }
-
-  // Perimeter bars at the top (TV mount rail) and bottom (foot rail)
-  for (const py of [1.15, 0.35]) {
-    for (const pz of [-0.1, 0.1]) {
-      const barX = new THREE.Mesh(barXGeometry, barMetal)
-      barX.position.set(0, py, pz)
-      barX.castShadow = false
-      barX.receiveShadow = true
-      cartRoot.add(barX)
-    }
-    for (const px of [-0.48, 0.48]) {
-      const barZ = new THREE.Mesh(barZGeometry, barMetal)
-      barZ.position.set(px, py, 0)
-      barZ.castShadow = false
-      barZ.receiveShadow = true
-      cartRoot.add(barZ)
-    }
-  }
-
-  // Sphere weld joints at the eight frame corners
-  for (const px of [-0.48, 0.48]) {
-    for (const py of [1.15, 0.35]) {
-      for (const pz of [-0.1, 0.1]) {
-        const joint = new THREE.Mesh(jointGeometry, barMetal)
-        joint.position.set(px, py, pz)
-        joint.castShadow = false
-        joint.receiveShadow = false
-        cartRoot.add(joint)
-      }
-    }
-  }
-
-  const wheels: THREE.Mesh[] = []
-  for (const wx of [-0.42, 0.42]) {
-    for (const wz of [-0.1, 0.1]) {
-      const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial)
-      wheel.position.set(wx, 0.17, wz)
-      wheel.userData.dynamic = true // wheels spin every frame
-      wheel.castShadow = false
-      wheel.receiveShadow = false
-      wheels.push(wheel)
-      cartRoot.add(wheel)
-    }
-  }
-
-  // TV mount bracket tying the top frame to the bezel
-  const tvBracket = new THREE.Mesh(bracketGeometry, barMetal)
-  tvBracket.position.set(0, 1.145, 0.22)
-  tvBracket.castShadow = false
-  tvBracket.receiveShadow = false
-  cartRoot.add(tvBracket)
-
-  // Realistic TV: dark bezel shell, brushed metal rim around the recessed
-  // screen, and a standby LED on the chin.
-  const tvBezel = new THREE.Mesh(bezelGeometry, bezelMetal)
-  tvBezel.position.set(0, 1.55, 0.22)
-  tvBezel.castShadow = false
-  tvBezel.receiveShadow = true
-  cartRoot.add(tvBezel)
-
-  for (const rx of [-0.559, 0.559]) {
-    const rimV = new THREE.Mesh(rimVertGeometry, rimMetal)
-    rimV.position.set(rx, 1.55, 0.245)
-    rimV.castShadow = false
-    cartRoot.add(rimV)
-  }
-  for (const ry of [1.55 - 0.319, 1.55 + 0.319]) {
-    const rimH = new THREE.Mesh(rimHorizGeometry, rimMetal)
-    rimH.position.set(0, ry, 0.245)
-    rimH.castShadow = false
-    cartRoot.add(rimH)
-  }
-
-  const powerLed = new THREE.Mesh(ledGeometry, ledMaterial)
-  powerLed.position.set(0.52, 1.21, 0.248)
-  cartRoot.add(powerLed)
-
-  const tvScreen = new THREE.Mesh(screenGeometry, screenMaterial)
-  tvScreen.position.set(0, 1.55, 0.25)
-  tvScreen.castShadow = false
-  tvScreen.receiveShadow = false
-  cartRoot.add(tvScreen)
+  disposables.push(cartRig)
+  const wheels = cartRig.wheels
 
   const initialCartX = layout.windowCentersX[0] ?? 0
   cartRoot.position.set(initialCartX, 0, face + CART_Z_OFF)
@@ -945,7 +785,7 @@ export function createWindowSeries(
       }
     }
     cartRoot.position.x = cartX
-    wheelSpin += (cartX - prevX) / WHEEL_RADIUS
+    wheelSpin += (cartX - prevX) / CART_WHEEL_RADIUS
     for (const wheel of wheels) wheel.rotation.z = wheelSpin
 
     const settled =
