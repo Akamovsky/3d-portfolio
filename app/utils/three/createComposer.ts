@@ -16,6 +16,12 @@ export interface PostProcessingRig {
     maxWidth: number
     maxHeight: number
   }) => void
+  /**
+   * Render one frame: the full composer chain when bloom is enabled, or a
+   * direct forward render to the canvas when bloom is off (Low preset) —
+   * skipping the HDR target + output pass entirely.
+   */
+  render: (dt: number) => void
   dispose: () => void
 }
 
@@ -95,10 +101,19 @@ export function createComposer(
     applyBloomSize()
   }
 
+  function render(dt: number) {
+    if (bloomEnabled) {
+      composer.render(dt)
+    } else {
+      renderer.setRenderTarget(null)
+      renderer.render(scene, camera)
+    }
+  }
+
   function dispose() {
     for (const pass of composer.passes) pass.dispose?.()
     composer.dispose()
   }
 
-  return { composer, bloomPass, setSize, setPixelRatio, setBloomQuality, dispose }
+  return { composer, bloomPass, setSize, setPixelRatio, setBloomQuality, render, dispose }
 }

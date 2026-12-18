@@ -48,9 +48,12 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help):
 
-- **Auto** (default) detects the device/GPU tier at startup (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and watches real FPS: after a short warm-up, three consecutive low-FPS samples (~1.5 s below 24 FPS) step the preset down one level (High → Medium → Low). Hidden tabs never trigger downgrades.
-- **Low / Medium / High** are manual overrides and persist per device in `localStorage` (`portfolio:quality`). Manual choices are never auto-adjusted.
-- Presets (`app/config/three/quality.config.ts`) bound the renderer pixel ratio (0.75× / 1× / 2×, capped and clamped to 0.5–2), toggle/resize the bloom buffer (off / 384×216 / 640×360) and resize the flashlight and room-lamp shadow maps (512/256, 1024/512, 1024/512).
+- **Auto** (default) starts from a device/GPU tier probe (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and then watches real FPS to **hold 40+ FPS on every device**:
+  - Low-FPS samples (< 40 FPS) first trim the **dynamic render resolution** (60–100% scale, keeping the tier's bloom/shadows), then step the preset tier down (High → Medium → Low) once resolution is at its floor. Rendered pixel count never jumps back up while Auto is rescuing frame rate.
+  - When FPS has comfortable headroom (≥ 56 FPS for a few samples), resolution gently scales back up.
+  - Warm-up is ~1.5 s; hidden tabs / long frame gaps (backgrounded tab) never trigger downgrades. Manual choices are never auto-adjusted.
+- **Low / Medium / High** are manual overrides and persist per device in `localStorage` (`portfolio:quality`).
+- Every preset tiers the whole pipeline (`app/config/three/quality.config.ts`): pixel ratio caps (0.75× / 1× / 2×), bloom buffer (off / 384×216 / 640×360), flashlight shadow map + re-bake rate (512 @ ~15 Hz / 768 @ ~30 Hz / 1024 every frame), bright-room cube shadow map + re-bake rate (256 @ ~7 Hz / 384 @ ~14 Hz / 512 @ 25 Hz). With bloom off (Low) the composer is bypassed entirely (direct forward render — no HDR target/output pass). Streaming is visibility-only (GPU buffers stay resident, no doorway re-upload stalls) and the scene light budget is 8 point + 1 spot lights.
 
 ## Experience flow
 
@@ -132,7 +135,7 @@ npm run content:check    # content validator convenience wrapper
 npm run build
 ```
 
-The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, streaming sections, lighting budget/shadows, graphics quality presets/detection/adaptive downgrade + bloom caps, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
+The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, graphics quality presets/detection/adaptive resolution + tier downgrade + composer bypass, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
 
 ## Credits & licenses
 

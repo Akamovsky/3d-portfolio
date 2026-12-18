@@ -140,8 +140,8 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     expect(fluo.fixtureGroup).toBeDefined()
     expect(fluo.tubeMesh).toBeDefined()
     expect(fluo.segmentLights).toBeDefined()
-    // Four segment lights spread evenly across the 3.6m fixture.
-    expect(fluo.segmentLights.length).toBe(4)
+    // Two wide-spaced segment lights cover the 3.6m fixture (light budget).
+    expect(fluo.segmentLights.length).toBe(2)
 
     // Mounted at the top junction where the opposite wall meets the ceiling
     expect(fluo.fixtureGroup.position.y).toBeCloseTo(room.height - 0.05, 2)
@@ -156,11 +156,11 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     const tubeGeo = fluo.tubeMesh.geometry as THREE.CylinderGeometry
     expect(tubeGeo.parameters.height).toBeGreaterThanOrEqual(3.4)
 
-    // Segment point lights are distributed across the tube. Four lights give a
-    // more even spread across the 3.6m fixture than two; TOTAL_INTENSITY is
-    // divided by the count, so brightness is unchanged.
+    // Segment point lights are distributed across the tube. Two wide-spaced
+    // lights keep the 3.6m fixture evenly lit; TOTAL_INTENSITY is divided by
+    // the count, so brightness is unchanged.
     const xPositions = fluo.segmentLights.map((l) => l.position.x)
-    expect(fluo.segmentLights.length).toBe(4)
+    expect(fluo.segmentLights.length).toBe(2)
     const minX = Math.min(...xPositions)
     const maxX = Math.max(...xPositions)
     expect(maxX - minX).toBeGreaterThanOrEqual(2.2)

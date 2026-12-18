@@ -33,12 +33,13 @@ function yieldFrame(): Promise<void> {
 export function applySceneSize(
   instance: ThreeSceneInstance,
   container: HTMLElement,
-  quality: QualityPresetName
+  quality: QualityPresetName,
+  scale = 1
 ): void {
   const width = container.clientWidth || 1
   const height = container.clientHeight || 1
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
-  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
+  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality, scale)
   setPixelRatio(pixelRatio)
   setViewport({ width, height })
   instance.renderer.setPixelRatio(pixelRatio)

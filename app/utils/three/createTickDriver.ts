@@ -26,6 +26,8 @@ import { setSocialLinkHovered } from '~/stores/socialLinkState'
 import { playFlashlightClick } from '~/utils/audio/sfx'
 import { moveCommand } from '~/utils/input/moveInput'
 import { environmentConfig } from '~/config/three/environment.config'
+import { QUALITY_PRESETS } from '~/config/three/quality.config'
+import { useQualityState } from '~/stores/qualityState'
 import { isWithinInteractionRange, isAimedAtTarget } from '~/utils/three/interaction'
 
 export interface TickDriver {
@@ -44,14 +46,21 @@ export function createTickDriver(): TickDriver {
   const paperStore = useInteractionState()
   const flashlightStore = useFlashlightState()
   const neonStore = useNeonState()
+  const qualityStore = useQualityState()
 
   let lastBrightness = -1
   const shadowCamPos = new THREE.Vector3()
   const shadowCamQuat = new THREE.Quaternion()
   let shadowCamInit = false
-  // Room-lamp cube-shadow re-bake state. The bake is heavy (six depth passes),
-  // but while a caster moves it must run EVERY frame — slower rates made the
-  // leaf's self-shadow step/hatch across the door.
+  // Shadow re-bake throttles (ms) — the preset decides how often the
+  // flashlight depth map and the room lamp's 6-face cube map may rebuild.
+  let flashShadowCooldownMs = 0
+  let roomShadowCooldownMs = 0
+  // Room-lamp cube-shadow re-bake state. A cube bake is six depth passes of
+  // the whole room, so while a caster moves it is throttled to the preset's
+  // roomShadowIntervalMs (7–15 Hz) with one exact bake on the settle frame.
+  // This removes the automatic-door frame drop while keeping the moving
+  // leaf/crate shadow visually continuous.
   let doorSwingPrev = false
   let cratesPrev = false
   // Paper motion for the flashlight shadow gate: the sheet keeps flying
@@ -64,9 +73,20 @@ export function createTickDriver(): TickDriver {
    * actually moves (door leaf swing or crate lift) plus one settle frame;
    * idle frames bake nothing.
    */
-  function updateRoomShadow(ctx: ThreeSceneInstance, doorSwinging: boolean, cratesAnimating: boolean): void {
+  function updateRoomShadow(
+    ctx: ThreeSceneInstance,
+    doorSwinging: boolean,
+    cratesAnimating: boolean,
+    dt: number,
+    intervalMs: number
+  ): void {
+    roomShadowCooldownMs = Math.max(0, roomShadowCooldownMs - dt * 1000)
     if (shadowRebakeNow(doorSwinging, cratesAnimating, doorSwingPrev, cratesPrev)) {
-      ctx.environment.room.requestShadowUpdate()
+      const settling = !doorSwinging && !cratesAnimating
+      if (settling || roomShadowCooldownMs <= 0) {
+        ctx.environment.room.requestShadowUpdate()
+        roomShadowCooldownMs = intervalMs
+      }
     }
     doorSwingPrev = doorSwinging
     cratesPrev = cratesAnimating
@@ -94,13 +114,17 @@ export function createTickDriver(): TickDriver {
       !shadowCamInit ||
       ctx.camera.position.distanceToSquared(shadowCamPos) > 1e-6 ||
       Math.abs(ctx.camera.quaternion.dot(shadowCamQuat)) < 0.999999
+    const preset = QUALITY_PRESETS[qualityStore.effective.value]
+    flashShadowCooldownMs = Math.max(0, flashShadowCooldownMs - dt * 1000)
     if (
-      flashlightShadowRebake(cameraMoved, doorSwingPrev, cratesPrev, paperMoved, paperMovedPrev)
+      flashlightShadowRebake(cameraMoved, doorSwingPrev, cratesPrev, paperMoved, paperMovedPrev) &&
+      flashShadowCooldownMs <= 0
     ) {
       ctx.flashlight.light.shadow.needsUpdate = true
       shadowCamPos.copy(ctx.camera.position)
       shadowCamQuat.copy(ctx.camera.quaternion)
       shadowCamInit = true
+      flashShadowCooldownMs = preset.flashlightShadowIntervalMs
     }
     paperMovedPrev = paperMoved
     ctx.flashlight.update(enabled.value ? 'on' : 'off', elapsed, dt)
@@ -182,7 +206,13 @@ export function createTickDriver(): TickDriver {
     // Moving casters under the room lamp: the door leaf and/or a crate
     // mid-lift. Re-bake EVERY frame while they move, plus one exact bake at
     // settle — see updateRoomShadow.
-    updateRoomShadow(ctx, ctx.environment.hallDoor.swingAnimating, cratesAnimating)
+    updateRoomShadow(
+      ctx,
+      ctx.environment.hallDoor.swingAnimating,
+      cratesAnimating,
+      dt,
+      preset.roomShadowIntervalMs
+    )
 
     ctx.environment.starfield.update(elapsed)
 

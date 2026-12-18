@@ -15,8 +15,18 @@ import {
 import { useFlashlightState } from '~/stores/flashlightState'
 import { useNeonState } from '~/stores/neonState'
 import { playerConfig } from '~/config/three/player.config'
-import type { QualityPresetName } from '~/config/three/quality.config'
-import { downgradeAutoQuality, useQualityState } from '~/stores/qualityState'
+import {
+  AUTO_FPS_HEADROOM,
+  AUTO_FPS_TARGET,
+  type QualityPresetName
+} from '~/config/three/quality.config'
+import {
+  downgradeAutoQuality,
+  effectiveRenderScale,
+  lowerAutoScale,
+  raiseAutoScale,
+  useQualityState
+} from '~/stores/qualityState'
 import { applyQualityPreset } from '~/utils/three/quality'
 
 export interface ThreeSceneInstance {
@@ -55,74 +65,110 @@ export function useThreeScene() {
   // FPS sampling: accumulate frames over a window instead of per-frame math.
   let fpsFrames = 0
   let fpsElapsed = 0
-  let lastFpsTime: number | null = null
   let appliedQuality: QualityPresetName | null = null
-  let lowFpsSamples = 0
+  let appliedScale = 1
+  let autoLowSamples = 0
+  let autoHighSamples = 0
+  let autoCooldownMs = 0
+  let autoWarmup = 0
   const driver = createTickDriver()
 
   function handleResize(): void {
     if (!instance.value || !containerEl) return
-    applySceneSize(instance.value, containerEl, qualityStore.effective.value)
+    applySceneSize(
+      instance.value,
+      containerEl,
+      qualityStore.effective.value,
+      effectiveRenderScale()
+    )
   }
 
   function tick(time: number): void {
     const ctx = instance.value
     if (!ctx) return
 
-    const dt = lastTime === null ? 0.016 : Math.min((time - lastTime) / 1000, 0.05)
+    const rawDt = lastTime === null ? 0 : Math.max(0, (time - lastTime) / 1000)
+    const dt = lastTime === null ? 0.016 : Math.min(rawDt, 0.05)
     lastTime = time
     elapsed += dt
+    const gap = rawDt > 1
+    const activeDt = gap ? 0.5 : rawDt
+    autoWarmup += activeDt
+    autoCooldownMs = Math.max(0, autoCooldownMs - activeDt * 1000)
     frameCount++
 
     // Sample real frame rate twice a second. Uses the unclamped delta so a
     // genuine stall reports as a low number instead of being hidden by the
-    // 0.05s simulation clamp above.
-    fpsFrames++
-    fpsElapsed += (time - (lastFpsTime ?? time)) / 1000
-    lastFpsTime = time
-    if (fpsElapsed >= 0.5) {
+    // 0.05s simulation clamp above. A backgrounded tab / breakpoint gap
+    // (rawDt > 1 s) is discarded instead of being read as a fake 0 FPS sample.
+    if (gap) {
+      fpsFrames = 0
+      fpsElapsed = 0
+      autoLowSamples = 0
+      autoHighSamples = 0
+    } else {
+      fpsFrames++
+      fpsElapsed += rawDt
+    }
+    if (!gap && fpsElapsed >= 0.5) {
       const fps = fpsFrames / fpsElapsed
       setFps(fps)
       fpsFrames = 0
       fpsElapsed = 0
-      // Adaptive Auto mode: after the warm-up seconds, step the preset down
-      // when FPS stays low across 3 consecutive samples (~1.5 s). Hidden tabs
-      // and manual quality choices are ignored.
+      // Adaptive Auto mode targets 40+ FPS on every device: after a short
+      // warm-up, low samples first trim the dynamic render resolution
+      // (preserving bloom/shadows), then step the preset tier down once the
+      // resolution floor is reached. High headroom gently restores resolution.
+      // Hidden tabs and manual quality choices are never touched.
       const hidden = typeof document !== 'undefined' && document.hidden
-      if (!hidden && elapsed > 4) {
-        if (
-          qualityStore.setting.value === 'auto' &&
-          qualityStore.effective.value !== 'low' &&
-          fps > 0 &&
-          fps < 24
-        ) {
-          lowFpsSamples++
-          if (lowFpsSamples >= 3) {
-            downgradeAutoQuality()
-            lowFpsSamples = 0
+      if (qualityStore.setting.value !== 'auto') {
+        autoLowSamples = 0
+        autoHighSamples = 0
+      } else if (!hidden && autoWarmup > 1.5 && autoCooldownMs <= 0) {
+        if (fps > 0 && fps < AUTO_FPS_TARGET) {
+          autoHighSamples = 0
+          autoLowSamples++
+          const required = fps < 30 ? 1 : 2
+          if (autoLowSamples >= required) {
+            autoLowSamples = 0
+            if (lowerAutoScale() === null) downgradeAutoQuality()
+            autoCooldownMs = 900
           }
-        } else if (fps >= 24) {
-          lowFpsSamples = 0
+        } else if (fps >= AUTO_FPS_HEADROOM) {
+          autoLowSamples = 0
+          autoHighSamples++
+          if (autoHighSamples >= 4) {
+            autoHighSamples = 0
+            if (raiseAutoScale() !== null) autoCooldownMs = 1600
+          }
+        } else {
+          autoLowSamples = 0
+          autoHighSamples = 0
         }
       }
     }
 
-    // Apply a newly selected/downgraded quality preset before this frame renders.
+    // Apply a newly selected/downgraded quality preset (or auto resolution
+    // scale change) before this frame renders.
     const effectiveQuality = qualityStore.effective.value
+    const renderScale = effectiveRenderScale()
     if (effectiveQuality !== appliedQuality) {
       appliedQuality = effectiveQuality
-      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality)
+      appliedScale = renderScale
+      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality, renderScale)
       applyQualityPreset(ctx, effectiveQuality)
+    } else if (renderScale !== appliedScale) {
+      appliedScale = renderScale
+      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality, renderScale)
     }
 
     driver.tick(ctx, dt, elapsed)
 
-    // Linear-lighting pipeline: composer renders the scene in linear space,
-    // blooms emissive surfaces (flashlight lens), then tone-maps to sRGB.
-    // Manual info reset (autoReset=false at creation) so renderer.info
-    // accumulates every pass of this frame instead of only the last one.
+    // Linear-lighting pipeline when bloom is on; Low renders straight to the
+    // canvas (skips the HDR target + output pass). Manual info reset
+    // (autoReset=false) so renderer.info accumulates every pass of this frame.
     ctx.renderer.info.reset()
-    ctx.post.composer.render(dt)
+    ctx.post.render(dt)
     animationFrameId = requestAnimationFrame(tick)
   }
 
@@ -138,7 +184,11 @@ export function useThreeScene() {
       if (!created || generation !== initGeneration) return
       instance.value = created
       appliedQuality = qualityStore.effective.value
-      lowFpsSamples = 0
+      appliedScale = effectiveRenderScale()
+      autoLowSamples = 0
+      autoHighSamples = 0
+      autoCooldownMs = 0
+      autoWarmup = 0
 
       resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(container)
@@ -185,7 +235,8 @@ export function useThreeScene() {
               aboutPhotoMood: created.environment.paper.photoMood(),
               neon: useNeonState().neon.value,
               quality: qualityStore.effective.value,
-              qualitySetting: qualityStore.setting.value
+              qualitySetting: qualityStore.setting.value,
+              qualityScale: effectiveRenderScale()
             }
           }
         }
@@ -214,7 +265,11 @@ export function useThreeScene() {
     }
     containerEl = null
     appliedQuality = null
-    lowFpsSamples = 0
+    appliedScale = 1
+    autoLowSamples = 0
+    autoHighSamples = 0
+    autoCooldownMs = 0
+    autoWarmup = 0
 
     if (instance.value) {
       if (typeof window !== 'undefined') {

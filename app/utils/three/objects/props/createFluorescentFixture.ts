@@ -104,11 +104,12 @@ export function createFluorescentFixture(wallZ: number): {
   // casts real, natural light evenly across the wall, frames, and floor.
   // Lights always remain in the shader's light list (intensity 0 when off) to prevent
   // mid-frame shader recompilations.
-  // Four segment lights across the fixture. (Briefly reduced to two for the
-  // light budget; reverted — the four-point spread reads noticeably more even
-  // across the 3.6m fixture, and TOTAL_INTENSITY is divided by the count, so
-  // brightness is unchanged either way.)
-  const segmentXs = [-1.35, -0.45, 0.45, 1.35]
+  // Two segment lights across the fixture. Four gave a marginally more even
+  // spread, but every extra point light costs a full BRDF evaluation on every
+  // pixel of every lit material; two wide-spaced lights (±1.1 m) keep the
+  // 3.6 m fixture evenly lit (TOTAL_INTENSITY is still divided by the count,
+  // so total brightness is unchanged) while cutting the per-pixel light budget.
+  const segmentXs = [-1.1, 1.1]
   const segmentLights: THREE.PointLight[] = []
 
   // Toned down brightness: 10.0 total intensity, split evenly across the

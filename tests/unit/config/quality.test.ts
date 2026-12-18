@@ -24,16 +24,23 @@ vi.hoisted(() => {
 })
 import * as THREE from 'three'
 import {
+  AUTO_SCALE_MIN,
   QUALITY_PRESETS,
   QUALITY_STORAGE_KEY,
+  canLowerAutoScale,
   detectQualityPreset,
   isQualitySetting,
+  nextHigherAutoScale,
+  nextLowerAutoScale,
   nextLowerQuality,
   resolveQualityPixelRatio
 } from '~/config/three/quality.config'
 import {
   downgradeAutoQuality,
+  effectiveRenderScale,
   initializeQuality,
+  lowerAutoScale,
+  raiseAutoScale,
   resetQualityState,
   setQualitySetting,
   useQualityState
@@ -73,6 +80,14 @@ describe('quality config + detection', () => {
     expect(
       detectQualityPreset({ rendererName: 'llvmpipe (LLVM 15.0.7, 256 bits)', hardwareConcurrency: 16, deviceMemory: 16, touchOnly: false })
     ).toBe('low')
+    // Integrated AMD stays Medium even on a strong CPU / large shared RAM.
+    expect(
+      detectQualityPreset({ rendererName: 'AMD Radeon(TM) Graphics', hardwareConcurrency: 16, deviceMemory: 16, touchOnly: false })
+    ).toBe('medium')
+    // Phones peak at Medium in Auto (High stays a manual choice).
+    expect(
+      detectQualityPreset({ rendererName: 'Apple GPU', hardwareConcurrency: 6, deviceMemory: 8, touchOnly: true })
+    ).toBe('medium')
   })
 
   it('picks high for strong desktop GPUs / CPUs', () => {
@@ -103,6 +118,21 @@ describe('quality config + detection', () => {
     expect(resolveQualityPixelRatio(3, false, 'high')).toBe(2)
     expect(resolveQualityPixelRatio(3, true, 'high')).toBe(2)
     expect(resolveQualityPixelRatio(Number.NaN, false, 'medium')).toBe(1)
+    // Auto resolution scale multiplies the clamped base (floor 0.4).
+    expect(resolveQualityPixelRatio(2, false, 'medium', 0.75)).toBe(0.75)
+    expect(resolveQualityPixelRatio(2, false, 'low', 0.6)).toBeCloseTo(0.45, 5)
+    expect(resolveQualityPixelRatio(2, false, 'high', 0.6)).toBeCloseTo(1.2, 5)
+    expect(resolveQualityPixelRatio(0.3, false, 'low', 0.6)).toBe(0.4)
+  })
+
+  it('steps the auto resolution scale within bounds', () => {
+    expect(nextLowerAutoScale(1)).toBe(0.85)
+    expect(nextLowerAutoScale(0.65)).toBe(AUTO_SCALE_MIN)
+    expect(nextLowerAutoScale(0.6)).toBe(AUTO_SCALE_MIN)
+    expect(nextHigherAutoScale(0.6)).toBe(0.67)
+    expect(nextHigherAutoScale(0.97)).toBe(1)
+    expect(canLowerAutoScale(0.6)).toBe(false)
+    expect(canLowerAutoScale(0.85)).toBe(true)
   })
 
   it('validates stored settings', () => {
@@ -163,6 +193,42 @@ describe('quality store (manual + adaptive auto)', () => {
     expect(downgradeAutoQuality()).toBe(false)
     expect(s.effective.value).toBe('high')
   })
+
+  it('auto resolution scale adapts only in auto mode and resets on manual selection', () => {
+    const s = useQualityState()
+    initializeQuality('high')
+    expect(effectiveRenderScale()).toBe(1)
+    expect(lowerAutoScale()).toBe(0.85)
+    expect(s.autoScale.value).toBe(0.85)
+    expect(effectiveRenderScale()).toBe(0.85)
+    expect(lowerAutoScale()).toBe(0.7)
+    expect(lowerAutoScale()).toBe(AUTO_SCALE_MIN)
+    expect(lowerAutoScale()).toBeNull()
+    expect(raiseAutoScale()).toBe(0.67)
+    expect(raiseAutoScale()).toBe(0.74)
+
+    // Stepping the tier down carries the resolution floor over (never jumps
+    // the rendered pixel count back up), only the tier effects get lighter.
+    expect(downgradeAutoQuality()).toBe(true)
+    expect(s.effective.value).toBe('medium')
+    expect(s.autoScale.value).toBe(0.74)
+    expect(downgradeAutoQuality()).toBe(true)
+    expect(s.effective.value).toBe('low')
+    expect(s.autoScale.value).toBe(0.74)
+    // Back to auto with fresh resolution on manual selection.
+    setQualitySetting('auto')
+    expect(s.effective.value).toBe('high')
+    expect(s.autoScale.value).toBe(1)
+    expect(lowerAutoScale()).toBe(0.85)
+
+    // Manual selection pins scale at 1 and ignores auto scaling calls.
+    setQualitySetting('high')
+    expect(s.autoScale.value).toBe(1)
+    expect(effectiveRenderScale()).toBe(1)
+    expect(lowerAutoScale()).toBeNull()
+    expect(raiseAutoScale()).toBeNull()
+    expect(s.autoScale.value).toBe(1)
+  })
 })
 
 describe('applyQualityPreset', () => {
@@ -199,9 +265,16 @@ describe('applyQualityPreset', () => {
     expect(flashShadow.mapSize.toArray()).toEqual([1024, 1024])
     expect(flashShadow.needsUpdate).toBe(true)
     expect(lampShadow.mapSize.toArray()).toEqual([512, 512])
+    applyQualityPreset(instance, 'medium')
+    expect(flashShadow.mapSize.toArray()).toEqual([768, 768])
+    expect(lampShadow.mapSize.toArray()).toEqual([384, 384])
+    expect(flashShadow.needsUpdate).toBe(true)
+    applyQualityPreset(instance, 'high')
     // Applying the same preset again is a no-op for the shadow buffers.
     flashShadow.needsUpdate = false
+    lampShadow.needsUpdate = false
     applyQualityPreset(instance, 'high')
     expect(flashShadow.needsUpdate).toBe(false)
+    expect(lampShadow.needsUpdate).toBe(false)
   })
 })

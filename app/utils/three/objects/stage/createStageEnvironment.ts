@@ -36,8 +36,8 @@ export interface StageEnvironment {
   socialSigns: SocialSignsRig
   sections: StageSections
   /**
-   * Streaming driver — hides/disposes sections the player cannot see and
-   * re-shows sections they are about to see, mutating collisionBoxes in
+   * Streaming driver — hides sections the player cannot see and re-shows
+   * those they are about to see (visibility-only), mutating collisionBoxes in
    * place so the player's collision world stays in sync. Call per frame.
    */
   updateSections: (playerX: number, paperOnDesk: boolean) => void
@@ -87,8 +87,8 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   const starfield = createStarfield()
 
   // -------------------------------------------------------------------------
-  // Streaming membership. Each container holds the rigs whose GPU content
-  // can be unloaded while the player cannot see them. The light rigs stay
+  // Streaming membership. Each container holds the rigs whose meshes can be
+  // hidden from the render list while the player cannot see them. The light rigs stay
   // put — their POINT LIGHTS are re-parented nowhere: hide() flips MESH
   // visibility only, so the per-fragment light count (and the compiled
   // shaders) never change mid-session.
@@ -149,17 +149,13 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   }
 
   const sections: StageSections = {
-    // The desk + its paper: the player can turn back toward the desk at any
-    // moment, and the desk's shadow must be there immediately. Resident
-    // buffers remove the dispose/re-upload cycle (and the stall that came
-    // with it) — the section is small.
-    hall1Deep: createStageSection(hall1DeepGroup, { keepResident: true }),
+    // Visibility-only culling: all four sections keep their uploaded GPU
+    // buffers resident (uploaded once during the load warm-up) so no doorway
+    // or gallery transition pays a synchronous re-upload stall.
+    hall1Deep: createStageSection(hall1DeepGroup),
     hall1Vista: createStageSection(hall1VistaGroup),
     hall2: createStageSection(hall2Group),
-    // The room is visible the moment the door swings — the player is already
-    // at the threshold. Keep its GPU buffers resident so the reveal is a
-    // visibility flip, never a synchronous re-upload in front of the player.
-    room: createStageSection(roomGroup, { keepResident: true })
+    room: createStageSection(roomGroup)
   }
 
   bakeStageStaticMatrices([

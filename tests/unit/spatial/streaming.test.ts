@@ -41,7 +41,7 @@ describe('dynamic section streaming', () => {
     env.dispose()
   })
 
-  it('hides + frees hall2 only once the player is inside the sealed room', () => {
+  it('hides hall2 (visibility-only, buffers resident) only inside the sealed room', () => {
     const env = createStageEnvironment(new THREE.PerspectiveCamera())
     const geoSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose')
 
@@ -55,7 +55,8 @@ describe('dynamic section streaming', () => {
     expect(env.hallDoor.sealed).toBe(true)
     expect(env.sections.hall2.shown).toBe(false)
     expect(meshVisible(env.sections.hall2)).toBe(false)
-    expect(geoSpy).toHaveBeenCalled()
+    // Visibility-only: no synchronous GPU dispose/re-upload at the doorway.
+    expect(geoSpy).not.toHaveBeenCalled()
 
     // Collision follows: no hall2 boxes while unloaded.
     const roomSideBoxes = env.collisionBoxes.filter((b) => b.section === 'hall2')

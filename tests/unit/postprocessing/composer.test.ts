@@ -9,17 +9,20 @@ import { postprocessingConfig } from '~/config/three/postprocessing.config'
 
 // EffectComposer only reads size/pixel ratio at construction, so a stub
 // renderer lets the whole chain (targets, passes) run without a WebGL context.
-function stubRenderer(): THREE.WebGLRenderer {
+function stubRenderer(): THREE.WebGLRenderer & { render: ReturnType<typeof vi.fn>; setRenderTarget: ReturnType<typeof vi.fn> } {
   return {
     getPixelRatio: () => 1,
-    getSize: (target: THREE.Vector2) => target.set(1280, 720)
-  } as unknown as THREE.WebGLRenderer
+    getSize: (target: THREE.Vector2) => target.set(1280, 720),
+    render: vi.fn(),
+    setRenderTarget: vi.fn()
+  } as unknown as THREE.WebGLRenderer & { render: ReturnType<typeof vi.fn>; setRenderTarget: ReturnType<typeof vi.fn> }
 }
 
 describe('post-processing composer (bloom pipeline)', () => {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()
-  const rig = createComposer(stubRenderer(), scene, camera)
+  const renderer = stubRenderer()
+  const rig = createComposer(renderer, scene, camera)
 
   it('builds the linear-lighting chain: render → bloom → output', () => {
     expect(rig.composer.passes).toHaveLength(3)
@@ -61,6 +64,15 @@ describe('post-processing composer (bloom pipeline)', () => {
     expect(rig.bloomPass.enabled).toBe(true)
     expect(spy).toHaveBeenLastCalledWith(640, 360)
     spy.mockRestore()
+  })
+
+  it('bypasses the composer with a direct render when bloom is disabled (Low)', () => {
+    rig.setBloomQuality({ enabled: false, maxWidth: 256, maxHeight: 144 })
+    rig.render(0.016)
+    expect(renderer.setRenderTarget).toHaveBeenCalledWith(null)
+    expect(renderer.render).toHaveBeenCalledWith(scene, camera)
+    renderer.render.mockClear()
+    rig.setBloomQuality({ enabled: true, maxWidth: 384, maxHeight: 216 })
   })
 
   it('disposes all passes and the composer itself', () => {

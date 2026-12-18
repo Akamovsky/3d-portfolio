@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import type { CollisionBox } from '~/utils/three/collision'
 
-/** A streaming section: hideable/disposable GPU content + its collision. */
+/** A streaming section: visibility-culled content + its collision. */
 export interface StageSection {
   group: THREE.Group
-  /** True while the section's meshes are shown (and re-uploaded). */
+  /** True while the section's meshes are shown (visible in the render list). */
   shown: boolean
   show(): void
   hide(): void
@@ -39,32 +39,21 @@ export function createSectionContainers(): {
   return { hall1DeepGroup, hall1VistaGroup, hall2Group, roomGroup }
 }
 
-const textureKeys = [
-  'map',
-  'emissiveMap',
-  'normalMap',
-  'roughnessMap',
-  'metalnessMap',
-  'aoMap',
-  'alphaMap'
-] as const
-
-export function createStageSection(
-  group: THREE.Group,
-  options: { keepResident?: boolean } = {}
-): StageSection {
-  const keepResident = options.keepResident === true
+/**
+ * Streaming is visibility-only: hide() drops a section from the render list
+ * (and its collision boxes follow), but keeps its GPU buffers resident.
+ * Disposing here caused synchronous geometry/texture re-uploads in the
+ * doorway frame (the door-approach/exiting stall), and every section is
+ * already uploaded once during the load warm-up — keeping buffers resident
+ * adds no peak memory, it only removes the repeated re-upload hitches.
+ */
+export function createStageSection(group: THREE.Group): StageSection {
   let shown = true
   return {
     group,
     get shown() {
       return shown
     },
-    // hide: meshes vanish from the render list and their GPU content is
-    // freed. Lights inside the section stay visible (constant light count,
-    // no shader recompiles). show: three re-uploads automatically — the JS
-    // geometry/texture data is retained, so the re-show is synchronous and
-    // invisible (it always happens behind occlusion).
     show() {
       if (shown) return
       shown = true
@@ -79,18 +68,6 @@ export function createStageSection(
         const mesh = obj as THREE.Mesh
         if (!mesh.isMesh) return
         mesh.visible = false
-        // keepResident: visibility-only hide. Disposing here made the first
-        // door-approach pay a synchronous GPU re-upload (a measured stall in
-        // the frame the doorway opened) — the room is small, so keeping its
-        // buffers resident is the better trade.
-        if (keepResident) return
-        mesh.geometry.dispose()
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-        for (const mat of mats as THREE.MeshStandardMaterial[]) {
-          for (const key of textureKeys) {
-            ;(mat[key] as THREE.Texture | undefined)?.dispose()
-          }
-        }
       })
     }
   }
@@ -112,9 +89,9 @@ export function bakeStageStaticMatrices(groups: THREE.Group[]): void {
 }
 
 /**
- * Streaming trigger: hides/silently disposes sections the player cannot see
- * and re-shows those they are about to see, mutating the collision master
- * array in place so the player's collision world stays in sync.
+ * Streaming trigger: hides sections the player cannot see and re-shows those
+ * they are about to see (visibility-only), mutating the collision master array
+ * in place so the player's collision world stays in sync.
  */
 export function createSectionStreaming(params: {
   sections: StageSections

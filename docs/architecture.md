@@ -84,13 +84,15 @@ docs/                        architecture + verification workflow
    `stores/rendererState.loading` (5 stages: `LOADING_STAGES`), consumed by the
    full-page `LoadingScreen`.
 2. **Per frame** (`useThreeScene.tick`): sample dt/fps, apply any newly
-   selected/downgraded quality preset before rendering (canvas size/pixel
-   ratio, bloom, shadow maps), call `createTickDriver().tick(ctx, dt, elapsed)`,
-   reset compose info and render through the post-processing composer (linear
-   lighting → bloom → ACES tone-map). In Auto mode, three consecutive sub-24 FPS
-   samples after a 4 s warm-up step the effective preset down one level
-   (High → Medium → Low); manual choices are never touched and hidden tabs are
-   ignored.
+   selected/downgraded quality preset or Auto resolution-scale change before
+   rendering (canvas size/pixel ratio, bloom, shadow maps), call
+   `createTickDriver().tick(ctx, dt, elapsed)`, reset compose info and render
+   via `post.render(dt)` — the linear composer chain when bloom is on, or a
+   direct forward render on Low (bloom off, no HDR target/output pass).
+   **Adaptive Auto (40+ FPS target)**: after a ~1.5 s warm-up, sub-40 FPS
+   samples first trim the dynamic resolution scale (`autoScale`, 0.6–1), then
+   step the tier down (High → Medium → Low) at the scale floor; ≥56 FPS samples
+   restore resolution. Hidden tabs/long gaps and manual choices are ignored.
 3. **Tick systems** (`createTickDriver.ts`): paper pose + flashlight shadow
    gate → interactable + paper-first hint → gallery phase activation → neon /
    frames / window series / door / room / streaming update → strict
@@ -103,9 +105,10 @@ docs/                        architecture + verification workflow
 ## Scene systems
 
 - **Streaming** (`objects/stage/stageStreaming.ts`): four sections (`hall1Deep`,
-  `hall1Vista`, `hall2`, `room`) that hide/dispose GPU buffers strictly behind
-  occlusion and mutate the collision master array in place. The room + desk +
-  room sections stay resident.
+  `hall1Vista`, `hall2`, `room`) that hide their meshes strictly behind
+  occlusion and mutate the collision master array in place. Hiding is
+  visibility-only: GPU buffers stay resident (uploaded once during the load
+  warm-up) so doorway transitions never pay a synchronous re-upload stall.
 - **Window gallery** (`objects/windows/*`): layout grows the corridor with the
   number of `content/windows` items. `windowFrames` builds 4 frame borders +
   clear glass + text-only title decal + recessed string-light wire/bulbs per
@@ -132,9 +135,10 @@ docs/                        architecture + verification workflow
   flips on the deterministic scare schedule (`aboutPhotoGlitch.ts`).
 - **Player/devices**: `player/createPlayer.ts` body/look/movement with sampled
   CC0 footsteps via `audio/footsteps.ts`; flashlight rig with manual shadow-map
-  updates driven by `flashlightShadowRebake`; laser pointer viewmodel
+  updates driven by `flashlightShadowRebake` (time-throttled per quality tier);
+  laser pointer viewmodel
   (`laserModel.ts` loads/orients the meshopt GLB, `createLaserPointer.ts` owns
-  beam/dot/lights/aim). `laserTargets.ts` collects every solid stage mesh
+  beam/dot/one red point light/aim). `laserTargets.ts` collects every solid stage mesh
   (skipping clear films/decals and the held paper) so the beam always lands on
   visible geometry within its 28 m range.
 
@@ -147,7 +151,8 @@ crate reader) with compact coarse-pointer sizing. Top-right corner discs run
 settings (gear, left) → help (`?`) → fullscreen (far right).
 `HudSettings.vue` hosts the graphics quality selector (Auto/Low/Medium/High,
 backed by `config/three/quality.config.ts` + `stores/qualityState.ts`) and the
-sound toggle moved there from Help. Hints are `HudTag` variants (`BoxHint`,
+sound toggle moved there from Help; Auto shows its current tier and dynamic
+resolution percentage. Hints are `HudTag` variants (`BoxHint`,
 `SocialHint`, `InteractionPrompt`, `PaperFirstHint`, `TvTip`). On touch,
 `TvTip` becomes a compact bottom pill with `↑`/`↓` scroll buttons and a
 `Visit ↗` link button. `BoxReader` is a fixed header (title + ✕ close),
