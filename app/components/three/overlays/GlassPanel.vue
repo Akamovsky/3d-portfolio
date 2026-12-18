@@ -122,6 +122,14 @@ withDefaults(
 /* Touch: keep the ACT button (bottom-right) reachable while a fullscreen
    panel is open — the panel's right edge steps around it. */
 @media (pointer: coarse) {
+  .glass-panel {
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 3.4rem);
+    padding: 1rem 1.15rem;
+  }
+  .glass-panel.is-wide {
+    width: min(30rem, calc(100vw - 2rem));
+  }
   .glass-panel.is-fullscreen {
     right: calc(3% + 5.5rem);
   }

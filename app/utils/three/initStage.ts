@@ -5,7 +5,7 @@ import { createPerspectiveCamera, updateCameraAspect } from '~/utils/three/creat
 import { createRenderer, resizeRenderer } from '~/utils/three/createRenderer'
 import { createComposer } from '~/utils/three/createComposer'
 import { setLoadingProgress, setPixelRatio, setViewport } from '~/stores/rendererState'
-import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
+import { isTouchOnlyDevice } from '~/utils/input/touchControls'
 import { createStageEnvironment } from '~/utils/three/objects/stage/createStageEnvironment'
 import { createLights, addLightsToScene } from '~/utils/three/createLights'
 import { createPlayer } from '~/utils/three/player/createPlayer'
@@ -14,6 +14,13 @@ import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
 import { collectLaserTargets } from '~/utils/three/player/laserTargets'
 import { buildCollisionWorld } from '~/utils/three/collision'
 import { flashlightConfig } from '~/config/three/flashlight.config'
+import {
+  detectQualityPreset,
+  resolveQualityPixelRatio,
+  type QualityPresetName
+} from '~/config/three/quality.config'
+import { initializeQuality } from '~/stores/qualityState'
+import { applyQualityPreset } from '~/utils/three/quality'
 
 /** Yields to the next paint so the full-page loader shows each init stage. */
 function yieldFrame(): Promise<void> {
@@ -22,12 +29,16 @@ function yieldFrame(): Promise<void> {
   })
 }
 
-/** Effective render size + pixel ratio for the current container/device. */
-export function applySceneSize(instance: ThreeSceneInstance, container: HTMLElement): void {
+/** Effective render size + pixel ratio for the current container/device/preset. */
+export function applySceneSize(
+  instance: ThreeSceneInstance,
+  container: HTMLElement,
+  quality: QualityPresetName
+): void {
   const width = container.clientWidth || 1
   const height = container.clientHeight || 1
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
-  const pixelRatio = resolvePixelRatio(dpr, isTouchOnlyDevice())
+  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
   setPixelRatio(pixelRatio)
   setViewport({ width, height })
   instance.renderer.setPixelRatio(pixelRatio)
@@ -54,6 +65,26 @@ export async function initializeStage(
   const camera = createPerspectiveCamera(container.clientWidth || 1, container.clientHeight || 1)
   const renderer = createRenderer(canvas)
   const post = createComposer(renderer, scene, camera)
+
+  // Detect a starting graphics tier from the actual GPU/device hints; the
+  // persisted Settings choice (manual preset or Auto) decides what renders.
+  let rendererName = ''
+  try {
+    const gl = renderer.getContext()
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
+    if (debugInfo) rendererName = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
+  } catch {
+    // Context info unavailable — heuristics below fall back to device class.
+  }
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined
+  const detectedQuality = detectQualityPreset({
+    rendererName,
+    touchOnly: isTouchOnlyDevice(),
+    deviceMemory: (nav as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory,
+    hardwareConcurrency: nav?.hardwareConcurrency,
+    devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio : 1
+  })
+  const effectiveQuality = initializeQuality(detectedQuality)
 
   await yieldFrame()
   if (isCancelled()) return null
@@ -120,7 +151,8 @@ export async function initializeStage(
     laserTargets
   }
 
-  applySceneSize(instance, container)
+  applySceneSize(instance, container, effectiveQuality)
+  applyQualityPreset(instance, effectiveQuality)
 
   await yieldFrame()
   if (isCancelled()) return null

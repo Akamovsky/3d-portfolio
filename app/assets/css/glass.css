@@ -4,10 +4,11 @@
  * brightness pill) so the whole UI reads as one family. Accent color is
  * per-instance via --glass-accent (set by GlassPanel's accent prop).
  *
- * HUD corner chrome (help + fullscreen round buttons, FPS readout, touch
- * brightness pill) shares the edge offsets and button size below so the
- * desktop and touch layouts land on the same grid: the fullscreen disc is
- * always the far-right corner control and help sits immediately left of it.
+ * HUD corner chrome (settings + help + fullscreen round buttons, FPS
+ * readout, touch brightness pill) shares the edge offsets and button size
+ * below so the desktop and touch layouts land on the same grid: the
+ * fullscreen disc is always the far-right corner control, help sits left
+ * of it and settings left of help.
  */
 :root {
   --glass-bg: rgba(13, 15, 19, 0.62);

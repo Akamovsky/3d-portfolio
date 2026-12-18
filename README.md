@@ -40,17 +40,25 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 ## Controls
 
-**Desktop (pointer lock):** `W A S D` move · `Shift` sprint · mouse look · `E` / left click interact (prompt names the action) · `F` flashlight on/off · mouse wheel brightness · `↑`/`↓` scroll TV text · `Enter` open TV link · `Esc` release cursor · `?` help popup · fullscreen disc top-right.
+**Desktop (pointer lock):** `W A S D` move · `Shift` sprint · mouse look · `E` / left click interact (prompt names the action) · `F` flashlight on/off · mouse wheel brightness · `↑`/`↓` scroll TV text · `Enter` open TV link · `Esc` release cursor · `?` help popup · gear popup (graphics quality + sound) · fullscreen disc top-right.
 
-**Touch (landscape):** left joystick move (full tilt = walk) · `RUN` toggle sprint · drag anywhere to look (vertical drag scrolls TV text in front of a window) · contextual `ACT` button (label mirrors the prompt) · brightness pill top-left · fullscreen disc top-right. Portrait orientation shows a rotate gate.
+**Touch (landscape):** left joystick move (full tilt = walk) · `RUN` toggle sprint · drag anywhere to look · contextual `ACT` button (label mirrors the prompt) · in front of a TV a compact bottom pill offers `↑` / `↓` scroll buttons and a `Visit ↗` link button · brightness pill top-left · gear (graphics quality + sound), help and fullscreen discs top-right. The crate reader keeps a fixed header with a ✕ close button, a scrollable body and a fixed footer with a `Visit project ↗` link button. Social plaques respond to tap: live URLs show `VISIT` and open on `ACT`, while `url: null` shows `NO DATA` and is inert. Portrait orientation shows a rotate gate.
+
+## Graphics quality & settings
+
+Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help):
+
+- **Auto** (default) detects the device/GPU tier at startup (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and watches real FPS: after a short warm-up, three consecutive low-FPS samples (~1.5 s below 24 FPS) step the preset down one level (High → Medium → Low). Hidden tabs never trigger downgrades.
+- **Low / Medium / High** are manual overrides and persist per device in `localStorage` (`portfolio:quality`). Manual choices are never auto-adjusted.
+- Presets (`app/config/three/quality.config.ts`) bound the renderer pixel ratio (0.75× / 1× / 2×, capped and clamped to 0.5–2), toggle/resize the bloom buffer (off / 384×216 / 640×360) and resize the flashlight and room-lamp shadow maps (512/256, 1024/512, 1024/512).
 
 ## Experience flow
 
 1. Spawn behind the desk; pick up the paper (`E` / `ACT`) to read the About sheet, then put it back to unlock arrow 1. The gallery overhead light and second arrow follow once you reach the bend.
 2. Main corridor: neon arrows and the tech-stack **skills wall** at the far end. If you reach the skills wall before ever picking up the paper, a **PAPER FIRST** hint reminds you to pick it up on the desk.
-3. Window gallery: four chapters (configurable count) behind glass; a broadcast cart glides on rails with the CRT monitor showing the active chapter — scrollable article text + optional company link.
+3. Window gallery: four chapters (configurable count) behind glass; a broadcast cart glides on rails with the CRT monitor showing the active chapter — scrollable article text + optional company link (touch: bottom `TV ↑ ↓ Visit ↗` pill when facing a window).
 4. Sensor sliding glass hall door opens on proximity (4 m wide) with roller-shutter sound.
-5. Bright archive room: the flashlight swaps for the laser pointer. Aim at crates to lift/brighten labels and click/`E` to open the full reader (project copy, stack chips, link); aim at social plaques for `VISIT` (or `NO DATA` until a URL is added).
+5. Bright archive room: the flashlight swaps for the laser pointer. Aim at crates to lift/brighten labels and click/`E` to open the full reader (fixed header with ✕ close, scrollable project copy + stack chips, footer `Visit project ↗` link button); aim at social plaques for `VISIT` and click/`ACT` to open the URL (or `NO DATA` and inert until `content/social.ts` has a URL).
 6. Warm ceiling lamp has subtle random flicker + occasional electrical crackle.
 
 ## Make it yours (content-driven)
@@ -86,11 +94,11 @@ app/
   assets/css/glass.css    # shared frosted-glass design tokens + HUD grid
   components/three/
     ThreeCanvas.vue       # scene host
-    hud/                  # HudTag/HudHelp/HudFullscreen/TouchControls + touch/* + hints/*
+    hud/                  # HudTag/HudSettings/HudHelp/HudFullscreen/TouchControls + touch/* + hints/*
     overlays/             # GlassPanel, BoxReader, SceneStatus, LoadingScreen, SceneError, FpsReadout
   composables/            # useThreeScene, usePlayerControls, playerActions, useFullscreen, ...
-  config/three/           # engine/render/lighting/player configs (no content data)
-  stores/                 # reactive state (paper, flashlight, device, tv, laser reader...)
+  config/three/           # engine/render/lighting/player/quality configs (no content data)
+  stores/                 # reactive state (paper, flashlight, device, tv, laser reader, quality...)
   utils/
     audio/                # context, footsteps, devices, neon, door, ambience (+ sfx facade)
     input/                # movement + touch helpers
@@ -99,6 +107,7 @@ app/
       createTickDriver.ts # per-frame gameplay systems (with tickDecisions helpers)
       layout/             # windowLayout (corridor geometry driven by window count)
       player/             # player, look, flashlight, laser pointer model/aim/targets
+      quality.ts          # apply a quality preset to the live scene (bloom + shadows)
       textures/           # canvas generators: paper, about portrait glitch, skills logos, posters
       objects/
         stage/            # createStageEnvironment + stageStreaming
@@ -123,7 +132,7 @@ npm run content:check    # content validator convenience wrapper
 npm run build
 ```
 
-The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, streaming sections, lighting budget/shadows, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
+The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, streaming sections, lighting budget/shadows, graphics quality presets/detection/adaptive downgrade + bloom caps, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
 
 ## Credits & licenses
 

@@ -2,20 +2,17 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import GlassPanel from '~/components/three/overlays/GlassPanel.vue'
 import { useTouchMode } from '~/composables/useTouchMode'
-import { isMuted, toggleMuted } from '~/utils/audio/sfx'
 
 /**
  * The one general help affordance (top-right, desktop + touch): a glass
- * "?" button opening a GlassPanel popup with the controls for the
- * current device class and the sound toggle (the old standalone mute
- * button is gone — sound lives here, in the shared design).
+ * "?" button opening a GlassPanel popup with the controls for the current
+ * device class. Graphics quality and sound live in the separate Settings
+ * popup (gear disc immediately left of this one).
  */
 const { touchOnly } = useTouchMode()
 const open = ref(false)
-const muted = ref(false)
 
 onMounted(() => {
-  muted.value = isMuted()
   document.addEventListener('keydown', onKeyDown)
 })
 
@@ -25,10 +22,6 @@ onBeforeUnmount(() => {
 
 function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape') open.value = false
-}
-
-function onToggleSound(): void {
-  muted.value = toggleMuted()
 }
 </script>
 
@@ -53,6 +46,7 @@ function onToggleSound(): void {
       <li>Drag anywhere — look around.</li>
       <li>ACT button — its label is the action (pick up, open, visit…).</li>
       <li>Small slider (top-left) — flashlight brightness.</li>
+      <li>Gear button (top-right) — graphics quality and sound.</li>
       <li>Rotate the phone to landscape to play.</li>
     </ul>
     <ul v-else class="help-list">
@@ -60,22 +54,10 @@ function onToggleSound(): void {
       <li>Mouse — look (click the scene to capture the cursor).</li>
       <li>E or left click — interact. The prompt names the exact action.</li>
       <li>F — flashlight on/off. Mouse wheel — flashlight brightness.</li>
-      <li>Fullscreen — the corner button beside ? (or F11).</li>
+      <li>Fullscreen — the corner disc beside ? (or F11).</li>
+      <li>Gear button — graphics quality and sound.</li>
       <li>Esc — release the cursor. Press Esc again to leave fullscreen.</li>
     </ul>
-
-    <div class="help-sound">
-      <span>Sound effects</span>
-      <button
-        type="button"
-        class="sound-toggle"
-        data-testid="help-sound-toggle"
-        :aria-pressed="muted"
-        @click="onToggleSound"
-      >
-        {{ muted ? 'Off' : 'On' }}
-      </button>
-    </div>
 
     <p class="help-note">
       {{ touchOnly ? 'Tap ? again to close.' : 'Press Esc or ? again to close.' }}
@@ -87,8 +69,9 @@ function onToggleSound(): void {
 .help-btn {
   position: fixed;
   top: var(--hud-edge-top);
-  /* Always sits immediately left of the fullscreen disc: desktop owns one
-     in HudFullscreen, touch owns one in TouchControls — same corner grid. */
+  /* Between settings (left) and fullscreen (right): desktop owns the
+     fullscreen disc in HudFullscreen, touch owns one in TouchControls —
+     same corner grid. */
   right: calc(var(--hud-edge-right) + var(--hud-btn-size) + var(--hud-btn-gap));
   z-index: 45;
   width: var(--hud-btn-size);
@@ -144,37 +127,6 @@ function onToggleSound(): void {
 
 .help-list li {
   margin: 0.3rem 0;
-}
-
-.help-sound {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 1rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 0.92rem;
-}
-
-.sound-toggle {
-  min-width: 3.4rem;
-  padding: 0.35rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 190, 90, 0.8);
-  background: rgba(70, 48, 18, 0.5);
-  color: #ffbe5a;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  touch-action: none;
-}
-
-.sound-toggle[aria-pressed='true'] {
-  border-color: var(--glass-border);
-  background: transparent;
-  color: #c9c4b8;
 }
 
 .help-note {

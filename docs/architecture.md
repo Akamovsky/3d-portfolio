@@ -17,7 +17,7 @@ app/
   components/three/
     ThreeCanvas.vue          mounts canvas, runs useThreeScene + usePlayerControls, composes overlays
     hud/                     HUD chrome + touch controls
-      HudTag, HudHelp, HudFullscreen, FullscreenIcon, TouchControls
+      HudTag, HudSettings, HudHelp, HudFullscreen, FullscreenIcon, TouchControls
       touch/                 TouchJoystick, TouchLookSurface, TouchActionCluster,
                              TouchBrightness, TouchFullscreenButton, RotateGate
       hints/                 BoxHint, SocialHint, InteractionPrompt, PaperFirstHint, TvTip
@@ -29,9 +29,10 @@ app/
     useFullscreen.ts         shared Fullscreen API wrapper (desktop + touch)
     useActLabel.ts           touch ACT label derived from stores (matches HUD hints)
     useTouchMode.ts          coarse-pointer / portrait detection
-  config/three/              ENGINE config only: scene, camera, renderer, lighting, player, ...
-   stores/                    reactive state: interaction, flashlight, device, neon, boxReader,
-                             socialLinkState, tvState, rendererState
+  config/three/              ENGINE config only: scene, camera, renderer, lighting, player,
+                             quality presets + device detection, ...
+  stores/                    reactive state: interaction, flashlight, device, neon, boxReader,
+                             socialLinkState, tvState, rendererState, qualityState
   utils/
     audio/
       context.ts             single AudioContext/master gain/noise buffer/mute/unlock hooks
@@ -40,7 +41,9 @@ app/
       sfx.ts                 public re-export facade
     input/                   moveInput, touchControls (pure joystick/label math)
     three/
-      initStage.ts           staged async scene bootstrap + warm-up renders + applySceneSize
+      initStage.ts           staged async scene bootstrap + GPU tier detection + quality init
+                             + warm-up renders + applySceneSize(container, quality)
+      quality.ts             apply a quality preset live (bloom enable/resolution + shadow maps)
       createTickDriver.ts    per-frame gameplay systems (paper/shadow, device swap, TV, hover,
                              streaming, lamp shadow re-bake, starfield, zone lock)
       tickDecisions.ts       pure per-frame decision helpers (unit-tested)
@@ -72,15 +75,22 @@ docs/                        architecture + verification workflow
 `ThreeCanvas.vue` calls `useThreeScene().init(container, canvas)` on mount:
 
 1. **Bootstrap** (`utils/three/initStage.ts`): create scene, camera, renderer,
-   composer → stage environment (room, furniture, neon, gallery, door, room
-   crates/signs, starfield) → player + flashlight + laser → full-stage laser
-   raycast targets → warm-up renders with every streamed section shown.
-   Progress is reported through `stores/rendererState.loading` (5 stages:
-   `LOADING_STAGES`), consumed by the full-page `LoadingScreen`.
-2. **Per frame** (`useThreeScene.tick`): sample dt/fps, call
-   `createTickDriver().tick(ctx, dt, elapsed)`, reset compose info and render
-   through the post-processing composer (linear lighting → bloom → ACES
-   tone-map).
+   composer → detect GPU tier (`detectQualityPreset`), resolve the effective
+   preset via `initializeQuality` (manual Settings choice or Auto) → stage
+   environment (room, furniture, neon, gallery, door, room crates/signs,
+   starfield) → player + flashlight + laser → full-stage laser raycast targets
+   → `applySceneSize` + `applyQualityPreset` → warm-up renders with every
+   streamed section shown. Progress is reported through
+   `stores/rendererState.loading` (5 stages: `LOADING_STAGES`), consumed by the
+   full-page `LoadingScreen`.
+2. **Per frame** (`useThreeScene.tick`): sample dt/fps, apply any newly
+   selected/downgraded quality preset before rendering (canvas size/pixel
+   ratio, bloom, shadow maps), call `createTickDriver().tick(ctx, dt, elapsed)`,
+   reset compose info and render through the post-processing composer (linear
+   lighting → bloom → ACES tone-map). In Auto mode, three consecutive sub-24 FPS
+   samples after a 4 s warm-up step the effective preset down one level
+   (High → Medium → Low); manual choices are never touched and hidden tabs are
+   ignored.
 3. **Tick systems** (`createTickDriver.ts`): paper pose + flashlight shadow
    gate → interactable + paper-first hint → gallery phase activation → neon /
    frames / window series / door / room / streaming update → strict
@@ -132,10 +142,17 @@ docs/                        architecture + verification workflow
 
 All floating UI shares frosted-glass tokens from `assets/css/glass.css`
 (`--glass-bg`, `--glass-border`, `--glass-radius`, `--hud-edge-*`,
-`--hud-btn-size`). `GlassPanel.vue` is the single popup shell (help, crate
-reader). Hints are `HudTag` variants (`BoxHint`, `SocialHint`,
-`InteractionPrompt`, `PaperFirstHint`, `TvTip`). `BoxReader` releases pointer
-lock while open so project links are clickable; touch controls live in
+`--hud-btn-size`). `GlassPanel.vue` is the single popup shell (settings, help,
+crate reader) with compact coarse-pointer sizing. Top-right corner discs run
+settings (gear, left) → help (`?`) → fullscreen (far right).
+`HudSettings.vue` hosts the graphics quality selector (Auto/Low/Medium/High,
+backed by `config/three/quality.config.ts` + `stores/qualityState.ts`) and the
+sound toggle moved there from Help. Hints are `HudTag` variants (`BoxHint`,
+`SocialHint`, `InteractionPrompt`, `PaperFirstHint`, `TvTip`). On touch,
+`TvTip` becomes a compact bottom pill with `↑`/`↓` scroll buttons and a
+`Visit ↗` link button. `BoxReader` is a fixed header (title + ✕ close),
+scrollable body and fixed footer (`Visit project ↗` link) and releases pointer
+lock while open so buttons/links are clickable; touch controls live in
 `components/three/hud/touch/` split from the orchestrator
 `TouchControls.vue`. `SceneStatus.vue` composes `LoadingScreen`, `SceneError`
 and `FpsReadout`.

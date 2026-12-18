@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { rendererConfig } from '~/config/three/renderer.config'
 import { resolveToneMapping, resolveShadowMapType } from './math'
-import { isTouchOnlyDevice, resolvePixelRatio } from '~/utils/input/touchControls'
 
 // -----------------------------------------------------------------------------
 // Global HDR reflection compression (one-time shader-chunk patch).
@@ -50,11 +49,9 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
     powerPreference: 'high-performance'
   })
 
-  const pixelRatio = resolvePixelRatio(
-    typeof window !== 'undefined' ? window.devicePixelRatio : 1,
-    isTouchOnlyDevice()
-  )
-  renderer.setPixelRatio(pixelRatio)
+  // Initial pixel ratio is a safe default; initStage applies the effective
+  // quality preset (and the quality system updates it at runtime).
+  renderer.setPixelRatio(1)
   renderer.setSize(canvas.clientWidth || 1, canvas.clientHeight || 1)
   // The composer renders several passes per frame; with autoReset on,
   // renderer.info would only ever describe the final pass. The tick

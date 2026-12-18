@@ -10,6 +10,12 @@ export interface PostProcessingRig {
   bloomPass: UnrealBloomPass
   setSize: (width: number, height: number) => void
   setPixelRatio: (pixelRatio: number) => void
+  /** Enable/disable bloom and cap its internal render resolution. */
+  setBloomQuality: (quality: {
+    enabled: boolean
+    maxWidth: number
+    maxHeight: number
+  }) => void
   dispose: () => void
 }
 
@@ -44,23 +50,49 @@ export function createComposer(
 
   composer.addPass(new OutputPass())
 
-  function setSize(width: number, height: number) {
-    composer.setSize(width, height)
-    // Clamp bloom pass internal render resolution to a maximum dimension of
-    // 512x288. Bloom is fundamentally an optical low-frequency halo.
-    // Clamping its internal resolution on high-DPI/4K displays cuts GPU
-    // fill-rate across the 12-15 downsample/blur passes by ~85% with no
-    // perceptible loss in bloom softness (measured on integrated GPUs).
-    if (width > 512 || height > 288) {
-      const aspect = height > 0 ? width / height : 1.777
-      const bloomW = Math.min(width, 512)
-      const bloomH = Math.max(1, Math.round(bloomW / aspect))
-      bloomPass.setSize(bloomW, bloomH)
-    }
+  let viewportWidth = 1
+  let viewportHeight = 1
+  let pixelRatio = 1
+  let bloomEnabled = postprocessingConfig.enabled
+  let bloomMaxWidth = 512
+  let bloomMaxHeight = 288
+
+  function applyBloomSize() {
+    if (!bloomEnabled) return
+    const physW = Math.max(1, viewportWidth * pixelRatio)
+    const physH = Math.max(1, viewportHeight * pixelRatio)
+    // Bloom is fundamentally an optical low-frequency halo. Clamping its
+    // internal resolution keeps the 12-15 downsample/blur passes cheap on
+    // high-DPI/4K displays with no perceptible loss in bloom softness.
+    const scale = Math.min(1, bloomMaxWidth / physW, bloomMaxHeight / physH)
+    const bloomW = Math.max(1, Math.round(physW * scale))
+    const bloomH = Math.max(1, Math.round(physH * scale))
+    bloomPass.setSize(bloomW, bloomH)
   }
 
-  function setPixelRatio(pixelRatio: number) {
-    composer.setPixelRatio(pixelRatio)
+  function setSize(width: number, height: number) {
+    viewportWidth = width
+    viewportHeight = height
+    composer.setSize(width, height)
+    applyBloomSize()
+  }
+
+  function setPixelRatio(nextPixelRatio: number) {
+    pixelRatio = nextPixelRatio
+    composer.setPixelRatio(nextPixelRatio)
+    applyBloomSize()
+  }
+
+  function setBloomQuality(quality: {
+    enabled: boolean
+    maxWidth: number
+    maxHeight: number
+  }) {
+    bloomEnabled = quality.enabled && postprocessingConfig.enabled
+    bloomPass.enabled = bloomEnabled
+    bloomMaxWidth = quality.maxWidth
+    bloomMaxHeight = quality.maxHeight
+    applyBloomSize()
   }
 
   function dispose() {
@@ -68,5 +100,5 @@ export function createComposer(
     composer.dispose()
   }
 
-  return { composer, bloomPass, setSize, setPixelRatio, dispose }
+  return { composer, bloomPass, setSize, setPixelRatio, setBloomQuality, dispose }
 }

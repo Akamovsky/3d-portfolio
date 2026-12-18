@@ -193,6 +193,25 @@ describe('room integration for the window corridor', () => {
     expect(zoneBox).toBeDefined()
   })
 
+  it('keeps the window-zone wall segments flush with the north wall face', () => {
+    const room = createRoom()
+    const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
+    const t = environmentConfig.room.wallThickness
+    const face = layout.northWallFaceZ
+    const subgroup = room.group.getObjectByName('hall2-window-walls') as THREE.Group
+    expect(subgroup).toBeDefined()
+    expect(subgroup.children.length).toBeGreaterThan(0)
+    for (const child of subgroup.children) {
+      const mesh = child as THREE.Mesh
+      // Box centers sit half a wall thickness behind the flush corridor face
+      // (regression: an earlier refactor placed them a full thickness back,
+      // leaving the window wall visibly recessed out of position).
+      expect(mesh.position.z).toBeCloseTo(face - t / 2, 5)
+      const depth = ((mesh.geometry as THREE.BoxGeometry).parameters?.depth as number | undefined) ?? t
+      expect(mesh.position.z + depth / 2).toBeCloseTo(face, 5)
+    }
+  })
+
   it('builds sill, lintel and pier segments nested in a named subgroup', () => {
     const room = createRoom()
     const subgroup = room.group.getObjectByName('hall2-window-walls') as THREE.Group

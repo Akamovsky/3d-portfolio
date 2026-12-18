@@ -35,7 +35,7 @@ export function createWindowWallSegments(params: {
   const hall2WindowWallGroup = new THREE.Group()
   hall2WindowWallGroup.name = 'hall2-window-walls'
 
-  const northWallZ = hall2NorthFaceZ - t
+  const northWallZ = hall2NorthFaceZ - t / 2
   const zoneLen = windowLayout.zoneStartX - windowLayout.zoneEndX
   const zoneMidX = (windowLayout.zoneStartX + windowLayout.zoneEndX) / 2
   const edgePierW = (windowsLayoutConfig.pitch - windowsLayoutConfig.windowWidth) / 2

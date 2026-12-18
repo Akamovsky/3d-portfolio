@@ -45,6 +45,24 @@ describe('post-processing composer (bloom pipeline)', () => {
     spy.mockRestore()
   })
 
+  it('supports quality bloom resolution caps and disabling the pass', () => {
+    const spy = vi.spyOn(rig.bloomPass, 'setSize')
+    rig.setSize(1280, 720)
+    expect(spy).toHaveBeenLastCalledWith(512, 288)
+
+    rig.setBloomQuality({ enabled: true, maxWidth: 384, maxHeight: 216 })
+    expect(spy).toHaveBeenLastCalledWith(384, 216)
+    expect(rig.bloomPass.enabled).toBe(true)
+
+    rig.setBloomQuality({ enabled: false, maxWidth: 384, maxHeight: 216 })
+    expect(rig.bloomPass.enabled).toBe(false)
+
+    rig.setBloomQuality({ enabled: true, maxWidth: 640, maxHeight: 360 })
+    expect(rig.bloomPass.enabled).toBe(true)
+    expect(spy).toHaveBeenLastCalledWith(640, 360)
+    spy.mockRestore()
+  })
+
   it('disposes all passes and the composer itself', () => {
     const spy = vi.spyOn(rig.composer.passes[0] as RenderPass, 'dispose')
     rig.dispose()

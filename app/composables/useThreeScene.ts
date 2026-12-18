@@ -15,6 +15,9 @@ import {
 import { useFlashlightState } from '~/stores/flashlightState'
 import { useNeonState } from '~/stores/neonState'
 import { playerConfig } from '~/config/three/player.config'
+import type { QualityPresetName } from '~/config/three/quality.config'
+import { downgradeAutoQuality, useQualityState } from '~/stores/qualityState'
+import { applyQualityPreset } from '~/utils/three/quality'
 
 export interface ThreeSceneInstance {
   scene: THREE.Scene
@@ -38,6 +41,7 @@ export interface ThreeSceneInstance {
 export function useThreeScene() {
   const instance: Ref<ThreeSceneInstance | null> = shallowRef(null)
   const paperStore = useInteractionState()
+  const qualityStore = useQualityState()
 
   let containerEl: HTMLElement | null = null
   // Bumped on dispose so a staged async init() bails instead of
@@ -52,11 +56,13 @@ export function useThreeScene() {
   let fpsFrames = 0
   let fpsElapsed = 0
   let lastFpsTime: number | null = null
+  let appliedQuality: QualityPresetName | null = null
+  let lowFpsSamples = 0
   const driver = createTickDriver()
 
   function handleResize(): void {
     if (!instance.value || !containerEl) return
-    applySceneSize(instance.value, containerEl)
+    applySceneSize(instance.value, containerEl, qualityStore.effective.value)
   }
 
   function tick(time: number): void {
@@ -75,9 +81,38 @@ export function useThreeScene() {
     fpsElapsed += (time - (lastFpsTime ?? time)) / 1000
     lastFpsTime = time
     if (fpsElapsed >= 0.5) {
-      setFps(fpsFrames / fpsElapsed)
+      const fps = fpsFrames / fpsElapsed
+      setFps(fps)
       fpsFrames = 0
       fpsElapsed = 0
+      // Adaptive Auto mode: after the warm-up seconds, step the preset down
+      // when FPS stays low across 3 consecutive samples (~1.5 s). Hidden tabs
+      // and manual quality choices are ignored.
+      const hidden = typeof document !== 'undefined' && document.hidden
+      if (!hidden && elapsed > 4) {
+        if (
+          qualityStore.setting.value === 'auto' &&
+          qualityStore.effective.value !== 'low' &&
+          fps > 0 &&
+          fps < 24
+        ) {
+          lowFpsSamples++
+          if (lowFpsSamples >= 3) {
+            downgradeAutoQuality()
+            lowFpsSamples = 0
+          }
+        } else if (fps >= 24) {
+          lowFpsSamples = 0
+        }
+      }
+    }
+
+    // Apply a newly selected/downgraded quality preset before this frame renders.
+    const effectiveQuality = qualityStore.effective.value
+    if (effectiveQuality !== appliedQuality) {
+      appliedQuality = effectiveQuality
+      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality)
+      applyQualityPreset(ctx, effectiveQuality)
     }
 
     driver.tick(ctx, dt, elapsed)
@@ -102,6 +137,8 @@ export function useThreeScene() {
       )
       if (!created || generation !== initGeneration) return
       instance.value = created
+      appliedQuality = qualityStore.effective.value
+      lowFpsSamples = 0
 
       resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(container)
@@ -131,6 +168,10 @@ export function useThreeScene() {
               velocity: {
                 x: created.player.body.velocityX,
                 z: created.player.body.velocityZ
+              },
+              look: {
+                yaw: created.player.look.yaw,
+                pitch: created.player.look.pitch
               }
             }
           },
@@ -142,7 +183,9 @@ export function useThreeScene() {
               paperEverPicked: paperStore.paperEverPicked.value,
               paperFirstHint: paperStore.paperFirstHint.value,
               aboutPhotoMood: created.environment.paper.photoMood(),
-              neon: useNeonState().neon.value
+              neon: useNeonState().neon.value,
+              quality: qualityStore.effective.value,
+              qualitySetting: qualityStore.setting.value
             }
           }
         }
@@ -170,6 +213,8 @@ export function useThreeScene() {
       window.visualViewport?.removeEventListener('resize', handleResize)
     }
     containerEl = null
+    appliedQuality = null
+    lowFpsSamples = 0
 
     if (instance.value) {
       if (typeof window !== 'undefined') {

@@ -7,6 +7,7 @@ import InteractionPrompt from '~/components/three/hud/hints/InteractionPrompt.vu
 import PaperFirstHint from '~/components/three/hud/hints/PaperFirstHint.vue'
 import SceneStatus from '~/components/three/overlays/SceneStatus.vue'
 import HudHelp from '~/components/three/hud/HudHelp.vue'
+import HudSettings from '~/components/three/hud/HudSettings.vue'
 import HudFullscreen from '~/components/three/hud/HudFullscreen.vue'
 import TvTip from '~/components/three/hud/hints/TvTip.vue'
 import TouchControls from '~/components/three/hud/TouchControls.vue'
@@ -40,7 +41,8 @@ onBeforeUnmount(dispose)
     <SceneStatus />
     <HudFullscreen />
     <HudHelp />
-    <TvTip />
+    <HudSettings />
+    <TvTip @scroll="controls.scrollTv" @open="controls.openTvLink" />
     <TouchControls @look="controls.lookBy" @action="controls.contextAction" />
   </div>
 </template>

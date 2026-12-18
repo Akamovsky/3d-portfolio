@@ -31,9 +31,10 @@ diagnostics hook:
 ```js
 window.__THREE_GAME_DIAGNOSTICS__.frame
 window.__THREE_GAME_DIAGNOSTICS__.player.position // { x, y, z }
+window.__THREE_GAME_DIAGNOSTICS__.player.look     // { yaw, pitch }
 window.__THREE_GAME_DIAGNOSTICS__.state
 // { flashlight, brightness, paper, paperEverPicked, paperFirstHint,
-//   aboutPhotoMood, neon }
+//   aboutPhotoMood, neon, quality, qualitySetting }
 ```
 
 Recommended spot checks:
@@ -52,15 +53,28 @@ Recommended spot checks:
 4. **Window gallery**: clear glass shows pure black starfield + stars (no
    grey film), title decals are text-only, CRT screen scrolls with ↑/↓ and
    `Enter` opens its link, cart rides the rail with wheels resting on it.
+   On touch (e.g. 844×390 with `hasTouch`/`isMobile`), facing a window shows
+   the compact bottom `TV ↑ ↓ Visit ↗` pill; its buttons scroll and open the
+   active chapter link.
 5. **Hall door**: slides open on proximity from either side with roller-shutter
    sfx; closed leaves block the room lamp; streaming hides hall2 behind the
    sealed leaf and unloads the room out in the gallery.
 6. **Archive room**: warm flickering ceiling lamp, crate hover/reader opens
-   with release of pointer lock, project links clickable, laser pointer swaps
+   with release of pointer lock, reader has fixed ✕ close + footer
+   `Visit project ↗` link (compact on touch with a scrollable body and space
+   above/below the panel), project links clickable, laser pointer swaps
    strictly with flashlight, impact dot appears on crates, walls, floor,
    ceiling and (from the doorway band) down the gallery corridor; social
-   plaques without a URL report `NO DATA` and clicks are inert.
-7. **Content validation**: `npm run content:check` passes on the shipped dataset
+   plaques without a URL report `NO DATA` and taps/clicks are inert, while a
+   plaque with a live URL (GitHub in the sample data) shows `VISIT` and opens
+   it on click / touch `ACT`.
+7. **Settings & graphics quality**: gear disc opens the Settings panel (Auto /
+   Low / Medium / High + Sound On/Off, Escape/tap gear closes, choice persists
+   in `portfolio:quality`). Manual switches update `state.quality` and the
+   canvas backing store (e.g. DPR 2 desktop at 1280×720 CSS: Low 960×540,
+   Medium 1280×720, High 2560×1440). Help lists the gear but no longer has
+   its own sound toggle. Headless SwiftShader correctly auto-detects Low.
+8. **Content validation**: `npm run content:check` passes on the shipped dataset
    with no errors/warnings; short custom copy produces warnings only, not
    errors.
 

@@ -32,6 +32,10 @@ export interface PlayerControlActions {
   interactAction: () => void
   /** Drag-to-look delta in px (touch look sensitivity applied). */
   lookBy: (dxPx: number, dyPx: number) => void
+  /** Scroll the active window's TV text (touch TV buttons). */
+  scrollTv: (direction: 1 | -1) => void
+  /** Open the active window's company link (touch TV Visit button). */
+  openTvLink: () => void
 }
 
 /**
@@ -178,6 +182,10 @@ export function usePlayerControls(
     contextAction: actions.activateContext,
     primaryAction: actions.activatePrimary,
     interactAction: actions.activateInteract,
+    scrollTv: actions.scrollActiveTv,
+    openTvLink: () => {
+      actions.openActiveTvLink()
+    },
     lookBy: (dxPx: number, dyPx: number) => {
       const ctx = instance.value
       if (!ctx) return
