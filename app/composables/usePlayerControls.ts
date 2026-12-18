@@ -3,19 +3,9 @@ import { moveCommand, resetMoveCommand } from '~/utils/input/moveInput'
 import { isTouchOnlyDevice } from '~/utils/input/touchControls'
 import { updatePlayerLook } from '~/utils/three/player/look'
 import { playerConfig } from '~/config/three/player.config'
-import {
-  toggleFlashlight,
-  adjustFlashlightBrightness,
-  suspendFlashlightForInspection,
-  restoreFlashlightAfterInspection
-} from '~/stores/flashlightState'
-import { tryPickUpPaper, returnPaperToDesk, useInteractionState } from '~/stores/interactionState'
-import { openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
-import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useTvState } from '~/stores/tvState'
-import { enabledSocialLinks, socialLinkUrl } from '~/config/content/socialLinks.config'
-import { activateArrow1 } from '~/stores/neonState'
 import { resumeAudio } from '~/utils/audio/sfx'
+import { createPlayerActions } from '~/composables/playerActions'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
 const MOVE_KEYS: Record<string, 'forward' | 'backward' | 'left' | 'right'> = {
@@ -44,122 +34,20 @@ export interface PlayerControlActions {
   lookBy: (dxPx: number, dyPx: number) => void
 }
 
+/**
+ * DOM input wiring for desktop pointer-lock/keyboard and the touch look
+ * surface. Action semantics live in `playerActions.ts`; this file owns only
+ * event listeners, pointer-lock gating and touch drag look/scroll gestures.
+ */
 export function usePlayerControls(
   target: Ref<HTMLElement | null>,
   instance: Ref<ThreeSceneInstance | null>
 ): PlayerControlActions {
+  const actions = createPlayerActions(instance)
   let attached = false
   let tvScrollAccumulator = 0
 
-  /**
-   * The flashlight is holstered while the laser is in hand — its toggle
-   * (left-click on empty space, or F) must be dead then: no invisible state
-   * flip and, most importantly, no switch click sounding in the archive room.
-   */
-  function flashlightInHand(): boolean {
-    return !instance.value?.laser.equipped
-  }
-
-  /** Locked left-click branch. POINTER LOCK STAYS ENGAGED throughout (the
-   *  player keeps looking around while reading; E or another click closes
-   *  the panel). Touch calls this with no lock at all — same outcomes. */
-  /** TV link while standing in front of a window (Enter/E/click/ACT).
-   *  Paper context wins — carrying/reaching the paper is never hijacked. */
-  function openActiveTvLink(): boolean {
-    if (useTvState().activeWindow.value === null) return false
-    const { paper, interactable } = useInteractionState()
-    if (paper.value === 'held' || interactable.value) return false
-    const url = instance.value?.environment?.windows?.activeTvLink()
-    if (!url) return false
-    window.open(url, '_blank', 'noopener,noreferrer')
-    return true
-  }
-
-  function scrollActiveTv(direction: 1 | -1): void {
-    if (useTvState().activeWindow.value === null) return
-    instance.value?.environment?.windows?.scrollActiveTvText(direction)
-  }
-
-  function activatePrimary(): void {
-    const { paper } = useInteractionState()
-    if (paper.value === 'held') return
-
-    const { hovered, open } = useBoxReader()
-    if (open.value !== null) {
-      closeBoxReader()
-      return
-    }
-    if (hovered.value !== null) {
-      openBoxReader(hovered.value)
-      return
-    }
-
-    // Social plaques: opening the URL stays inside the user gesture
-    // (pointerdown on desktop, the ACT button press on touch).
-    const social = useSocialLinkState()
-    if (social.hovered.value !== null) {
-      const url = socialLinkUrl(enabledSocialLinks()[social.hovered.value])
-      if (url) window.open(url, '_blank', 'noopener,noreferrer')
-      return
-    }
-
-    // TV cart buttons under the crosshair win over the flashlight toggle.
-    if (openActiveTvLink()) return
-
-    // Empty-space click: with the laser equipped the flashlight is holstered,
-    // so this click must be silent and inert (it used to toggle the invisible
-    // flashlight and play its switch sound in the archive room).
-    if (!flashlightInHand()) return
-
-    toggleFlashlight()
-  }
-
-  /** E-key branch, without its pointer-lock gate (handlers add that). */
-  function activateInteract(): void {
-    if (useBoxReader().open.value !== null) {
-      closeBoxReader()
-      return
-    }
-    if (openActiveTvLink()) return
-    if (!tryPickUpPaper()) {
-      if (returnPaperToDesk()) {
-        restoreFlashlightAfterInspection()
-        activateArrow1()
-      }
-    } else {
-      suspendFlashlightForInspection()
-    }
-  }
-
-  /** F-key branch, without its pointer-lock gate (handler adds that). */
-  function activateDeviceToggle(): void {
-    if (!flashlightInHand()) return
-    const { paper } = useInteractionState()
-    if (paper.value === 'held') return
-    toggleFlashlight()
-  }
-
-  /**
-   * The touch ACT button: one button, context decides. Priority mirrors
-   * what a desktop player would press in each state — E for the paper
-   * (click is dead while it is held), click for crates/plaques/light:
-   * reader open > paper in reach or held > primary branch.
-   */
-  function activateContext(): void {
-    resumeAudio()
-    if (useBoxReader().open.value !== null) {
-      closeBoxReader()
-      return
-    }
-    const { paper, interactable } = useInteractionState()
-    if (paper.value === 'held' || interactable.value) {
-      activateInteract()
-      return
-    }
-    activatePrimary()
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
+  function onKeyDown(event: KeyboardEvent): void {
     resumeAudio()
 
     if (SPRINT_KEYS.has(event.code)) {
@@ -174,30 +62,26 @@ export function usePlayerControls(
 
     // TV text scrolling / link while standing in front of a window.
     if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
-      scrollActiveTv(event.code === 'ArrowDown' ? 1 : -1)
+      actions.scrollActiveTv(event.code === 'ArrowDown' ? 1 : -1)
       return
     }
-    if (event.code === 'Enter' && openActiveTvLink()) {
+    if (event.code === 'Enter' && actions.openActiveTvLink()) {
       return
     }
 
     if (event.code === 'KeyF' && !event.repeat) {
       if (document.pointerLockElement !== target.value) return
-      activateDeviceToggle()
+      actions.activateDeviceToggle()
       return
     }
 
     if (event.code === playerConfig.interactKey && !event.repeat) {
-      if (useBoxReader().open.value !== null) {
-        closeBoxReader()
-        return
-      }
       if (document.pointerLockElement !== target.value) return
-      activateInteract()
+      actions.activateInteract()
     }
   }
 
-  function onKeyUp(event: KeyboardEvent) {
+  function onKeyUp(event: KeyboardEvent): void {
     if (SPRINT_KEYS.has(event.code)) {
       moveCommand.sprint = false
     }
@@ -205,7 +89,7 @@ export function usePlayerControls(
     if (move) moveCommand[move] = false
   }
 
-  function onMouseMove(event: MouseEvent) {
+  function onMouseMove(event: MouseEvent): void {
     if (document.pointerLockElement !== target.value) return
     const ctx = instance.value
     if (!ctx) return
@@ -216,7 +100,7 @@ export function usePlayerControls(
     )
   }
 
-  function onPointerDown(event: PointerEvent) {
+  function onPointerDown(event: PointerEvent): void {
     resumeAudio()
     if (event.button !== 0) return
     // UI chrome inside the container (help button, sound toggle,
@@ -245,24 +129,24 @@ export function usePlayerControls(
       return
     }
 
-    activatePrimary()
+    actions.activatePrimary()
   }
 
-  function onPointerLockChange() {
+  function onPointerLockChange(): void {
     if (document.pointerLockElement !== target.value) {
       resetMoveCommand()
     }
   }
 
-  function onWheel(event: WheelEvent) {
+  function onWheel(event: WheelEvent): void {
     if (document.pointerLockElement !== target.value) return
     // Only vertical wheel: one detent ≈ one brightness step.
     if (event.deltaY === 0) return
     event.preventDefault()
-    adjustFlashlightBrightness(event.deltaY < 0 ? 1 : -1)
+    actions.adjustBrightness(event.deltaY < 0 ? 1 : -1)
   }
 
-  function attach(el: HTMLElement) {
+  function attach(el: HTMLElement): void {
     el.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('keyup', onKeyUp)
@@ -272,7 +156,7 @@ export function usePlayerControls(
     attached = true
   }
 
-  function detach() {
+  function detach(): void {
     if (!attached) return
     if (target.value) target.value.removeEventListener('pointerdown', onPointerDown)
     document.removeEventListener('keydown', onKeyDown)
@@ -291,9 +175,9 @@ export function usePlayerControls(
   onBeforeUnmount(detach)
 
   return {
-    contextAction: activateContext,
-    primaryAction: activatePrimary,
-    interactAction: activateInteract,
+    contextAction: actions.activateContext,
+    primaryAction: actions.activatePrimary,
+    interactAction: actions.activateInteract,
     lookBy: (dxPx: number, dyPx: number) => {
       const ctx = instance.value
       if (!ctx) return

@@ -26,3 +26,6 @@ assets-source
 .env
 .env.*
 !.env.example
+
+# Local agent/editor tooling
+.perch

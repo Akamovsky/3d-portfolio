@@ -9,7 +9,8 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "content:check": "vitest run tests/unit/content/content.test.ts"
   },
   "dependencies": {
     "nuxt": "^4.5.2",

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as THREE from 'three'
-import { createStageEnvironment } from '~/utils/three/objects/createStageEnvironment'
-import { computeWindowLayout, DOOR_WIDTH } from '~/utils/three/objects/windowLayout'
-import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
+import { createStageEnvironment } from '~/utils/three/objects/stage/createStageEnvironment'
+import { computeWindowLayout, DOOR_WIDTH } from '~/utils/three/layout/windowLayout'
+import { windowItems, windowsLayoutConfig } from '~~/content/windows'
 import { environmentConfig } from '~/config/three/environment.config'
 
 const layout = computeWindowLayout(windowItems, windowsLayoutConfig)

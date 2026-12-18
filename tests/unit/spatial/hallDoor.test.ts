@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createHallDoor } from '~/utils/three/objects/createHallDoor'
-import { createRoom } from '~/utils/three/objects/createRoom'
-import { computeWindowLayout, DOOR_HEIGHT, DOOR_WIDTH } from '~/utils/three/objects/windowLayout'
-import { windowItems, windowsLayoutConfig } from '~/config/content/windows.config'
+import { createHallDoor } from '~/utils/three/objects/hallDoor/createHallDoor'
+import { createRoom } from '~/utils/three/objects/room/createRoom'
+import { computeWindowLayout, DOOR_HEIGHT, DOOR_WIDTH } from '~/utils/three/layout/windowLayout'
+import { windowItems, windowsLayoutConfig } from '~~/content/windows'
 import { environmentConfig } from '~/config/three/environment.config'
 import type { CollisionBox } from '~/utils/three/collision'
 

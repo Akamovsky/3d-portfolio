@@ -33,8 +33,6 @@ import {
   playFlashlightClick,
   playNeonFlicker,
   playNeonIgnition,
-  playDoorOpen,
-  playDoorClose,
   resumeAudio,
   initAudio
 } from '~/utils/audio/sfx'
@@ -92,8 +90,6 @@ describe('sfx mute preference', () => {
       playFlashlightClick(false)
       playNeonFlicker()
       playNeonIgnition()
-      playDoorOpen()
-      playDoorClose()
       resumeAudio()
       initAudio()
     }).not.toThrow()

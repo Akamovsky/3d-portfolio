@@ -8,8 +8,8 @@ import {
   restoreFlashlightAfterInspection,
   resetFlashlightState
 } from '~/stores/flashlightState'
-import { createPaper } from '~/utils/three/objects/createPaper'
-import { createInspectionLight } from '~/utils/three/objects/createInspectionLight'
+import { createPaper } from '~/utils/three/objects/props/createPaper'
+import { createInspectionLight } from '~/utils/three/objects/props/createInspectionLight'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { environmentConfig } from '~/config/three/environment.config'
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createPaper } from '~/utils/three/objects/createPaper'
+import { createPaper } from '~/utils/three/objects/props/createPaper'
 import { environmentConfig } from '~/config/three/environment.config'
 import { playerConfig } from '~/config/three/player.config'
 

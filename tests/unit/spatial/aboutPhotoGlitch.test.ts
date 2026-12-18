@@ -5,7 +5,7 @@ import {
   ABOUT_PHOTO_GLITCH_CYCLE_MS,
   ABOUT_PHOTO_GLITCH_DURATION_MS,
   type AboutPhotoMood
-} from '~/utils/three/objects/aboutPhotoGlitch'
+} from '~/utils/three/textures/aboutPhotoGlitch'
 
 /**
  * About sheet portrait scare loop: normal portrait holds ~1 s, swaps rapidly

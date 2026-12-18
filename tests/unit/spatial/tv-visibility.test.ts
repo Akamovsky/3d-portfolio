@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createWindowSeries } from '~/utils/three/objects/createWindows'
+import { createWindowSeries } from '~/utils/three/objects/windows/createWindows'
 
 /**
  * TV frame legibility.

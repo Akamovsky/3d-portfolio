@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createPictureFrames } from '~/utils/three/objects/createPictureFrames'
-import { techStackConfig, type TechStackItem } from '~/config/content/techStack.config'
+import { createPictureFrames } from '~/utils/three/objects/props/createPictureFrames'
+import { skillsConfig, type SkillItem } from '~~/content/skills'
 import { environmentConfig } from '~/config/three/environment.config'
 
 describe('picture frames & overhead fluorescent light (opposite wall)', () => {
   it('dynamically matches the count of configured tech stacks', () => {
     const defaultRig = createPictureFrames()
-    expect(defaultRig.frames).toHaveLength(techStackConfig.length)
+    expect(defaultRig.frames).toHaveLength(skillsConfig.length)
 
     // Test dynamic scaling with 3 items (1 row x 3 cols)
-    const customThree: TechStackItem[] = [
+    const customThree: SkillItem[] = [
       { id: 'react', name: 'React', category: 'UI', color: '#61dafb', description: 'Components' },
       { id: 'python', name: 'Python', category: 'BACKEND', color: '#3776ab', description: 'Data & APIs' },
       { id: 'docker', name: 'Docker', category: 'DEVOPS', color: '#2496ed', description: 'Containers' }
@@ -21,7 +21,7 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     expect(rig3.grid.cols).toBe(3)
 
     // Test dynamic scaling with 7 items (3 rows x 3 cols)
-    const customSeven: TechStackItem[] = [
+    const customSeven: SkillItem[] = [
       ...customThree,
       { id: 'go', name: 'Go', category: 'SYSTEMS', color: '#00add8', description: 'Concurrency' },
       { id: 'rust', name: 'Rust', category: 'PERFORMANCE', color: '#dea584', description: 'Memory Safety' },
@@ -72,12 +72,12 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     // Structural contract (count-agnostic): the grid covers every frame,
     // rows = ceil(count / cols), full rows hold `cols` frames except the last.
     expect(rig.grid.cols).toBeGreaterThan(0)
-    expect(rig.grid.rows).toBe(Math.ceil(techStackConfig.length / rig.grid.cols))
+    expect(rig.grid.rows).toBe(Math.ceil(skillsConfig.length / rig.grid.cols))
 
     const rows = Array.from({ length: rig.grid.rows }, (_, r) =>
       rig.frames.filter((f) => f.row === r)
     )
-    expect(rows.reduce((sum, row) => sum + row.length, 0)).toBe(techStackConfig.length)
+    expect(rows.reduce((sum, row) => sum + row.length, 0)).toBe(skillsConfig.length)
     expect(rows[0]).toHaveLength(rig.grid.cols)
 
     // Top row is higher than bottom row

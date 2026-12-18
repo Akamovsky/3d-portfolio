@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createStageEnvironment } from '~/utils/three/objects/createStageEnvironment'
+import { createStageEnvironment } from '~/utils/three/objects/stage/createStageEnvironment'
 
 /**
  * Light budget guard.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createNeon } from '~/utils/three/objects/createNeon'
+import { createNeon } from '~/utils/three/objects/props/createNeon'
 import { environmentConfig } from '~/config/three/environment.config'
 
 describe('neon arrow (tube outline strip)', () => {

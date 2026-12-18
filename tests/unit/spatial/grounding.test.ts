@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createRoom } from '~/utils/three/objects/createRoom'
-import { createDesk } from '~/utils/three/objects/createDesk'
+import { createRoom } from '~/utils/three/objects/room/createRoom'
+import { createDesk } from '~/utils/three/objects/props/createDesk'
 import { environmentConfig } from '~/config/three/environment.config'
 import { playerConfig } from '~/config/three/player.config'
 

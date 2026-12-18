@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createStarfield } from '~/utils/three/objects/createStarfield'
+import { createStarfield } from '~/utils/three/objects/props/createStarfield'
 
 describe('outdoor void: deep-space starfield backdrop', () => {
   const rig = createStarfield()

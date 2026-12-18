@@ -4,7 +4,7 @@ import { createFlashlight } from '~/utils/three/player/flashlight'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { postprocessingConfig } from '~/config/three/postprocessing.config'
 import { environmentConfig } from '~/config/three/environment.config'
-import { createRoom } from '~/utils/three/objects/createRoom'
+import { createRoom } from '~/utils/three/objects/room/createRoom'
 
 describe('flashlight (emissive lens + bloom + physical beam)', () => {
   const rig = createFlashlight()

@@ -1,0 +1,159 @@
+# Architecture
+
+This is a Nuxt 4 SPA (`ssr: false`) rendering one continuous first-person 3D
+walkthrough with Three.js. The app is split into a data layer (`content/`),
+reusable UI/engine helpers, scene modules, and reactive game stores.
+
+## High-level layout
+
+```
+content/                     user-editable data + validate.ts + README.md (see content/README.md)
+public/content/about/        about portrait pair
+public/models/ draco/ textures/ sounds/   runtime assets (referenced by the scene)
+
+app/
+  app.vue
+  assets/css/glass.css       shared frosted-glass design tokens + HUD grid vars
+  components/three/
+    ThreeCanvas.vue          mounts canvas, runs useThreeScene + usePlayerControls, composes overlays
+    hud/                     HUD chrome + touch controls
+      HudTag, HudHelp, HudFullscreen, FullscreenIcon, TouchControls
+      touch/                 TouchJoystick, TouchLookSurface, TouchActionCluster,
+                             TouchBrightness, TouchFullscreenButton, RotateGate
+      hints/                 BoxHint, SocialHint, InteractionPrompt, PaperFirstHint, TvTip
+    overlays/                GlassPanel, BoxReader, SceneStatus, LoadingScreen, SceneError, FpsReadout
+  composables/
+    useThreeScene.ts         rAF loop, timing/FPS sampling, resize, diagnostics, dispose
+    usePlayerControls.ts     DOM input wiring (keyboard/mouse pointer lock + touch look drag)
+    playerActions.ts         shared click/E/F/ACT action semantics (paper, crates, socials, TV, devices)
+    useFullscreen.ts         shared Fullscreen API wrapper (desktop + touch)
+    useActLabel.ts           touch ACT label derived from stores (matches HUD hints)
+    useTouchMode.ts          coarse-pointer / portrait detection
+  config/three/              ENGINE config only: scene, camera, renderer, lighting, player, ...
+   stores/                    reactive state: interaction, flashlight, device, neon, boxReader,
+                             socialLinkState, tvState, rendererState
+  utils/
+    audio/
+      context.ts             single AudioContext/master gain/noise buffer/mute/unlock hooks
+      footsteps.ts           CC0 sampled steps + procedural fallback
+      devices.ts neon.ts door.ts ambience.ts
+      sfx.ts                 public re-export facade
+    input/                   moveInput, touchControls (pure joystick/label math)
+    three/
+      initStage.ts           staged async scene bootstrap + warm-up renders + applySceneSize
+      createTickDriver.ts    per-frame gameplay systems (paper/shadow, device swap, TV, hover,
+                             streaming, lamp shadow re-bake, starfield, zone lock)
+      tickDecisions.ts       pure per-frame decision helpers (unit-tested)
+      createScene/Renderer/Camera/Composer/Lights/DracoLoader, collision, interaction, math
+      layout/windowLayout.ts corridor/window layout math (number of windows grows corridor)
+      player/                createPlayer, body, look, flashlight, createLaserPointer,
+                             laserModel (GLB load/orientation), laserTargets (raycast list)
+      textures/              canvas generators + data modules:
+                             createPaperTexture + paperTextureDraw + aboutPhotoGlitch,
+                             createTechPosterTexture + skillLogos + postgresqlLogoGeometry,
+                             crateTextures, cartTextures
+      objects/
+        stage/               createStageEnvironment (assembly) + stageStreaming
+        room/                createRoom (assembly) + textures + walls + windowWall +
+                             brightRoomLamp + skirting
+        hallDoor/            createHallDoor + doorKit (materials/helpers) + frame + panels + sensors
+        windows/             createWindows (orchestrator) + windowFrames + tvContentTexture +
+                             staticFrames + titleTexture + tvScreenState + cartRail +
+                             createBroadcastCart + constants
+        props/               createDesk, createPaper, createNeon, createPictureFrames +
+                             createFluorescentFixture, createRoomBoxes, createSocialSigns,
+                             createStarfield, createInspectionLight
+tests/unit/                  Vitest suite mirroring app structure (jsdom, no WebGL)
+docs/                        architecture + verification workflow
+```
+
+## Runtime flow
+
+`ThreeCanvas.vue` calls `useThreeScene().init(container, canvas)` on mount:
+
+1. **Bootstrap** (`utils/three/initStage.ts`): create scene, camera, renderer,
+   composer → stage environment (room, furniture, neon, gallery, door, room
+   crates/signs, starfield) → player + flashlight + laser → full-stage laser
+   raycast targets → warm-up renders with every streamed section shown.
+   Progress is reported through `stores/rendererState.loading` (5 stages:
+   `LOADING_STAGES`), consumed by the full-page `LoadingScreen`.
+2. **Per frame** (`useThreeScene.tick`): sample dt/fps, call
+   `createTickDriver().tick(ctx, dt, elapsed)`, reset compose info and render
+   through the post-processing composer (linear lighting → bloom → ACES
+   tone-map).
+3. **Tick systems** (`createTickDriver.ts`): paper pose + flashlight shadow
+   gate → interactable + paper-first hint → gallery phase activation → neon /
+   frames / window series / door / room / streaming update → strict
+   flashlight↔laser swap at `room.roomEnterX` → laser raycast + crate/social
+   hover → room lamp shadow re-bake on moving casters → starfield animation →
+   window zone flashlight lock. Pure branch decisions live in `tickDecisions.ts`.
+4. **Dispose**: cancels rAF, disconnects observers, disposes materials/geometries/
+   textures on the scene graph, rigs and renderer, clears the room texture cache.
+
+## Scene systems
+
+- **Streaming** (`objects/stage/stageStreaming.ts`): four sections (`hall1Deep`,
+  `hall1Vista`, `hall2`, `room`) that hide/dispose GPU buffers strictly behind
+  occlusion and mutate the collision master array in place. The room + desk +
+  room sections stay resident.
+- **Window gallery** (`objects/windows/*`): layout grows the corridor with the
+  number of `content/windows` items. `windowFrames` builds 4 frame borders +
+  clear glass + text-only title decal + recessed string-light wire/bulbs per
+  window. `createWindows` runs the cart glide, pooled warm glow light and
+  delegates screen state (`tvScreenState`) + article texture drawing/scroll
+  (`tvContentTexture`) to small modules. `createBroadcastCart` builds the walnut
+  plinth/casters + CRT monitor on its swivel pedestal.
+- **Archive room** (`objects/room/*`): `createRoom` assembles floor/ceilings,
+  doorway void seal, walls (`walls.ts`), streaming window-wall bands/piers
+  (`windowWall.ts`), bright room shell, lamp (`brightRoomLamp.ts`: door-gated
+  fade + random flicker + crackle) and trim (`skirting.ts`). Crate row/count
+  comes from `content/projects`; social plaques from enabled `content/social`.
+- **Hall door** (`objects/hallDoor/*`): 4 m sensor sliding smoked-glass door;
+  `doorKit` owns materials/reflection env/helpers, `frame` static frame + fixed
+  panes, `panels` the two sliding leaves, `sensors` ceiling pods; uniform-time
+  hysteresis sensor in `createHallDoor`.
+- **Skills wall** (`objects/props/createPictureFrames.ts` +
+  `createFluorescentFixture.ts`): poster grid from `content/skills` + overhead
+  fluorescent fixture whose state machine turns on in gallery phase.
+- **Paper/About** (`props/createPaper.ts` + `textures/createPaperTexture.ts` +
+  `textures/paperTextureDraw.ts` + `textures/aboutPhotoGlitch.ts`): sheet born
+  in the `hall1Deep` streaming section, attaches to the camera while held,
+  settles with exact rest-pose snap, redraws its canvas when the portrait mood
+  flips on the deterministic scare schedule (`aboutPhotoGlitch.ts`).
+- **Player/devices**: `player/createPlayer.ts` body/look/movement with sampled
+  CC0 footsteps via `audio/footsteps.ts`; flashlight rig with manual shadow-map
+  updates driven by `flashlightShadowRebake`; laser pointer viewmodel
+  (`laserModel.ts` loads/orients the meshopt GLB, `createLaserPointer.ts` owns
+  beam/dot/lights/aim). `laserTargets.ts` collects every solid stage mesh
+  (skipping clear films/decals and the held paper) so the beam always lands on
+  visible geometry within its 28 m range.
+
+## UI & HUD
+
+All floating UI shares frosted-glass tokens from `assets/css/glass.css`
+(`--glass-bg`, `--glass-border`, `--glass-radius`, `--hud-edge-*`,
+`--hud-btn-size`). `GlassPanel.vue` is the single popup shell (help, crate
+reader). Hints are `HudTag` variants (`BoxHint`, `SocialHint`,
+`InteractionPrompt`, `PaperFirstHint`, `TvTip`). `BoxReader` releases pointer
+lock while open so project links are clickable; touch controls live in
+`components/three/hud/touch/` split from the orchestrator
+`TouchControls.vue`. `SceneStatus.vue` composes `LoadingScreen`, `SceneError`
+and `FpsReadout`.
+
+## Content pipeline
+
+`content/*.ts` are plain typed config modules imported via the root alias
+`~~/content/...`. There is no Nuxt Content module and no runtime schema
+dependency: `content/validate.ts` performs structural validation (errors) and
+soft readability/fit warnings; `npm run content:check` runs it through Vitest.
+The engine config barrel (`app/config/three/index.ts`) deliberately does not
+re-export content data, keeping user data separate from renderer config.
+
+## Testing & verification
+
+`tests/unit/**` (Vitest + jsdom) covers pure math, stores, scene rigs
+constructed with null-guarded canvas calls, and regression tests for content
+validation, camera/TV cart, lighting budget, streaming, door hysteresis,
+laser impact, audio mute/footsteps, and touch/pointer controls. See
+[`verification.md`](verification.md) for the gate checklist and headless QA
+workflow.

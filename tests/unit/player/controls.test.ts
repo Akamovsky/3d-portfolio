@@ -11,7 +11,7 @@ import {
 import { closeBoxReader, setBoxHovered, useBoxReader } from '~/stores/boxReader'
 import { setSocialLinkHovered } from '~/stores/socialLinkState'
 import { setActiveWindow } from '~/stores/tvState'
-import { enabledSocialLinks } from '~/config/content/socialLinks.config'
+import { enabledSocialLinks } from '~~/content/social'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
 /**

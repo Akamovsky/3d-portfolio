@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import * as THREE from 'three'
-import { createSocialSigns } from '~/utils/three/objects/createSocialSigns'
-import { createRoom } from '~/utils/three/objects/createRoom'
+import { createSocialSigns } from '~/utils/three/objects/props/createSocialSigns'
+import { createRoom } from '~/utils/three/objects/room/createRoom'
 import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
-import { socialLinksConfig, enabledSocialLinks } from '~/config/content/socialLinks.config'
+import { socialLinksConfig, enabledSocialLinks } from '~~/content/social'
 
 /**
  * Social plaque contract:

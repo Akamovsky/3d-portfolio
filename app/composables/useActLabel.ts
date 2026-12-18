@@ -5,7 +5,7 @@ import { useSocialLinkState } from '~/stores/socialLinkState'
 import { useInteractionState } from '~/stores/interactionState'
 import { useDeviceState } from '~/stores/deviceState'
 import { useTvState } from '~/stores/tvState'
-import { enabledSocialLinks, socialLinkUrl } from '~/config/content/socialLinks.config'
+import { enabledSocialLinks, socialLinkUrl } from '~~/content/social'
 
 /**
  * The touch ACT button's current label, shared by the button itself and

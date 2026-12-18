@@ -1,0 +1,5 @@
+export * from './about'
+export * from './projects'
+export * from './social'
+export * from './skills'
+export * from './windows'

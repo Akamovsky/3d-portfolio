@@ -1,8 +1,6 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { flashlightConfig } from '~/config/three/flashlight.config'
-import { isTestEnv } from '~/utils/three/math'
+import { setupLaserDeviceModel } from './laserModel'
 
 interface LaserAimResult {
   /** Index of the hovered room box, or null when aiming at shell/void. */
@@ -40,26 +38,10 @@ export interface LaserPointerRig {
  * on a surface and draws the impact dot instead of stopping in mid-air.
  */
 const BEAM_RANGE = 28
-/** Handheld pointer length the GLB normalizes to. */
-const DEVICE_LENGTH = 0.17
 /** Equip raise amount (meters) — mirrors the flashlight's holster drop. */
 const EQUIP_DROP = 0.34
 /** Swap staging: the pointer rises only after the flashlight finished dropping. */
 const EQUIP_DELAY = 0.28
-/**
- * Measured from the GLB's decoded vertex data (meshopt + quantized), in
- * gltf.scene WORLD space — the FULL node hierarchy, including the Sketchfab
- * wrapper's −90° X rotation and 1.633× scale. Measuring these in the mesh
- * node's local space left the beam 40.5° off the barrel: node-local ≠ world.
- * The barrel is NOT axis-aligned (~27° off the model's X axis), nozzle at the
- * −X end; the +X end is the flat tail cap with the button.
- * BARREL_AXIS_TO_TAIL points toward the TAIL; nozzle dir = its negation.
- * See agent-handoff/04-laser-asset-measurements.md before changing these.
- */
-const BARREL_AXIS_TO_TAIL = new THREE.Vector3(0.8901, -0.1178, -0.4403).normalize()
-/** Center of the nozzle aperture rim (21-vertex planar fit), world space. */
-const NOZZLE_APERTURE = new THREE.Vector3(-1.528, 0.5375, 0.7442)
-
 /**
  * Lengthwise brightness mask for the beam cylinders (v=0 at the muzzle,
  * v=1 at the impact): fades in over the first few cm so the beam doesn't
@@ -149,79 +131,10 @@ export function createLaserPointer(): LaserPointerRig {
   group.add(tipAnchor)
 
   // -------------------------------------------------------------------------
-  // Device model: the user-supplied GLB, loaded asynchronously. Orientation
-  // is derived from the loaded bbox — the model's LONGEST axis maps onto the
-  // beam axis (-z), whichever axis that is, so it never reads tilted.
+  // Device model: the user-supplied GLB (see laserModel.ts), loaded
+  // asynchronously and oriented so the measured barrel follows the beam.
   // -------------------------------------------------------------------------
-  const isTest = isTestEnv
-
-  if (isTest) {
-    const bodyGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.15, 12).rotateX(Math.PI / 2)
-    geometries.push(bodyGeo)
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMaterial)
-    bodyMesh.castShadow = false
-    group.add(bodyMesh)
-  } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    const loader = new GLTFLoader()
-    // MeshoptDecoder is exported as a ready-made singleton (not a class).
-    loader.setMeshoptDecoder(MeshoptDecoder)
-    loader.load(
-      '/models/laser_pointer.glb',
-      (gltf) => {
-        const model = gltf.scene
-        const bbox = new THREE.Box3().setFromObject(model)
-        const size = new THREE.Vector3()
-        bbox.getSize(size)
-        const rawLength = Math.max(size.x, size.y, size.z) || 1
-        const scale = DEVICE_LENGTH / rawLength
-        model.scale.setScalar(scale)
-        const center = new THREE.Vector3()
-        bbox.getCenter(center)
-        model.position.set(-center.x * scale, -center.y * scale, -center.z * scale)
-
-        // Orient the MEASURED barrel axis onto the beam (-z), nozzle first,
-        // keeping the model's +Y side (label/clip) facing up. Rows of R:
-        // [-right, up, -nozzleDir] — a proper rotation (det +1).
-        const nozzleDir = BARREL_AXIS_TO_TAIL.clone().negate()
-        const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), nozzleDir).normalize()
-        const up = new THREE.Vector3().crossVectors(nozzleDir, right).normalize()
-        const rot = new THREE.Matrix4().set(
-          -right.x, -right.y, -right.z, 0,
-          up.x, up.y, up.z, 0,
-          -nozzleDir.x, -nozzleDir.y, -nozzleDir.z, 0,
-          0, 0, 0, 1
-        )
-        const oriented = new THREE.Group()
-        oriented.quaternion.setFromRotationMatrix(rot)
-        oriented.add(model)
-        group.add(oriented)
-        // Beam origin = the actual nozzle aperture, not a bbox guess.
-        tipAnchor.position
-          .copy(NOZZLE_APERTURE)
-          .sub(center)
-          .multiplyScalar(scale)
-          .applyQuaternion(oriented.quaternion)
-
-        // This scene has no environment map: clamp metalness so the body
-        // never reads near-black.
-        oriented.traverse((obj) => {
-          const mesh = obj as THREE.Mesh
-          if (!mesh.isMesh) return
-          mesh.castShadow = false
-          mesh.receiveShadow = false
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-          for (const mat of mats as THREE.MeshStandardMaterial[]) {
-            mat.metalness = Math.min(mat.metalness, 0.25)
-            mat.envMapIntensity = 0
-          }
-        })
-      },
-      undefined,
-      (err) => {
-        console.warn('Failed to load laser_pointer.glb:', err)
-      }
-    )
-  }
+  setupLaserDeviceModel({ group, tipAnchor, bodyMaterial, geometries })
 
   // -------------------------------------------------------------------------
   // Beam + dot: WORLD-space objects in their own scene-attached group. They

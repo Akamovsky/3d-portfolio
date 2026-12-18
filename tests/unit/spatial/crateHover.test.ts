@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createRoomBoxes } from '~/utils/three/objects/createRoomBoxes'
-import { createRoom } from '~/utils/three/objects/createRoom'
-import { createStageEnvironment } from '~/utils/three/objects/createStageEnvironment'
-import { projectsConfig } from '~/config/content/projects.config'
+import { createRoomBoxes } from '~/utils/three/objects/props/createRoomBoxes'
+import { createRoom } from '~/utils/three/objects/room/createRoom'
+import { createStageEnvironment } from '~/utils/three/objects/stage/createStageEnvironment'
+import { projectsConfig } from '~~/content/projects'
 
 /**
  * Regression suite for the dead crate-hover bug: the rig's hover feedback
