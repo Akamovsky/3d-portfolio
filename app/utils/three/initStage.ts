@@ -14,6 +14,7 @@ import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
 import { collectLaserTargets } from '~/utils/three/player/laserTargets'
 import { buildCollisionWorld } from '~/utils/three/collision'
 import { flashlightConfig } from '~/config/three/flashlight.config'
+import { environmentConfig } from '~/config/three/environment.config'
 import {
   detectQualityPreset,
   resolveQualityPixelRatio,
@@ -33,13 +34,12 @@ function yieldFrame(): Promise<void> {
 export function applySceneSize(
   instance: ThreeSceneInstance,
   container: HTMLElement,
-  quality: QualityPresetName,
-  scale = 1
+  quality: QualityPresetName
 ): void {
   const width = container.clientWidth || 1
   const height = container.clientHeight || 1
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
-  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality, scale)
+  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
   setPixelRatio(pixelRatio)
   setViewport({ width, height })
   instance.renderer.setPixelRatio(pixelRatio)
@@ -159,31 +159,66 @@ export async function initializeStage(
   if (isCancelled()) return null
   setLoadingProgress(4, 80)
 
-  // Warm-up renders with every streamed section visible, while the loading
-  // overlay is still up. Shader programs compile and section textures upload
-  // HERE — not in the frame the player first opens the door (measured as a
-  // ~0.5s stall at the trigger; the door fills the whole screen exactly then,
-  // so BOTH views must be warmed). The player rig re-poses the camera on the
-  // first tick, so none of this is visible on screen.
+  // Warm-up (hidden behind the loading overlay): precompile every material
+  // program against the FINAL light set (including the always-present
+  // flashlight spotlight) and warm the shadow-depth programs by rendering a
+  // few representative views with all streamed sections visible. Without
+  // this, the first doorway approach compiled the room's crate/plaque/sign
+  // programs + depth variants on the spot — a huge multi-hundred-ms stall on
+  // every device right when the automatic door opened.
   for (const section of Object.values(environment.sections)) section.show()
-  const b = environment.room.bounds
-  const roomMidX = (b.xWest + b.xEast) / 2
-  const roomMidZ = (b.zMin + b.zMax) / 2
-  // (a) doorway approach — door leaf, jambs, casing, doorway wall
-  camera.position.set(b.xEast + 2.2, 1.65, roomMidZ)
-  camera.lookAt(b.xEast - 1, 1.3, roomMidZ)
-  camera.updateMatrixWorld(true)
-  post.composer.render(0)
+  try {
+    await Promise.race([
+      renderer.compileAsync(scene, camera),
+      new Promise<void>((resolve) => setTimeout(resolve, 4000))
+    ])
+  } catch {
+    renderer.compile(scene, camera)
+  }
+
+  function warmupRender(pose: () => void): void {
+    pose()
+    camera.updateMatrixWorld(true)
+    // Re-bake the flashlight depth map for this pose so its shadow-material
+    // programs (desk, door, crates, room shell) are compiled during loading.
+    flashlight.light.shadow.needsUpdate = true
+    post.render(0)
+  }
+
+  // (a) gameplay spawn — desk/paper/Draco model + corridor start
+  const spawn = environmentConfig.spawn
+  warmupRender(() => {
+    camera.position.set(spawn.position.x, 1.65, spawn.position.z)
+    camera.rotation.order = 'YXZ'
+    camera.rotation.set(
+      (spawn.pitchDeg * Math.PI) / 180,
+      (spawn.yawDeg * Math.PI) / 180,
+      0
+    )
+  })
 
   await yieldFrame()
   if (isCancelled()) return null
-  setLoadingProgress(4, 90)
+  setLoadingProgress(4, 88)
 
-  // (b) inside the room — shell, crates, labels, ceiling panel
-  camera.position.set(roomMidX + 2.6, 1.65, roomMidZ)
-  camera.lookAt(roomMidX - 1.5, 1.1, roomMidZ)
-  camera.updateMatrixWorld(true)
-  post.composer.render(0)
+  const b = environment.room.bounds
+  const roomMidX = (b.xWest + b.xEast) / 2
+  const roomMidZ = (b.zMin + b.zMax) / 2
+  // (b) doorway approach — door leaf, jambs, casing, doorway wall, room reveal
+  warmupRender(() => {
+    camera.position.set(b.xEast + 2.2, 1.65, roomMidZ)
+    camera.lookAt(b.xEast - 1, 1.3, roomMidZ)
+  })
+
+  await yieldFrame()
+  if (isCancelled()) return null
+  setLoadingProgress(4, 94)
+
+  // (c) inside the room — shell, crates, labels, social plaques, ceiling panel
+  warmupRender(() => {
+    camera.position.set(roomMidX + 2.6, 1.65, roomMidZ)
+    camera.lookAt(roomMidX - 1.5, 1.1, roomMidZ)
+  })
 
   setLoadingProgress(4, 100)
   return instance

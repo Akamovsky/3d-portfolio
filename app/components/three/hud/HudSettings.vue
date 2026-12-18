@@ -8,11 +8,7 @@ import {
   QUALITY_SETTINGS,
   type QualitySetting
 } from '~/config/three/quality.config'
-import {
-  effectiveRenderScale,
-  setQualitySetting,
-  useQualityState
-} from '~/stores/qualityState'
+import { setQualitySetting, useQualityState } from '~/stores/qualityState'
 
 /**
  * Settings popup (top-right gear disc, left of help): graphics quality
@@ -21,16 +17,13 @@ import {
  */
 const { touchOnly } = useTouchMode()
 const { setting, effective } = useQualityState()
-const renderScale = computed(() => effectiveRenderScale())
 const open = ref(false)
 const muted = ref(false)
 
 const description = computed(() => {
   if (setting.value === 'auto') {
     const current = QUALITY_PRESETS[effective.value].label
-    const pct = Math.round(renderScale.value * 100)
-    const scaleNote = pct < 100 ? ` · ${pct}% res` : ''
-    return `Auto — currently ${current}${scaleNote}. Targets 40+ FPS by tuning resolution and detail.`
+    return `Auto — currently ${current}. Targets 40+ FPS by stepping detail down only if needed.`
   }
   return QUALITY_PRESETS[setting.value].description
 })

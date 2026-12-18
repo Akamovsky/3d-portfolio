@@ -18,15 +18,13 @@ import { createStageEnvironment } from '~/utils/three/objects/stage/createStageE
  * bright room beyond the far door adds exactly one ceiling lamp — its
  * brightness comes from that lamp + an emissive panel + a light-colored shell.
  *
- * 2026-11: the laser pointer's two red lights (impact + beam fill) were
- * merged into one point light that rides the impact/midpoint, and the
- * fluorescent fixture went from four segment lights to two wide-spaced ones
- * (same total brightness). The budget is now 10 total (1 ambient + 1 spot +
- * 8 point) to keep per-fragment lighting cheap on phones. No other new scene
- * lights without re-running this conversation.
+ * 2026-11: the laser pointer now carries TWO red point lights (impact spill +
+ * beam fill) so it illuminates what it hits — an explicit product request.
+ * They live on the scene-attached beam group; the budget is 13 (1 ambient +
+ * 1 spot + 11 point). No other new scene lights without this conversation.
  */
-const MAX_POINT_LIGHTS = 8
-const MAX_TOTAL_LIGHTS = 10
+const MAX_POINT_LIGHTS = 11
+const MAX_TOTAL_LIGHTS = 13
 
 describe('scene light budget', () => {
   it('stays within the per-fragment light budget', () => {

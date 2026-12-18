@@ -183,9 +183,6 @@ export function createFlashlight(): FlashlightRig {
   light.target = target
 
   let level = 0
-  // THREE.SpotLight starts visible, so the tracker must start true for the
-  // construction-time applyLevel() to actually hide the light at level 0.
-  let levelVisible = true
   // Brightness multiplier from the mouse wheel (1 = default intensity).
   let brightness = cfg.brightness.start
   // Holster animation: 0 = in hand, 1 = put away (dropped + beam off).
@@ -197,13 +194,10 @@ export function createFlashlight(): FlashlightRig {
   let reEquipDelay = 0
 
   function applyLevel() {
-    // Perf: visibility flips only when crossing the epsilon so cached shader
-    // variants stay hot while the ramp is within one of the two states.
-    const shouldShow = level > 0.001
-    if (shouldShow !== levelVisible) {
-      light.visible = shouldShow
-      levelVisible = shouldShow
-    }
+    // Constant light count: the spotlight stays visible (intensity 0 when off)
+    // so toggling F / holstering never changes the scene's light count and
+    // therefore never triggers a full-scene shader recompile.
+    light.visible = true
     // Holstered: the beam fades out with the device's drop animation.
     light.intensity = cfg.intensity * level * brightness * (1 - holstered01)
     // Lens glow scales gently with brightness — enough feedback at the

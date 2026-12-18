@@ -48,14 +48,13 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help):
 
-- **Auto** (default) starts from a device/GPU tier probe (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and then watches real FPS to **hold 40+ FPS on every device**:
-  - Low-FPS samples (< 40 FPS) first trim the **dynamic render resolution** (60–100% scale, keeping the tier's bloom/shadows), then step the preset tier down (High → Medium → Low) once resolution is at its floor. Rendered pixel count never jumps back up while Auto is rescuing frame rate.
-  - When FPS has comfortable headroom (≥ 56 FPS for a few samples), resolution gently scales back up.
-  - Warm-up is ~1.5 s; hidden tabs / long frame gaps (backgrounded tab) never trigger downgrades. Manual choices are never auto-adjusted.
-- **Low / Medium / High** are manual overrides and persist per device in `localStorage` (`portfolio:quality`).
-- Every preset tiers the whole pipeline (`app/config/three/quality.config.ts`): pixel ratio caps (0.75× / 1× / 2×), bloom buffer (off / 384×216 / 640×360), flashlight shadow map + re-bake rate (512 @ ~15 Hz / 768 @ ~30 Hz / 1024 every frame), bright-room cube shadow map + re-bake rate (256 @ ~7 Hz / 384 @ ~14 Hz / 512 @ 25 Hz). With bloom off (Low) the composer is bypassed entirely (direct forward render — no HDR target/output pass). Streaming is visibility-only (GPU buffers stay resident, no doorway re-upload stalls) and the scene light budget is 8 point + 1 spot lights.
+- **High (default)** renders crisp native resolution (pixel ratio up to 2×), bloom on, full 13-light budget, and full shadow maps (flashlight 1024², room lamp 512² cube). The whole project stays optimized without touching resolution, fonts or lights: shaders + shadow-depth programs are precompiled during the loading warm-up (no doorway shader-compile stall), streaming is visibility-only (buffers stay resident, no re-upload stalls), and the room-lamp cube shadow re-bakes **once when the door/crate settles** instead of every frame while the automatic door slides.
+- **Medium** keeps 1× native crispness with a smaller bloom buffer (384×216), 768² flashlight shadow (~30 Hz while moving) and 384² room cube shadow.
+- **Low** keeps 1× crispness with bloom off (direct forward render without the composer HDR/output passes), 512² flashlight shadow (~15 Hz) and 256² room cube shadow.
+- **Auto** (opt-in, weak hardware) starts from a device/GPU tier probe (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and targets 40+ FPS by stepping the tier down if FPS stays low — it never lowers screen resolution/pixel ratio, fonts stay crisp, and manual choices are never auto-adjusted.
+- Every choice persists per device in `localStorage` (`portfolio:quality:v2`; older saved Auto choices do not override the new High default).
 
-## Experience flow
+## Experience flow## Experience flow
 
 1. Spawn behind the desk; pick up the paper (`E` / `ACT`) to read the About sheet, then put it back to unlock arrow 1. The gallery overhead light and second arrow follow once you reach the bend.
 2. Main corridor: neon arrows and the tech-stack **skills wall** at the far end. If you reach the skills wall before ever picking up the paper, a **PAPER FIRST** hint reminds you to pick it up on the desk.
@@ -135,7 +134,7 @@ npm run content:check    # content validator convenience wrapper
 npm run build
 ```
 
-The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, graphics quality presets/detection/adaptive resolution + tier downgrade + composer bypass, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
+The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, graphics quality presets/detection/tier downgrade + composer bypass, flashlight constant light-count + door settle shadow bakes, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
 
 ## Credits & licenses
 

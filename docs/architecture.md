@@ -89,10 +89,11 @@ docs/                        architecture + verification workflow
    `createTickDriver().tick(ctx, dt, elapsed)`, reset compose info and render
    via `post.render(dt)` — the linear composer chain when bloom is on, or a
    direct forward render on Low (bloom off, no HDR target/output pass).
-   **Adaptive Auto (40+ FPS target)**: after a ~1.5 s warm-up, sub-40 FPS
-   samples first trim the dynamic resolution scale (`autoScale`, 0.6–1), then
-   step the tier down (High → Medium → Low) at the scale floor; ≥56 FPS samples
-   restore resolution. Hidden tabs/long gaps and manual choices are ignored.
+   **Default High**: full-resolution crisp rendering, bloom on, all 13 lights,
+   full shadow maps. **Auto** is opt-in: after a ~1.5 s warm-up, sub-40 FPS
+   samples step the detail tier down (High → Medium → Low) without ever
+   lowering the pixel ratio/resolution. Hidden tabs/long gaps and manual
+   choices are ignored.
 3. **Tick systems** (`createTickDriver.ts`): paper pose + flashlight shadow
    gate → interactable + paper-first hint → gallery phase activation → neon /
    frames / window series / door / room / streaming update → strict
@@ -135,8 +136,9 @@ docs/                        architecture + verification workflow
   flips on the deterministic scare schedule (`aboutPhotoGlitch.ts`).
 - **Player/devices**: `player/createPlayer.ts` body/look/movement with sampled
   CC0 footsteps via `audio/footsteps.ts`; flashlight rig with manual shadow-map
-  updates driven by `flashlightShadowRebake` (time-throttled per quality tier);
-  laser pointer viewmodel
+  updates driven by `flashlightShadowRebake` (time-throttled per quality tier;
+  the spotlight stays in the light list at intensity 0 when off so toggling
+  never recompiles shaders); laser pointer viewmodel
   (`laserModel.ts` loads/orients the meshopt GLB, `createLaserPointer.ts` owns
   beam/dot/one red point light/aim). `laserTargets.ts` collects every solid stage mesh
   (skipping clear films/decals and the held paper) so the beam always lands on
@@ -150,9 +152,9 @@ All floating UI shares frosted-glass tokens from `assets/css/glass.css`
 crate reader) with compact coarse-pointer sizing. Top-right corner discs run
 settings (gear, left) → help (`?`) → fullscreen (far right).
 `HudSettings.vue` hosts the graphics quality selector (Auto/Low/Medium/High,
-backed by `config/three/quality.config.ts` + `stores/qualityState.ts`) and the
-sound toggle moved there from Help; Auto shows its current tier and dynamic
-resolution percentage. Hints are `HudTag` variants (`BoxHint`,
+default High, backed by `config/three/quality.config.ts` +
+`stores/qualityState.ts`) and the sound toggle moved there from Help; Auto
+shows its current tier. Hints are `HudTag` variants (`BoxHint`,
 `SocialHint`, `InteractionPrompt`, `PaperFirstHint`, `TvTip`). On touch,
 `TvTip` becomes a compact bottom pill with `↑`/`↓` scroll buttons and a
 `Visit ↗` link button. `BoxReader` is a fixed header (title + ✕ close),

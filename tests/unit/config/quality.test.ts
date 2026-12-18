@@ -24,23 +24,17 @@ vi.hoisted(() => {
 })
 import * as THREE from 'three'
 import {
-  AUTO_SCALE_MIN,
+  DEFAULT_QUALITY_SETTING,
   QUALITY_PRESETS,
   QUALITY_STORAGE_KEY,
-  canLowerAutoScale,
   detectQualityPreset,
   isQualitySetting,
-  nextHigherAutoScale,
-  nextLowerAutoScale,
   nextLowerQuality,
   resolveQualityPixelRatio
 } from '~/config/three/quality.config'
 import {
   downgradeAutoQuality,
-  effectiveRenderScale,
   initializeQuality,
-  lowerAutoScale,
-  raiseAutoScale,
   resetQualityState,
   setQualitySetting,
   useQualityState
@@ -49,6 +43,18 @@ import { applyQualityPreset } from '~/utils/three/quality'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
 describe('quality config + detection', () => {
+  it('defaults to crisp High quality (native resolution, no sub-1 scaling)', () => {
+    expect(DEFAULT_QUALITY_SETTING).toBe('high')
+    expect(QUALITY_PRESETS.high.maxPixelRatio.desktop).toBe(2)
+    expect(QUALITY_PRESETS.high.maxPixelRatio.touch).toBe(2)
+    expect(QUALITY_PRESETS.high.bloom.enabled).toBe(true)
+    // Every preset stays at >= 1x (never blurry sub-native resolution).
+    for (const preset of Object.values(QUALITY_PRESETS)) {
+      expect(preset.maxPixelRatio.desktop).toBeGreaterThanOrEqual(1)
+      expect(preset.maxPixelRatio.touch).toBeGreaterThanOrEqual(1)
+    }
+  })
+
   it('detects software renderers and weak touch devices as low', () => {
     expect(detectQualityPreset({ rendererName: 'Google SwiftShader', touchOnly: false })).toBe('low')
     expect(
@@ -108,31 +114,17 @@ describe('quality config + detection', () => {
     expect(nextLowerQuality('low')).toBeNull()
   })
 
-  it('resolves pixel ratios against each preset cap (clamped 0.5..cap)', () => {
-    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(0.75)
-    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(0.75)
+  it('resolves pixel ratios against each preset cap (clamped 0.5..cap, min 1x)', () => {
+    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(1)
+    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(1)
     expect(resolveQualityPixelRatio(0.3, false, 'low')).toBe(0.5)
     expect(resolveQualityPixelRatio(3, false, 'medium')).toBe(1)
     expect(resolveQualityPixelRatio(3, true, 'medium')).toBe(1)
     expect(resolveQualityPixelRatio(1.5, true, 'medium')).toBe(1)
     expect(resolveQualityPixelRatio(3, false, 'high')).toBe(2)
     expect(resolveQualityPixelRatio(3, true, 'high')).toBe(2)
+    expect(resolveQualityPixelRatio(1.5, true, 'high')).toBe(1.5)
     expect(resolveQualityPixelRatio(Number.NaN, false, 'medium')).toBe(1)
-    // Auto resolution scale multiplies the clamped base (floor 0.4).
-    expect(resolveQualityPixelRatio(2, false, 'medium', 0.75)).toBe(0.75)
-    expect(resolveQualityPixelRatio(2, false, 'low', 0.6)).toBeCloseTo(0.45, 5)
-    expect(resolveQualityPixelRatio(2, false, 'high', 0.6)).toBeCloseTo(1.2, 5)
-    expect(resolveQualityPixelRatio(0.3, false, 'low', 0.6)).toBe(0.4)
-  })
-
-  it('steps the auto resolution scale within bounds', () => {
-    expect(nextLowerAutoScale(1)).toBe(0.85)
-    expect(nextLowerAutoScale(0.65)).toBe(AUTO_SCALE_MIN)
-    expect(nextLowerAutoScale(0.6)).toBe(AUTO_SCALE_MIN)
-    expect(nextHigherAutoScale(0.6)).toBe(0.67)
-    expect(nextHigherAutoScale(0.97)).toBe(1)
-    expect(canLowerAutoScale(0.6)).toBe(false)
-    expect(canLowerAutoScale(0.85)).toBe(true)
   })
 
   it('validates stored settings', () => {
@@ -143,20 +135,20 @@ describe('quality config + detection', () => {
   })
 })
 
-describe('quality store (manual + adaptive auto)', () => {
+describe('quality store (default High + optional manual/auto)', () => {
   beforeEach(() => {
     window.localStorage.removeItem(QUALITY_STORAGE_KEY)
     resetQualityState()
   })
 
-  it('defaults to auto and resolves to the detected base', () => {
+  it('defaults to High regardless of detected hardware', () => {
     const s = useQualityState()
-    expect(s.setting.value).toBe('auto')
-    expect(initializeQuality('medium')).toBe('medium')
-    expect(s.effective.value).toBe('medium')
+    expect(s.setting.value).toBe('high')
+    expect(initializeQuality('low')).toBe('high')
+    expect(s.effective.value).toBe('high')
   })
 
-  it('manual override wins over detection and persists', () => {
+  it('manual selection wins, persists, and restores on reload', () => {
     initializeQuality('high')
     setQualitySetting('low')
     const s = useQualityState()
@@ -168,66 +160,34 @@ describe('quality store (manual + adaptive auto)', () => {
     expect(initializeQuality('high')).toBe('low')
   })
 
-  it('switching back to auto restores the detected base and re-arms adaptation', () => {
+  it('Auto resolves to the detected base and switches back to High manually', () => {
     const s = useQualityState()
-    initializeQuality('high')
     setQualitySetting('auto')
-    expect(s.effective.value).toBe('high')
-    expect(downgradeAutoQuality()).toBe(true)
+    expect(initializeQuality('medium')).toBe('medium')
     expect(s.effective.value).toBe('medium')
-    setQualitySetting('low')
-    setQualitySetting('auto')
+    setQualitySetting('high')
     expect(s.effective.value).toBe('high')
+    expect(downgradeAutoQuality()).toBe(false)
   })
 
   it('adaptive downgrade only applies in auto mode and steps high → medium → low', () => {
     const s = useQualityState()
+    setQualitySetting('auto')
     initializeQuality('high')
-    expect(downgradeAutoQuality()).toBe(true)
-    expect(s.effective.value).toBe('medium')
-    expect(downgradeAutoQuality()).toBe(true)
-    expect(s.effective.value).toBe('low')
-    expect(downgradeAutoQuality()).toBe(false)
-
-    setQualitySetting('high')
-    expect(downgradeAutoQuality()).toBe(false)
     expect(s.effective.value).toBe('high')
-  })
-
-  it('auto resolution scale adapts only in auto mode and resets on manual selection', () => {
-    const s = useQualityState()
-    initializeQuality('high')
-    expect(effectiveRenderScale()).toBe(1)
-    expect(lowerAutoScale()).toBe(0.85)
-    expect(s.autoScale.value).toBe(0.85)
-    expect(effectiveRenderScale()).toBe(0.85)
-    expect(lowerAutoScale()).toBe(0.7)
-    expect(lowerAutoScale()).toBe(AUTO_SCALE_MIN)
-    expect(lowerAutoScale()).toBeNull()
-    expect(raiseAutoScale()).toBe(0.67)
-    expect(raiseAutoScale()).toBe(0.74)
-
-    // Stepping the tier down carries the resolution floor over (never jumps
-    // the rendered pixel count back up), only the tier effects get lighter.
     expect(downgradeAutoQuality()).toBe(true)
     expect(s.effective.value).toBe('medium')
-    expect(s.autoScale.value).toBe(0.74)
     expect(downgradeAutoQuality()).toBe(true)
     expect(s.effective.value).toBe('low')
-    expect(s.autoScale.value).toBe(0.74)
-    // Back to auto with fresh resolution on manual selection.
+    expect(downgradeAutoQuality()).toBe(false)
+
+    // Auto re-selection restores the detected base.
     setQualitySetting('auto')
     expect(s.effective.value).toBe('high')
-    expect(s.autoScale.value).toBe(1)
-    expect(lowerAutoScale()).toBe(0.85)
 
-    // Manual selection pins scale at 1 and ignores auto scaling calls.
     setQualitySetting('high')
-    expect(s.autoScale.value).toBe(1)
-    expect(effectiveRenderScale()).toBe(1)
-    expect(lowerAutoScale()).toBeNull()
-    expect(raiseAutoScale()).toBeNull()
-    expect(s.autoScale.value).toBe(1)
+    expect(downgradeAutoQuality()).toBe(false)
+    expect(s.effective.value).toBe('high')
   })
 })
 

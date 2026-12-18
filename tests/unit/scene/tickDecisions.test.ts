@@ -22,17 +22,17 @@ describe('tick decisions', () => {
     expect(shouldPlaySwapClick(false, false)).toBe(false)
   })
 
-  it('re-bakes every moving frame plus one settle frame, never idle', () => {
+  it('re-bakes the room cube shadow only once when a caster settles, never while moving/idle', () => {
     // Idle stays idle.
     expect(shadowRebakeNow(false, false, false, false)).toBe(false)
-    // Motion in progress (either caster).
-    expect(shadowRebakeNow(true, false, false, false)).toBe(true)
-    expect(shadowRebakeNow(false, true, false, false)).toBe(true)
-    // Settle edges: previous frame moved, this frame stopped.
+    // Motion in progress (either caster) must NOT re-bake the 6-face cube map.
+    expect(shadowRebakeNow(true, false, false, false)).toBe(false)
+    expect(shadowRebakeNow(false, true, false, false)).toBe(false)
+    // Still moving after moving: still no bake.
+    expect(shadowRebakeNow(false, true, true, false)).toBe(false)
+    // Settle edges: previous frame moved, this frame stopped → exact bake.
     expect(shadowRebakeNow(false, false, true, false)).toBe(true)
     expect(shadowRebakeNow(false, false, false, true)).toBe(true)
-    // Still moving after moving (no settle yet, but motion covers it).
-    expect(shadowRebakeNow(false, true, true, false)).toBe(true)
   })
 
   it('window zone bounds are inclusive on both ends', () => {

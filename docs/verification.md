@@ -34,7 +34,7 @@ window.__THREE_GAME_DIAGNOSTICS__.player.position // { x, y, z }
 window.__THREE_GAME_DIAGNOSTICS__.player.look     // { yaw, pitch }
 window.__THREE_GAME_DIAGNOSTICS__.state
 // { flashlight, brightness, paper, paperEverPicked, paperFirstHint,
-//   aboutPhotoMood, neon, quality, qualitySetting, qualityScale }
+//   aboutPhotoMood, neon, quality, qualitySetting }
 ```
 
 Recommended spot checks:
@@ -70,18 +70,19 @@ Recommended spot checks:
    it on click / touch `ACT`.
 7. **Settings & graphics quality**: gear disc opens the Settings panel (Auto /
    Low / Medium / High + Sound On/Off, Escape/tap gear closes, choice persists
-   in `portfolio:quality`). Manual switches update `state.quality`/`qualityScale`
-   (manual scale is always 1) and the canvas backing store (e.g. DPR 2 desktop
-   at 1280×720 CSS: Low 960×540, Medium 1280×720, High 2560×1440). Help lists
-   the gear but no longer has its own sound toggle. Headless SwiftShader
-   auto-detects Low and adaptive Auto trims resolution to 60% (canvas 576×323);
-   the hint reads e.g. `Auto — currently Low · 60% res.` and Low renders
-   directly to the canvas without the composer.
+   in `portfolio:quality:v2`). Fresh browsers default to **High** (full
+   resolution up to 2×, bloom on, all 13 lights); manual switches update
+   `state.quality` and the canvas backing store (e.g. DPR 2 desktop at
+   1280×720 CSS: Low/Medium 1280×720, High 2560×1440 — no sub-native
+   downscaling; fonts stay crisp). Auto only steps tiers down if FPS stays
+   below 40; it never changes resolution. Help lists the gear but no longer
+   has its own sound toggle.
 8. **Door / room frame rate**: approaching the automatic door swings the leaf
-   and fades the room lamp; the cube-shadow re-bake is throttled to the preset
-   interval with an exact settle bake, so the approach should not show a
-   frame-rate cliff. Streaming hides/show sections without disposing buffers.
-   No console errors on entering/leaving the room.
+   and fades the room lamp. All material/shadow-depth programs are precompiled
+   during the loading warm-up, streaming hides/shows sections without disposing
+   buffers, and the room-lamp cube-shadow re-bake runs once when the door/crate
+   settles (never per frame while sliding). No console errors on
+   entering/leaving the room.
 9. **Content validation**: `npm run content:check` passes on the shipped dataset
    with no errors/warnings; short custom copy produces warnings only, not
    errors.

@@ -52,15 +52,11 @@ export function createTickDriver(): TickDriver {
   const shadowCamPos = new THREE.Vector3()
   const shadowCamQuat = new THREE.Quaternion()
   let shadowCamInit = false
-  // Shadow re-bake throttles (ms) — the preset decides how often the
-  // flashlight depth map and the room lamp's 6-face cube map may rebuild.
+  // Flashlight depth-map throttle (ms): the preset may space re-bakes while
+  // moving (High re-bakes every frame).
   let flashShadowCooldownMs = 0
-  let roomShadowCooldownMs = 0
-  // Room-lamp cube-shadow re-bake state. A cube bake is six depth passes of
-  // the whole room, so while a caster moves it is throttled to the preset's
-  // roomShadowIntervalMs (7–15 Hz) with one exact bake on the settle frame.
-  // This removes the automatic-door frame drop while keeping the moving
-  // leaf/crate shadow visually continuous.
+  // Room-lamp cube-shadow re-bake state: settle-only (one exact bake when the
+  // door/crate finishes moving) — six depth passes, never per frame.
   let doorSwingPrev = false
   let cratesPrev = false
   // Paper motion for the flashlight shadow gate: the sheet keeps flying
@@ -76,17 +72,10 @@ export function createTickDriver(): TickDriver {
   function updateRoomShadow(
     ctx: ThreeSceneInstance,
     doorSwinging: boolean,
-    cratesAnimating: boolean,
-    dt: number,
-    intervalMs: number
+    cratesAnimating: boolean
   ): void {
-    roomShadowCooldownMs = Math.max(0, roomShadowCooldownMs - dt * 1000)
     if (shadowRebakeNow(doorSwinging, cratesAnimating, doorSwingPrev, cratesPrev)) {
-      const settling = !doorSwinging && !cratesAnimating
-      if (settling || roomShadowCooldownMs <= 0) {
-        ctx.environment.room.requestShadowUpdate()
-        roomShadowCooldownMs = intervalMs
-      }
+      ctx.environment.room.requestShadowUpdate()
     }
     doorSwingPrev = doorSwinging
     cratesPrev = cratesAnimating
@@ -206,13 +195,7 @@ export function createTickDriver(): TickDriver {
     // Moving casters under the room lamp: the door leaf and/or a crate
     // mid-lift. Re-bake EVERY frame while they move, plus one exact bake at
     // settle — see updateRoomShadow.
-    updateRoomShadow(
-      ctx,
-      ctx.environment.hallDoor.swingAnimating,
-      cratesAnimating,
-      dt,
-      preset.roomShadowIntervalMs
-    )
+    updateRoomShadow(ctx, ctx.environment.hallDoor.swingAnimating, cratesAnimating)
 
     ctx.environment.starfield.update(elapsed)
 

@@ -15,18 +15,8 @@ import {
 import { useFlashlightState } from '~/stores/flashlightState'
 import { useNeonState } from '~/stores/neonState'
 import { playerConfig } from '~/config/three/player.config'
-import {
-  AUTO_FPS_HEADROOM,
-  AUTO_FPS_TARGET,
-  type QualityPresetName
-} from '~/config/three/quality.config'
-import {
-  downgradeAutoQuality,
-  effectiveRenderScale,
-  lowerAutoScale,
-  raiseAutoScale,
-  useQualityState
-} from '~/stores/qualityState'
+import { AUTO_FPS_TARGET, type QualityPresetName } from '~/config/three/quality.config'
+import { downgradeAutoQuality, useQualityState } from '~/stores/qualityState'
 import { applyQualityPreset } from '~/utils/three/quality'
 
 export interface ThreeSceneInstance {
@@ -66,21 +56,14 @@ export function useThreeScene() {
   let fpsFrames = 0
   let fpsElapsed = 0
   let appliedQuality: QualityPresetName | null = null
-  let appliedScale = 1
   let autoLowSamples = 0
-  let autoHighSamples = 0
   let autoCooldownMs = 0
   let autoWarmup = 0
   const driver = createTickDriver()
 
   function handleResize(): void {
     if (!instance.value || !containerEl) return
-    applySceneSize(
-      instance.value,
-      containerEl,
-      qualityStore.effective.value,
-      effectiveRenderScale()
-    )
+    applySceneSize(instance.value, containerEl, qualityStore.effective.value)
   }
 
   function tick(time: number): void {
@@ -105,7 +88,6 @@ export function useThreeScene() {
       fpsFrames = 0
       fpsElapsed = 0
       autoLowSamples = 0
-      autoHighSamples = 0
     } else {
       fpsFrames++
       fpsElapsed += rawDt
@@ -115,51 +97,34 @@ export function useThreeScene() {
       setFps(fps)
       fpsFrames = 0
       fpsElapsed = 0
-      // Adaptive Auto mode targets 40+ FPS on every device: after a short
-      // warm-up, low samples first trim the dynamic render resolution
-      // (preserving bloom/shadows), then step the preset tier down once the
-      // resolution floor is reached. High headroom gently restores resolution.
-      // Hidden tabs and manual quality choices are never touched.
+      // Opt-in Auto mode (High is the default): after a short warm-up, step
+      // the detail tier down when FPS stays under the 40+ target. Screen
+      // resolution / pixel ratio never changes, and manual choices are never
+      // touched. Hidden tabs are ignored.
       const hidden = typeof document !== 'undefined' && document.hidden
       if (qualityStore.setting.value !== 'auto') {
         autoLowSamples = 0
-        autoHighSamples = 0
       } else if (!hidden && autoWarmup > 1.5 && autoCooldownMs <= 0) {
         if (fps > 0 && fps < AUTO_FPS_TARGET) {
-          autoHighSamples = 0
           autoLowSamples++
           const required = fps < 30 ? 1 : 2
           if (autoLowSamples >= required) {
             autoLowSamples = 0
-            if (lowerAutoScale() === null) downgradeAutoQuality()
-            autoCooldownMs = 900
-          }
-        } else if (fps >= AUTO_FPS_HEADROOM) {
-          autoLowSamples = 0
-          autoHighSamples++
-          if (autoHighSamples >= 4) {
-            autoHighSamples = 0
-            if (raiseAutoScale() !== null) autoCooldownMs = 1600
+            downgradeAutoQuality()
+            autoCooldownMs = 1200
           }
         } else {
           autoLowSamples = 0
-          autoHighSamples = 0
         }
       }
     }
 
-    // Apply a newly selected/downgraded quality preset (or auto resolution
-    // scale change) before this frame renders.
+    // Apply a newly selected/downgraded quality preset before this frame renders.
     const effectiveQuality = qualityStore.effective.value
-    const renderScale = effectiveRenderScale()
     if (effectiveQuality !== appliedQuality) {
       appliedQuality = effectiveQuality
-      appliedScale = renderScale
-      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality, renderScale)
+      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality)
       applyQualityPreset(ctx, effectiveQuality)
-    } else if (renderScale !== appliedScale) {
-      appliedScale = renderScale
-      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality, renderScale)
     }
 
     driver.tick(ctx, dt, elapsed)
@@ -184,9 +149,7 @@ export function useThreeScene() {
       if (!created || generation !== initGeneration) return
       instance.value = created
       appliedQuality = qualityStore.effective.value
-      appliedScale = effectiveRenderScale()
       autoLowSamples = 0
-      autoHighSamples = 0
       autoCooldownMs = 0
       autoWarmup = 0
 
@@ -235,8 +198,7 @@ export function useThreeScene() {
               aboutPhotoMood: created.environment.paper.photoMood(),
               neon: useNeonState().neon.value,
               quality: qualityStore.effective.value,
-              qualitySetting: qualityStore.setting.value,
-              qualityScale: effectiveRenderScale()
+              qualitySetting: qualityStore.setting.value
             }
           }
         }
@@ -265,9 +227,7 @@ export function useThreeScene() {
     }
     containerEl = null
     appliedQuality = null
-    appliedScale = 1
     autoLowSamples = 0
-    autoHighSamples = 0
     autoCooldownMs = 0
     autoWarmup = 0
 

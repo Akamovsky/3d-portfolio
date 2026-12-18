@@ -70,8 +70,11 @@ describe('flashlight (emissive lens + bloom + physical beam)', () => {
     expect(postprocessingConfig.bloom.threshold).toBeLessThan(flashlightConfig.lens.emissiveIntensity)
   })
 
-  it('starts visually off and ramps up when switched on', () => {
-    expect(light.visible).toBe(false)
+  it('starts visually off (spotlight stays mounted at intensity 0) and ramps up when switched on', () => {
+    // Constant light count: the spotlight never flips visible=false, so
+    // switching the flashlight on/off does not recompile every shader.
+    expect(light.visible).toBe(true)
+    expect(light.intensity).toBeCloseTo(0, 5)
     expect(lensMaterial.emissiveIntensity).toBe(0)
 
     let t = 0
@@ -85,14 +88,14 @@ describe('flashlight (emissive lens + bloom + physical beam)', () => {
     expect(lensMaterial.emissiveIntensity).toBeCloseTo(flashlightConfig.lens.emissiveIntensity, 5)
   })
 
-  it('ramps back down and hides the spotlight when switched off', () => {
+  it('ramps back down to zero intensity when switched off without leaving the light list', () => {
     let t = 0
     for (let i = 0; i < 120; i++) {
       t += 1 / 60
       update('off', t, 1 / 60)
     }
 
-    expect(light.visible).toBe(false)
+    expect(light.visible).toBe(true)
     expect(light.intensity).toBeCloseTo(0, 5)
     expect(lensMaterial.emissiveIntensity).toBeCloseTo(0, 5)
   })
