@@ -43,15 +43,17 @@ import { applyQualityPreset } from '~/utils/three/quality'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
 describe('quality config + detection', () => {
-  it('defaults to crisp High quality (native resolution, no sub-1 scaling)', () => {
+  it('defaults to crisp High quality and keeps native-resolution text in every preset', () => {
     expect(DEFAULT_QUALITY_SETTING).toBe('high')
     expect(QUALITY_PRESETS.high.maxPixelRatio.desktop).toBe(2)
     expect(QUALITY_PRESETS.high.maxPixelRatio.touch).toBe(2)
     expect(QUALITY_PRESETS.high.bloom.enabled).toBe(true)
-    // Every preset stays at >= 1x (never blurry sub-native resolution).
+    // Low/Medium/High all keep the same native pixel-ratio cap (2x) so fonts
+    // and in-world text stay legible in every quality mode; only bloom and
+    // shadow detail differ between tiers.
     for (const preset of Object.values(QUALITY_PRESETS)) {
-      expect(preset.maxPixelRatio.desktop).toBeGreaterThanOrEqual(1)
-      expect(preset.maxPixelRatio.touch).toBeGreaterThanOrEqual(1)
+      expect(preset.maxPixelRatio.desktop).toBe(2)
+      expect(preset.maxPixelRatio.touch).toBe(2)
     }
   })
 
@@ -114,17 +116,15 @@ describe('quality config + detection', () => {
     expect(nextLowerQuality('low')).toBeNull()
   })
 
-  it('resolves pixel ratios against each preset cap (clamped 0.5..cap, min 1x)', () => {
-    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(1)
-    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(1)
-    expect(resolveQualityPixelRatio(0.3, false, 'low')).toBe(0.5)
-    expect(resolveQualityPixelRatio(3, false, 'medium')).toBe(1)
-    expect(resolveQualityPixelRatio(3, true, 'medium')).toBe(1)
-    expect(resolveQualityPixelRatio(1.5, true, 'medium')).toBe(1)
-    expect(resolveQualityPixelRatio(3, false, 'high')).toBe(2)
-    expect(resolveQualityPixelRatio(3, true, 'high')).toBe(2)
-    expect(resolveQualityPixelRatio(1.5, true, 'high')).toBe(1.5)
-    expect(resolveQualityPixelRatio(Number.NaN, false, 'medium')).toBe(1)
+  it('resolves pixel ratios identically across presets (clamped 0.5..2, crisp DPR)', () => {
+    for (const preset of ['low', 'medium', 'high'] as const) {
+      expect(resolveQualityPixelRatio(3, false, preset)).toBe(2)
+      expect(resolveQualityPixelRatio(3, true, preset)).toBe(2)
+      expect(resolveQualityPixelRatio(1.5, true, preset)).toBe(1.5)
+      expect(resolveQualityPixelRatio(0.3, false, preset)).toBe(0.5)
+      expect(resolveQualityPixelRatio(1, false, preset)).toBe(1)
+      expect(resolveQualityPixelRatio(Number.NaN, false, preset)).toBe(1)
+    }
   })
 
   it('validates stored settings', () => {

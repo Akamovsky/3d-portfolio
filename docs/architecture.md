@@ -91,9 +91,10 @@ docs/                        architecture + verification workflow
    direct forward render on Low (bloom off, no HDR target/output pass).
    **Default High**: full-resolution crisp rendering, bloom on, all 13 lights,
    full shadow maps. **Auto** is opt-in: after a ~1.5 s warm-up, sub-40 FPS
-   samples step the detail tier down (High → Medium → Low) without ever
-   lowering the pixel ratio/resolution. Hidden tabs/long gaps and manual
-   choices are ignored.
+   samples step the detail tier down (High → Medium → Low). Pixel ratio is
+   identical (native DPR up to 2×) in every preset so fonts/in-world text stay
+   crisp in Low/Medium too; only bloom/shadow detail changes. Hidden tabs/long
+   gaps and manual choices are ignored.
 3. **Tick systems** (`createTickDriver.ts`): paper pose + flashlight shadow
    gate → interactable + paper-first hint → gallery phase activation → neon /
    frames / window series / door / room / streaming update → strict

@@ -72,11 +72,11 @@ Recommended spot checks:
    Low / Medium / High + Sound On/Off, Escape/tap gear closes, choice persists
    in `portfolio:quality:v2`). Fresh browsers default to **High** (full
    resolution up to 2×, bloom on, all 13 lights); manual switches update
-   `state.quality` and the canvas backing store (e.g. DPR 2 desktop at
-   1280×720 CSS: Low/Medium 1280×720, High 2560×1440 — no sub-native
-   downscaling; fonts stay crisp). Auto only steps tiers down if FPS stays
-   below 40; it never changes resolution. Help lists the gear but no longer
-   has its own sound toggle.
+   `state.quality` but the canvas backing store stays full-resolution in every
+   preset (e.g. DPR 2 desktop at 1280×720 CSS: Low/Medium/High all 2560×1440 —
+   fonts stay crisp in all modes; only bloom/shadow detail differs). Auto only
+   steps tiers down if FPS stays below 40; it never changes resolution. Help
+   lists the gear but no longer has its own sound toggle.
 8. **Door / room frame rate**: approaching the automatic door swings the leaf
    and fades the room lamp. All material/shadow-depth programs are precompiled
    during the loading warm-up, streaming hides/shows sections without disposing

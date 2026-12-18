@@ -49,10 +49,10 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help):
 
 - **High (default)** renders crisp native resolution (pixel ratio up to 2×), bloom on, full 13-light budget, and full shadow maps (flashlight 1024², room lamp 512² cube). The whole project stays optimized without touching resolution, fonts or lights: shaders + shadow-depth programs are precompiled during the loading warm-up (no doorway shader-compile stall), streaming is visibility-only (buffers stay resident, no re-upload stalls), and the room-lamp cube shadow re-bakes **once when the door/crate settles** instead of every frame while the automatic door slides.
-- **Medium** keeps 1× native crispness with a smaller bloom buffer (384×216), 768² flashlight shadow (~30 Hz while moving) and 384² room cube shadow.
-- **Low** keeps 1× crispness with bloom off (direct forward render without the composer HDR/output passes), 512² flashlight shadow (~15 Hz) and 256² room cube shadow.
+- **Medium** keeps the same crisp native resolution (pixel ratio up to 2×) with a smaller bloom buffer (384×216), 768² flashlight shadow (~30 Hz while moving) and 384² room cube shadow.
+- **Low** keeps the same crisp native resolution (pixel ratio up to 2× — in-world fonts/text stay legible) with bloom off (direct forward render without the composer HDR/output passes), 512² flashlight shadow (~15 Hz) and 256² room cube shadow.
 - **Auto** (opt-in, weak hardware) starts from a device/GPU tier probe (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and targets 40+ FPS by stepping the tier down if FPS stays low — it never lowers screen resolution/pixel ratio, fonts stay crisp, and manual choices are never auto-adjusted.
-- Every choice persists per device in `localStorage` (`portfolio:quality:v2`; older saved Auto choices do not override the new High default).
+- Every choice persists per device in `localStorage` (`portfolio:quality:v2`; older saved Auto choices do not override the new High default). Low/Medium/High never change pixel ratio/resolution — only bloom and shadow detail.
 
 ## Experience flow## Experience flow
 

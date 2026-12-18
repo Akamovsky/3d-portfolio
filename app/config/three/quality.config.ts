@@ -2,9 +2,10 @@
  * Graphics quality presets + automatic device detection.
  *
  * Default is High (full-resolution crisp rendering, bloom on, all lights).
- * The lower tiers are manual/auto fallbacks for weak hardware; they trade
- * bloom/shadow detail only — never sub-native resolution (fonts/UI stay
- * crisp) and never scene lights.
+ * Lower tiers trade bloom/shadow detail only: pixel ratio / render resolution
+ * is identical (native device DPR up to 2×) in every preset so in-world text
+ * and fonts stay crisp and legible in Low/Medium too, and scene lights are
+ * never reduced.
  */
 
 export type QualityPresetName = 'low' | 'medium' | 'high'
@@ -28,8 +29,8 @@ export interface QualityPreset {
 export const QUALITY_PRESETS: Record<QualityPresetName, QualityPreset> = {
   low: {
     label: 'Low',
-    description: 'Lightest — no bloom, smaller shadow maps, still native 1× crispness.',
-    maxPixelRatio: { desktop: 1, touch: 1 },
+    description: 'Lightest — no bloom, smaller shadow maps, full crisp resolution.',
+    maxPixelRatio: { desktop: 2, touch: 2 },
     bloom: { enabled: false, maxWidth: 256, maxHeight: 144 },
     flashlightShadowSize: 512,
     flashlightShadowIntervalMs: 66,
@@ -37,8 +38,8 @@ export const QUALITY_PRESETS: Record<QualityPresetName, QualityPreset> = {
   },
   medium: {
     label: 'Medium',
-    description: 'Balanced — 1× resolution, standard bloom and shadows.',
-    maxPixelRatio: { desktop: 1, touch: 1 },
+    description: 'Balanced — full crisp resolution, standard bloom and shadows.',
+    maxPixelRatio: { desktop: 2, touch: 2 },
     bloom: { enabled: true, maxWidth: 384, maxHeight: 216 },
     flashlightShadowSize: 768,
     flashlightShadowIntervalMs: 33,
