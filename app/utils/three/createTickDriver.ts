@@ -3,7 +3,6 @@ import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 import {
   flashlightShadowRebake,
   isInWindowZone,
-  shadowRebakeNow,
   shouldActivateGallery,
   shouldPlaySwapClick,
   shouldShowPaperFirstHint
@@ -64,23 +63,6 @@ export function createTickDriver(): TickDriver {
   // settle frame) must re-bake the map, not just the 'held' state.
   let paperMovedPrev = false
 
-  /**
-   * Room-lamp shadow re-bake driver. Re-bakes every frame while a caster
-   * actually moves (door leaf swing or crate lift) plus one settle frame;
-   * idle frames bake nothing.
-   */
-  function updateRoomShadow(
-    ctx: ThreeSceneInstance,
-    doorSwinging: boolean,
-    cratesAnimating: boolean
-  ): void {
-    if (shadowRebakeNow(doorSwinging, cratesAnimating, doorSwingPrev, cratesPrev)) {
-      ctx.environment.room.requestShadowUpdate()
-    }
-    doorSwingPrev = doorSwinging
-    cratesPrev = cratesAnimating
-  }
-
   function tick(ctx: ThreeSceneInstance, dt: number, elapsed: number): void {
     ctx.player.update(moveCommand, dt)
     ctx.player.syncCamera()
@@ -104,8 +86,15 @@ export function createTickDriver(): TickDriver {
       ctx.camera.position.distanceToSquared(shadowCamPos) > 1e-6 ||
       Math.abs(ctx.camera.quaternion.dot(shadowCamQuat)) < 0.999999
     const preset = QUALITY_PRESETS[qualityStore.effective.value]
+    const insideRoom = ctx.player.body.x < ctx.environment.room.roomEnterX
+    // No shadow pass while the beam is off, zone-locked in the gallery, or
+    // holstered for the laser inside the archive room — the spotlight stays
+    // in the shader light list (constant count) but its depth map is not
+    // re-rendered for zero-intensity frames.
+    const flashlightBeamActive = enabled.value && !insideRoom
     flashShadowCooldownMs = Math.max(0, flashShadowCooldownMs - dt * 1000)
     if (
+      flashlightBeamActive &&
       flashlightShadowRebake(cameraMoved, doorSwingPrev, cratesPrev, paperMoved, paperMovedPrev) &&
       flashShadowCooldownMs <= 0
     ) {
@@ -158,14 +147,30 @@ export function createTickDriver(): TickDriver {
       ctx.environment.windows.activeIndex >= 0 ? ctx.environment.windows.activeIndex : null
     )
     ctx.environment.hallDoor.update(ctx.player.body.x, ctx.player.body.z, dt)
-    ctx.environment.room.update(ctx.player.body.x, dt, ctx.environment.hallDoor.sealed)
+    ctx.environment.room.update(
+      ctx.player.body.x,
+      dt,
+      ctx.environment.hallDoor.sealed,
+      ctx.environment.hallDoor.openTarget
+    )
     ctx.environment.updateSections(ctx.player.body.x, paperStore.paper.value === 'onDesk')
+    // Cull the corridor's neon/fluorescent lights while both corridor sections
+    // are streamed out (sealed inside the archive room). Their receivers are
+    // hidden and they are far beyond their light range, so lighting is
+    // unchanged, but the room's fragment loop drops five point lights. The
+    // variant is precompiled with the rest of the light ladder.
+    const corridorVisible =
+      ctx.environment.sections.hall1Vista.shown || ctx.environment.sections.hall2.shown
+    if (!corridorVisible) {
+      for (const l of ctx.environment.neon.segmentLights) l.visible = false
+      for (const l of ctx.environment.neon2.segmentLights) l.visible = false
+      for (const l of ctx.environment.frames.fluorescent.segmentLights) l.visible = false
+    }
 
     // STRICT XOR swap at the room boundary: entering the room REMOVES the
     // flashlight from the scene graph and mounts the laser; exiting lowers
     // the laser first, then stages the flashlight's re-mount. The two devices
     // are never in the hand at the same time.
-    const insideRoom = ctx.player.body.x < ctx.environment.room.roomEnterX
     if (shouldPlaySwapClick(insideRoom, ctx.laser.equipped)) playFlashlightClick(insideRoom)
     if (insideRoom) {
       ctx.flashlight.unmount()
@@ -192,10 +197,10 @@ export function createTickDriver(): TickDriver {
     // Same for the wall plaques above the crates (glow only, no lift/shadow).
     ctx.environment.socialSigns.setHovered(aim?.socialIndex ?? null)
     ctx.environment.socialSigns.update(dt)
-    // Moving casters under the room lamp: the door leaf and/or a crate
-    // mid-lift. Re-bake EVERY frame while they move, plus one exact bake at
-    // settle — see updateRoomShadow.
-    updateRoomShadow(ctx, ctx.environment.hallDoor.swingAnimating, cratesAnimating)
+    // Track moving casters for the flashlight shadow-settle gate (the room
+    // lamp's cube shadow maps are pre-baked for both door states at load).
+    doorSwingPrev = ctx.environment.hallDoor.swingAnimating
+    cratesPrev = cratesAnimating
 
     ctx.environment.starfield.update(elapsed)
 

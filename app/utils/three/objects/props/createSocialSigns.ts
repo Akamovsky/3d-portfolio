@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { enabledSocialLinks, type SocialLinkItem } from '~~/content/social'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 import type { RoomBoxBounds } from './createRoomBoxes'
 
 interface SocialSign {
@@ -40,9 +41,10 @@ const SIGN_PITCH = 0.95
 const LABEL_BASE = 0.15
 const LABEL_HOVER = 0.95
 const TEX_ANISOTROPY = 8
+const SOFT_TEX_ANISOTROPY = 2
 
 /** Low-contrast painted-board map: grain + a lit top edge, no flat plastic fill. */
-function makeBoardTexture(): THREE.CanvasTexture {
+function makeBoardTexture(low = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 128
@@ -71,7 +73,7 @@ function makeBoardTexture(): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = TEX_ANISOTROPY
+  tex.anisotropy = low ? 4 : TEX_ANISOTROPY
   return tex
 }
 
@@ -80,10 +82,11 @@ function makeBoardTexture(): THREE.CanvasTexture {
  * behind the plate) fading to transparent. This is the ambient occlusion that
  * makes a mounted object sit ON the wall instead of hovering in front of it.
  */
-function makeContactShadowTexture(): THREE.CanvasTexture {
+function makeContactShadowTexture(low = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 300
+  canvas.width = low ? 256 : 512
+  canvas.height = low ? 150 : 300
+  const k = low ? 0.5 : 1
   const ctx = canvas.getContext('2d')
   if (ctx) {
     const plateW = (PLATE_W / (PLATE_W + 0.16)) * canvas.width
@@ -92,14 +95,14 @@ function makeContactShadowTexture(): THREE.CanvasTexture {
     // Slight downward bias — the room lamp is overhead.
     const y = (canvas.height - plateH) / 2 + canvas.height * 0.012
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'
-    ctx.shadowBlur = 26
-    ctx.shadowOffsetY = 6
+    ctx.shadowBlur = 26 * k
+    ctx.shadowOffsetY = 6 * k
     ctx.fillStyle = 'rgba(0, 0, 0, 1)'
     ctx.fillRect(x, y, plateW, plateH)
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = TEX_ANISOTROPY
+  tex.anisotropy = low ? SOFT_TEX_ANISOTROPY : TEX_ANISOTROPY
   return tex
 }
 
@@ -163,16 +166,19 @@ export function createSocialSigns(bounds: RoomBoxBounds): SocialSignsRig {
   const aoGeo = new THREE.PlaneGeometry(PLATE_W + 0.16, PLATE_H + 0.16)
   geometries.push(plateGeo, labelGeo, aoGeo)
 
-  const boardTexture = makeBoardTexture()
-  const contactShadowTexture = makeContactShadowTexture()
+  const low = isLowGraphics()
+  const boardTexture = makeBoardTexture(low)
+  const contactShadowTexture = makeContactShadowTexture(low)
   textures.push(boardTexture, contactShadowTexture)
 
-  const plateMaterial = new THREE.MeshStandardMaterial({
-    map: boardTexture,
-    color: 0xffffff,
-    roughness: 0.85,
-    metalness: 0
-  })
+  const plateMaterial = low
+    ? new THREE.MeshLambertMaterial({ map: boardTexture, color: 0xffffff })
+    : new THREE.MeshStandardMaterial({
+        map: boardTexture,
+        color: 0xffffff,
+        roughness: 0.85,
+        metalness: 0
+      })
   const aoMaterial = new THREE.MeshBasicMaterial({
     map: contactShadowTexture,
     transparent: true,
@@ -203,15 +209,23 @@ export function createSocialSigns(bounds: RoomBoxBounds): SocialSignsRig {
 
     const labelTexture = makePlaqueTexture(link.label)
     textures.push(labelTexture)
-    const labelMaterial = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.85,
-      metalness: 0,
-      map: labelTexture,
-      emissive: 0xffffff,
-      emissiveMap: labelTexture,
-      emissiveIntensity: LABEL_BASE
-    })
+    const labelMaterial = low
+      ? new THREE.MeshLambertMaterial({
+          color: 0xffffff,
+          map: labelTexture,
+          emissive: 0xffffff,
+          emissiveMap: labelTexture,
+          emissiveIntensity: LABEL_BASE
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.85,
+          metalness: 0,
+          map: labelTexture,
+          emissive: 0xffffff,
+          emissiveMap: labelTexture,
+          emissiveIntensity: LABEL_BASE
+        })
     materials.push(labelMaterial)
     const label = new THREE.Mesh(labelGeo, labelMaterial)
     label.rotation.y = Math.PI / 2 // face the room (+x)
@@ -234,7 +248,7 @@ export function createSocialSigns(bounds: RoomBoxBounds): SocialSignsRig {
     for (const sign of signs) {
       const target = hovered === sign.index ? LABEL_HOVER : LABEL_BASE
       glow[sign.index] = THREE.MathUtils.damp(glow[sign.index] ?? target, target, 10, dt)
-      const mat = sign.label.material as THREE.MeshStandardMaterial
+      const mat = sign.label.material as THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
       mat.emissiveIntensity = glow[sign.index] ?? target
     }
   }

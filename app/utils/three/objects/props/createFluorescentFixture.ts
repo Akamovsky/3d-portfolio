@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
 import { setFluorescentOn } from '~/stores/neonState'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface FluorescentRig {
   fixtureGroup: THREE.Group
   casingMesh: THREE.Mesh
   casingMaterial: THREE.MeshStandardMaterial
   tubeMesh: THREE.Mesh
-  tubeMaterial: THREE.MeshStandardMaterial
+  tubeMaterial: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
   segmentLights: THREE.PointLight[]
 }
 
@@ -85,12 +86,18 @@ export function createFluorescentFixture(wallZ: number): {
   const offColor = 0x565149 // warm-gray unlit tube
   const glowColor = 0xffc873 // vintage incandescent — warm amber-yellow
 
-  const tubeMaterial = new THREE.MeshStandardMaterial({
-    color: offColor,
-    roughness: 0.35,
-    emissive: new THREE.Color(0x000000),
-    emissiveIntensity: 0
-  })
+  const tubeMaterial = isLowGraphics()
+    ? new THREE.MeshLambertMaterial({
+        color: offColor,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })
+    : new THREE.MeshStandardMaterial({
+        color: offColor,
+        roughness: 0.35,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })
   const tubeMesh = new THREE.Mesh(tubeGeometry, tubeMaterial)
   // Tucked directly behind the front cover with bottom completely open
   tubeMesh.position.set(0, -0.015, 0.015)
@@ -128,6 +135,10 @@ export function createFluorescentFixture(wallZ: number): {
     // Offset along +z into the room away from the back wall
     light.position.set(x, -0.05, SEGMENT_WALL_OFFSET)
     light.castShadow = false
+    // Visible only while the fixture is lit — zero-intensity visible lights
+    // still cost a per-fragment light loop slot. Precompiled variants make
+    // the visibility flip free at activation.
+    light.visible = false
     segmentLights.push(light)
     fluorescentGroup.add(light)
   }
@@ -163,6 +174,7 @@ export function createFluorescentFixture(wallZ: number): {
   let lastState: 'off' | 'activating' | 'on' | null = null
 
   function update(state: 'off' | 'activating' | 'on', time: number, dt: number) {
+    for (const light of segmentLights) light.visible = state !== 'off'
     if (state === 'off') {
       if (lastState !== 'off') {
         tubeMaterial.color.setHex(offColor)

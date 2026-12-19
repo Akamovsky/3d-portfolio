@@ -8,6 +8,7 @@ import { createBrightRoomLamp } from './brightRoomLamp'
 import { createWindowWallSegments } from './windowWall'
 import { createSkirting } from './skirting'
 import { createRoomWalls } from './walls'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export { clearTextureCache } from './textures'
 
@@ -20,9 +21,11 @@ export interface RoomBuild {
    * down in lockstep when the leaf starts closing, finishing behind the
    * sealed door. `doorSealed` = the leaf fully blocks the frame.
    */
-  update: (playerX: number, dt: number, doorSealed: boolean) => void
-  /** The gated ceiling lamp (exposed for spatial tests). */
+  update: (playerX: number, dt: number, doorSealed: boolean, doorOpening?: boolean) => void
+  /** The gated ceiling lamp (closed-door shadow state; spatial tests). */
   roomLamp: THREE.PointLight
+  /** Same lamp paired with the open-door pre-baked cube shadow map. */
+  roomOpenLamp: THREE.PointLight
   /** Player x threshold marking "inside the bright room" (light gate + streaming). */
   readonly roomEnterX: number
   /** Interior extents of the bright room (for props like the archive crates). */
@@ -70,12 +73,15 @@ export function createRoom(): RoomBuild {
   const hall2MidZ = (hall2NorthFaceZ + hall2SouthFaceZ) / 2 // -7.3333m
 
   const groundTexture = getCachedTexture('/textures/ground.jpeg')
-  const floorMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: groundTexture,
-    roughness: 0.94,
-    metalness: 0.0
-  })
+  const low = isLowGraphics()
+  const floorMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: groundTexture })
+    : new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: groundTexture,
+        roughness: 0.94,
+        metalness: 0.0
+      })
 
   // Main Corridor Floor (4.0m wide, depth extended by one third)
   const floorGeo = new THREE.PlaneGeometry(cfg.width, cfg.depth)
@@ -113,12 +119,14 @@ export function createRoom(): RoomBuild {
   // -------------------------------------------------------------------------
   const ceilingGridUnitMeters = 2.0
   const roofTexture = getCachedTexture('/textures/roof.jpeg')
-  const ceilingMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: roofTexture,
-    roughness: 0.95,
-    metalness: 0.0
-  })
+  const ceilingMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: roofTexture })
+    : new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: roofTexture,
+        roughness: 0.95,
+        metalness: 0.0
+      })
 
   // Main corridor ceiling
   const ceilingGeo = new THREE.PlaneGeometry(cfg.width, cfg.depth)
@@ -364,7 +372,7 @@ export function createRoom(): RoomBuild {
     ceilingHeight: cfg.height
   })
   brightRoomShell.add(brightLights.panel)
-  group.add(brightLights.roomLamp)
+  group.add(brightLights.roomLamp, brightLights.roomOpenLamp)
   const ENTER_X = brightLights.enterX
 
   // -------------------------------------------------------------------------
@@ -402,6 +410,7 @@ export function createRoom(): RoomBuild {
     collisionBoxes,
     update: brightLights.update,
     roomLamp: brightLights.roomLamp,
+    roomOpenLamp: brightLights.roomOpenLamp,
     roomEnterX: ENTER_X,
     bounds: { xWest: roomXWest, xEast: roomXEast, zMin: roomZMin, zMax: roomZMax },
     requestShadowUpdate: brightLights.requestShadowUpdate

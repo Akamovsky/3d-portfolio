@@ -33,6 +33,6 @@ export const flashlightConfig: FlashlightConfig = {
     bias: -0.0002,
     normalBias: 0.0004,
     near: 0.15,
-    far: 40
+    far: 22
   }
 }

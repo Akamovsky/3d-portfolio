@@ -30,7 +30,7 @@ app/
     useActLabel.ts           touch ACT label derived from stores (matches HUD hints)
     useTouchMode.ts          coarse-pointer / portrait detection
   config/three/              ENGINE config only: scene, camera, renderer, lighting, player,
-                             quality presets + device detection, ...
+                             two quality presets (low optimized / high original), ...
   stores/                    reactive state: interaction, flashlight, device, neon, boxReader,
                              socialLinkState, tvState, rendererState, qualityState
   utils/
@@ -43,7 +43,8 @@ app/
     three/
       initStage.ts           staged async scene bootstrap + GPU tier detection + quality init
                              + warm-up renders + applySceneSize(container, quality)
-      quality.ts             apply a quality preset live (bloom enable/resolution + shadow maps)
+      quality.ts             apply a quality preset (bloom, shadow sizes, flashlight far, both room-lamp maps)
+      materialQuality.ts     isLowGraphics(): reads the persisted tier at scene construction
       createTickDriver.ts    per-frame gameplay systems (paper/shadow, device swap, TV, hover,
                              streaming, lamp shadow re-bake, starfield, zone lock)
       tickDecisions.ts       pure per-frame decision helpers (unit-tested)
@@ -74,27 +75,29 @@ docs/                        architecture + verification workflow
 
 `ThreeCanvas.vue` calls `useThreeScene().init(container, canvas)` on mount:
 
-1. **Bootstrap** (`utils/three/initStage.ts`): create scene, camera, renderer,
-   composer → detect GPU tier (`detectQualityPreset`), resolve the effective
-   preset via `initializeQuality` (manual Settings choice or Auto) → stage
-   environment (room, furniture, neon, gallery, door, room crates/signs,
-   starfield) → player + flashlight + laser → full-stage laser raycast targets
-   → `applySceneSize` + `applyQualityPreset` → warm-up renders with every
-   streamed section shown. Progress is reported through
-   `stores/rendererState.loading` (5 stages: `LOADING_STAGES`), consumed by the
-   full-page `LoadingScreen`.
-2. **Per frame** (`useThreeScene.tick`): sample dt/fps, apply any newly
-   selected/downgraded quality preset or Auto resolution-scale change before
-   rendering (canvas size/pixel ratio, bloom, shadow maps), call
-   `createTickDriver().tick(ctx, dt, elapsed)`, reset compose info and render
-   via `post.render(dt)` — the linear composer chain when bloom is on, or a
-   direct forward render on Low (bloom off, no HDR target/output pass).
-   **Default High**: full-resolution crisp rendering, bloom on, all 13 lights,
-   full shadow maps. **Auto** is opt-in: after a ~1.5 s warm-up, sub-40 FPS
-   samples step the detail tier down (High → Medium → Low). Pixel ratio is
-   identical (native DPR up to 2×) in every preset so fonts/in-world text stay
-   crisp in Low/Medium too; only bloom/shadow detail changes. Hidden tabs/long
-   gaps and manual choices are ignored.
+1. **Bootstrap** (`utils/three/initStage.ts`): scene constructors read the
+   persisted Low/High tier via `isLowGraphics()` and build matching
+   material/texture sets → create camera, renderer, composer → resolve the
+   preset via `initializeQuality` → stage environment → player + flashlight +
+   laser → full-stage laser raycast targets → `applySceneSize` +
+   `applyQualityPreset`. Behind the loader (tiny 64×36 internal framebuffer,
+   all sections visible) every light-count variant is compiled AND drawn for
+   four poses (spawn, doorway, room, gallery) so shader programs and GPU
+   pipelines already exist; then both room-lamp cube shadow maps (closed and
+   open door) are pre-baked and the real canvas size is restored. Progress is
+   reported through `stores/rendererState.loading` (5 stages:
+   `LOADING_STAGES`), consumed by the full-page `LoadingScreen`.
+2. **Per frame** (`useThreeScene.tick`): sample dt/fps, apply a changed
+   preset (rare; Settings persists + reloads for material fidelity), call
+   `createTickDriver().tick(ctx, dt, elapsed)`, reset composer info and render
+   via `post.render(dt)` — the linear composer chain with bloom/OutputPass.
+   **Default High**: original full PBR/Physical fidelity. **Low** (manual)
+   uses lighter diffuse materials, half-resolution wood/contact textures and
+   throttled flashlight shadows. Both keep native DPR up to 2× so in-world
+   text/fonts stay crisp; switching quality persists and reloads the scene.
+   Dark/inactive neon, fluorescent, room-lamp and laser lights are culled
+   from the fragment loop; the flashlight shadow pass is skipped while the
+   beam is off/zone-locked/holstered.
 3. **Tick systems** (`createTickDriver.ts`): paper pose + flashlight shadow
    gate → interactable + paper-first hint → gallery phase activation → neon /
    frames / window series / door / room / streaming update → strict
@@ -121,8 +124,11 @@ docs/                        architecture + verification workflow
 - **Archive room** (`objects/room/*`): `createRoom` assembles floor/ceilings,
   doorway void seal, walls (`walls.ts`), streaming window-wall bands/piers
   (`windowWall.ts`), bright room shell, lamp (`brightRoomLamp.ts`: door-gated
-  fade + random flicker + crackle) and trim (`skirting.ts`). Crate row/count
-  comes from `content/projects`; social plaques from enabled `content/social`.
+  fade + random flicker + crackle; two paired PointLights carry pre-baked
+  closed-door/open-door cube shadow maps that swap with the door, so no cube
+  shadow is ever re-rendered at runtime) and trim (`skirting.ts`). Crate
+  row/count comes from `content/projects`; social plaques from enabled
+  `content/social`.
 - **Hall door** (`objects/hallDoor/*`): 4 m sensor sliding smoked-glass door;
   `doorKit` owns materials/reflection env/helpers, `frame` static frame + fixed
   panes, `panels` the two sliding leaves, `sensors` ceiling pods; uniform-time
@@ -152,10 +158,10 @@ All floating UI shares frosted-glass tokens from `assets/css/glass.css`
 `--hud-btn-size`). `GlassPanel.vue` is the single popup shell (settings, help,
 crate reader) with compact coarse-pointer sizing. Top-right corner discs run
 settings (gear, left) → help (`?`) → fullscreen (far right).
-`HudSettings.vue` hosts the graphics quality selector (Auto/Low/Medium/High,
-default High, backed by `config/three/quality.config.ts` +
-`stores/qualityState.ts`) and the sound toggle moved there from Help; Auto
-shows its current tier. Hints are `HudTag` variants (`BoxHint`,
+`HudSettings.vue` hosts the two-mode quality selector (Low optimized / High
+original default, backed by `config/three/quality.config.ts` +
+`stores/qualityState.ts`; changing it reloads the scene) and the sound toggle
+moved there from Help. Hints are `HudTag` variants (`BoxHint`,
 `SocialHint`, `InteractionPrompt`, `PaperFirstHint`, `TvTip`). On touch,
 `TvTip` becomes a compact bottom pill with `↑`/`↓` scroll buttons and a
 `Visit ↗` link button. `BoxReader` is a fixed header (title + ✕ close),

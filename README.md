@@ -46,15 +46,14 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 ## Graphics quality & settings
 
-Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help):
+Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help). There are two modes; the choice persists per device (`portfolio:quality:v3`) and changing it reloads the scene so materials are rebuilt for the selected fidelity tier:
 
-- **High (default)** renders crisp native resolution (pixel ratio up to 2×), bloom on, full 13-light budget, and full shadow maps (flashlight 1024², room lamp 512² cube). The whole project stays optimized without touching resolution, fonts or lights: shaders + shadow-depth programs are precompiled during the loading warm-up (no doorway shader-compile stall), streaming is visibility-only (buffers stay resident, no re-upload stalls), and the room-lamp cube shadow re-bakes **once when the door/crate settles** instead of every frame while the automatic door slides.
-- **Medium** keeps the same crisp native resolution (pixel ratio up to 2×) with a smaller bloom buffer (384×216), 768² flashlight shadow (~30 Hz while moving) and 384² room cube shadow.
-- **Low** keeps the same crisp native resolution (pixel ratio up to 2× — in-world fonts/text stay legible) with bloom off (direct forward render without the composer HDR/output passes), 512² flashlight shadow (~15 Hz) and 256² room cube shadow.
-- **Auto** (opt-in, weak hardware) starts from a device/GPU tier probe (software renderers and weak touch devices → Low; typical phones / integrated GPUs → Medium; discrete GPUs and strong desktops → High) and targets 40+ FPS by stepping the tier down if FPS stays low — it never lowers screen resolution/pixel ratio, fonts stay crisp, and manual choices are never auto-adjusted.
-- Every choice persists per device in `localStorage` (`portfolio:quality:v2`; older saved Auto choices do not override the new High default). Low/Medium/High never change pixel ratio/resolution — only bloom and shadow detail.
+- **High (default)** — the original full-fidelity renderer: PBR/Physical materials, full-resolution decorative textures, every-frame flashlight shadows and full shadow range, at crisp native resolution (pixel ratio up to 2×), bloom on.
+- **Low** — the optimized pipeline: matte surfaces use lighter diffuse materials (Lambert/Phong), wood/contact-shadow decorative textures are half-resolution with scale-corrected strokes (text labels, posters, TV, paper stay full-res), flashlight shadows update on a throttle with a tighter far plane, and dark/inactive lights are culled from the fragment loop. Native 2× crispness, bloom, the full light layout and in-world text readability are unchanged.
+- Both modes share the non-visual performance work: streamed sections stay visibility-resident (no doorway re-upload stalls), all light-count shader variants are compiled **and drawn** behind the loading screen (tiny internal resolution) so light-state switches never compile or create GPU pipelines mid-game, and the archive-room ceiling lamp keeps two pre-baked cube shadow maps (door closed and door open) that swap silently at the automatic door — no runtime 6-face cube-shadow re-bake.
+- Flashlight shadow passes are skipped whenever the beam is off, zone-locked in the gallery or holstered for the laser; inactive neon/fluorescent/room/laser lights are hidden until lit (still full 13-light layout when active).
 
-## Experience flow## Experience flow
+## Experience flow## Experience flow## Experience flow
 
 1. Spawn behind the desk; pick up the paper (`E` / `ACT`) to read the About sheet, then put it back to unlock arrow 1. The gallery overhead light and second arrow follow once you reach the bend.
 2. Main corridor: neon arrows and the tech-stack **skills wall** at the far end. If you reach the skills wall before ever picking up the paper, a **PAPER FIRST** hint reminds you to pick it up on the desk.
@@ -134,7 +133,7 @@ npm run content:check    # content validator convenience wrapper
 npm run build
 ```
 
-The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, graphics quality presets/detection/tier downgrade + composer bypass, flashlight constant light-count + door settle shadow bakes, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
+The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, two quality tiers (Low optimized / High original) + persisted setting, dual pre-baked room-lamp shadow maps, flashlight constant light-count and shadow gating, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
 
 ## Credits & licenses
 

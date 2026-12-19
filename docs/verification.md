@@ -68,21 +68,22 @@ Recommended spot checks:
    plaques without a URL report `NO DATA` and taps/clicks are inert, while a
    plaque with a live URL (GitHub in the sample data) shows `VISIT` and opens
    it on click / touch `ACT`.
-7. **Settings & graphics quality**: gear disc opens the Settings panel (Auto /
-   Low / Medium / High + Sound On/Off, Escape/tap gear closes, choice persists
-   in `portfolio:quality:v2`). Fresh browsers default to **High** (full
-   resolution up to 2×, bloom on, all 13 lights); manual switches update
-   `state.quality` but the canvas backing store stays full-resolution in every
-   preset (e.g. DPR 2 desktop at 1280×720 CSS: Low/Medium/High all 2560×1440 —
-   fonts stay crisp in all modes; only bloom/shadow detail differs). Auto only
-   steps tiers down if FPS stays below 40; it never changes resolution. Help
-   lists the gear but no longer has its own sound toggle.
-8. **Door / room frame rate**: approaching the automatic door swings the leaf
-   and fades the room lamp. All material/shadow-depth programs are precompiled
-   during the loading warm-up, streaming hides/shows sections without disposing
-   buffers, and the room-lamp cube-shadow re-bake runs once when the door/crate
-   settles (never per frame while sliding). No console errors on
-   entering/leaving the room.
+7. **Settings & graphics quality**: gear disc opens the Settings panel with
+   only **Low / High** + Sound On/Off (`portfolio:quality:v3`, default High).
+   Clicking the other mode persists it and reloads the scene so materials are
+   rebuilt (Low: Lambert/Phong surfaces + half-res wood/contact textures;
+   High: original PBR/Physical + full textures). Both keep native DPR up to
+   2× (e.g. DPR 2 desktop at 1280×720 CSS renders 2560×1440 in both) — fonts
+   and text stay crisp in every mode. Help lists the gear but no longer has
+   its own sound toggle.
+8. **Door / room frame rate**: approaching the automatic door swaps the room
+   lamp's pre-baked closed/open cube shadow map (two PointLights, one visible;
+   no runtime 6-face cube-shadow re-bake). All light-count shader variants are
+   compiled and drawn during the loading warm-up (program count stays constant
+   through the whole paper → arrow → gallery → door → room path). Flashlight
+   shadow passes are skipped while the beam is off/zone-locked/holstered.
+   Approaching the door should show no shader-compile or shadow-bake frame
+   cliff; no console errors entering/leaving the room.
 9. **Content validation**: `npm run content:check` passes on the shipped dataset
    with no errors/warnings; short custom copy produces warnings only, not
    errors.

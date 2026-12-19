@@ -63,15 +63,16 @@ describe('neon arrow (tube outline strip)', () => {
     expect((tipZ - tailZ) * dirZ).toBeGreaterThan(0)
   })
 
-  it('OFF: gray structural lines with lights parked at zero intensity — never hidden', () => {
+  it('OFF: gray structural lines with lights culled (hidden at zero intensity)', () => {
     const material = getTube().material as THREE.MeshStandardMaterial
     update('off', 0, 0.016)
     expect(material.emissiveIntensity).toBe(0)
     expect(material.color.getHex()).toBe(environmentConfig.neon.offColor)
     for (const light of getSegmentLights()) {
-      // Perf contract: lights stay visible (constant shader light count, no
-      // recompile hitch when the neon activates) and simply go dark.
-      expect(light.visible).toBe(true)
+      // Perf contract: dark lights are culled from the fragment light loop
+      // entirely; the loading warm-up precompiles the lit light-count variant
+      // so activation swaps to a cached program with no compile hitch.
+      expect(light.visible).toBe(false)
       expect(light.intensity).toBe(0)
     }
   })
@@ -85,6 +86,7 @@ describe('neon arrow (tube outline strip)', () => {
     let last = -1
     for (let t = 0; t < 2; t += 0.016) {
       update('on', t, 0.016)
+      for (const light of lights) expect(light.visible).toBe(true)
       maxEmissive = Math.max(maxEmissive, material.emissiveIntensity)
       const total = lights.reduce((sum, l) => sum + l.intensity, 0)
       maxLight = Math.max(maxLight, total)

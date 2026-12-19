@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { projectsConfig } from '~~/content/projects'
 import { makeCrateLabelTexture, makeCrateWoodTexture } from '../../textures/crateTextures'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface RoomBoxBounds {
   xWest: number
@@ -66,7 +67,8 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
   const pitch = CRATE_D + CRATE_GAP
   const runStart = zMid - ((count - 1) * pitch) / 2
 
-  const woodTexture = makeCrateWoodTexture()
+  const low = isLowGraphics()
+  const woodTexture = makeCrateWoodTexture(low)
   textures.push(woodTexture)
 
   const crateGeo = new THREE.BoxGeometry(CRATE_W, CRATE_H, CRATE_D)
@@ -77,18 +79,28 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
   geometries.push(crateGeo, lidGeo, postGeo, labelGeo, plateGeo)
 
   // Shared lid/post materials (darker wood family).
-  const lidMaterial = new THREE.MeshStandardMaterial({
-    map: woodTexture,
-    color: new THREE.Color(0.82, 0.8, 0.78),
-    roughness: 0.85,
-    metalness: 0.04
-  })
-  const postMaterial = new THREE.MeshStandardMaterial({
-    map: woodTexture,
-    color: new THREE.Color(0.52, 0.48, 0.44),
-    roughness: 0.9,
-    metalness: 0.06
-  })
+  const lidMaterial = low
+    ? new THREE.MeshLambertMaterial({
+        map: woodTexture,
+        color: new THREE.Color(0.82, 0.8, 0.78)
+      })
+    : new THREE.MeshStandardMaterial({
+        map: woodTexture,
+        color: new THREE.Color(0.82, 0.8, 0.78),
+        roughness: 0.85,
+        metalness: 0.04
+      })
+  const postMaterial = low
+    ? new THREE.MeshLambertMaterial({
+        map: woodTexture,
+        color: new THREE.Color(0.52, 0.48, 0.44)
+      })
+    : new THREE.MeshStandardMaterial({
+        map: woodTexture,
+        color: new THREE.Color(0.52, 0.48, 0.44),
+        roughness: 0.9,
+        metalness: 0.06
+      })
   // Dark mounting plate behind each label — the paper plate reads as a
   // physical object fixed to the crate, not a floating decal.
   const plateMaterial = new THREE.MeshStandardMaterial({
@@ -105,24 +117,38 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
 
     // Untinted wood: the texture alone carries the color — no per-crate
     // tint, no accent glow. Hover feedback is the label glow + lift only.
-    const bodyMaterial = new THREE.MeshStandardMaterial({
-      map: woodTexture,
-      color: 0xffffff,
-      roughness: 0.82,
-      metalness: 0.04,
-      emissiveIntensity: 0 // explicit: the body never glows, hover or not
-    })
+    const bodyMaterial = low
+      ? new THREE.MeshLambertMaterial({
+          map: woodTexture,
+          color: 0xffffff,
+          emissiveIntensity: 0 // explicit: the body never glows, hover or not
+        })
+      : new THREE.MeshStandardMaterial({
+          map: woodTexture,
+          color: 0xffffff,
+          roughness: 0.82,
+          metalness: 0.04,
+          emissiveIntensity: 0
+        })
     const labelTexture = makeCrateLabelTexture(project.title)
     textures.push(labelTexture)
-    const labelMaterial = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.75,
-      metalness: 0.0,
-      map: labelTexture,
-      emissive: 0xffffff,
-      emissiveMap: labelTexture,
-      emissiveIntensity: LABEL_BASE
-    })
+    const labelMaterial = low
+      ? new THREE.MeshLambertMaterial({
+          color: 0xffffff,
+          map: labelTexture,
+          emissive: 0xffffff,
+          emissiveMap: labelTexture,
+          emissiveIntensity: LABEL_BASE
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.75,
+          metalness: 0.0,
+          map: labelTexture,
+          emissive: 0xffffff,
+          emissiveMap: labelTexture,
+          emissiveIntensity: LABEL_BASE
+        })
     materials.push(bodyMaterial, labelMaterial)
 
     // One group per crate: the hover lift moves the whole crate together.
@@ -214,7 +240,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
       crate.hover01 = THREE.MathUtils.damp(crate.hover01, target, 9, dt)
       if (Math.abs(crate.hover01 - before) > 1e-5) animating = true
       // No body glow — the crate reads as raw wood even under the beam.
-      const labelMat = crate.label.material as THREE.MeshStandardMaterial
+      const labelMat = crate.label.material as THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
       labelMat.emissiveIntensity =
         LABEL_BASE + (LABEL_HOVER - LABEL_BASE) * crate.hover01
       // Hover lift: the crate rises slightly under the beam and settles

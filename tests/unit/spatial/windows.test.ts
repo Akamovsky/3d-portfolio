@@ -75,7 +75,8 @@ describe('window series rig (frames + anti-glare glass, empty void behind)', () 
         (m) =>
           m !== win.glassMesh &&
           m !== win.titlePlate &&
-          (m.material as THREE.MeshLambertMaterial).isMeshLambertMaterial
+          (m.material as THREE.MeshLambertMaterial).isMeshLambertMaterial &&
+          (m.material as THREE.MeshLambertMaterial).color.getHex() === 0x242426
       )
       expect(borders).toHaveLength(4)
       for (const border of borders) {

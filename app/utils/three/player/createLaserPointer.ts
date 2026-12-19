@@ -203,8 +203,10 @@ export function createLaserPointer(): LaserPointerRig {
   // idle: toggling visibility would recompile every shader on first equip.
   const impactLight = new THREE.PointLight(0xff2a24, 0, 1.15, 2)
   impactLight.name = 'laser-impact-light'
+  impactLight.visible = false
   const beamLight = new THREE.PointLight(0xff2a24, 0, 2.0, 2)
   beamLight.name = 'laser-beam-light'
+  beamLight.visible = false
   beamGroup.add(impactLight, beamLight)
 
   const raycaster = new THREE.Raycaster()
@@ -267,6 +269,13 @@ export function createLaserPointer(): LaserPointerRig {
     // Equip animation: rises from below the screen as the flashlight drops.
     group.position.y = flashlightConfig.handOffset.y - EQUIP_DROP * (1 - equipped01)
     group.visible = equipped01 > 0.01
+
+    // Red point lights only join the fragment light loop while the beam is
+    // actually on screen — outside the room they would otherwise sit in the
+    // loop at intensity 0 for the whole walkthrough.
+    const beamActive = equipped01 >= 0.6
+    impactLight.visible = beamActive
+    beamLight.visible = beamActive
 
     if (equipped01 < 0.6) {
       group.rotation.set(-0.7 * (1 - equipped01), 0, 0)

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface DoorMaterials {
-  glassMat: THREE.MeshPhysicalMaterial
-  backingMat: THREE.MeshPhysicalMaterial
+  glassMat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
+  backingMat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
   frameMat: THREE.MeshStandardMaterial
   trackMat: THREE.MeshStandardMaterial
   sensorBodyMat: THREE.MeshStandardMaterial
@@ -87,29 +88,48 @@ function makeReflectionEnv(textures: THREE.Texture[]): THREE.CanvasTexture {
 /** Smoked tinted glass + dark anodised aluminium materials bundle. */
 function createDoorMaterials(textures: THREE.Texture[]): DoorMaterials {
   const env = makeReflectionEnv(textures)
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x1a222a,
-    metalness: 0,
-    roughness: 0.05,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    transparent: true,
-    opacity: 0.82,
-    envMap: env,
-    envMapIntensity: 2.2
-  })
-  const backingMat = new THREE.MeshPhysicalMaterial({
-    // Opaque smoked backing: kills the void view when the neighbouring
-    // streaming section unloads, while its own clearcoat/env keeps the
-    // glassy read from whichever side faces the player.
-    color: 0x10161c,
-    metalness: 0.1,
-    roughness: 0.08,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
-    envMap: env,
-    envMapIntensity: 1.8
-  })
+  const low = isLowGraphics()
+  const glassMat = low
+    ? new THREE.MeshStandardMaterial({
+        color: 0x1a222a,
+        metalness: 0,
+        roughness: 0.05,
+        transparent: true,
+        opacity: 0.82,
+        envMap: env,
+        envMapIntensity: 2.2
+      })
+    : new THREE.MeshPhysicalMaterial({
+        color: 0x1a222a,
+        metalness: 0,
+        roughness: 0.05,
+        clearcoat: 1,
+        clearcoatRoughness: 0.04,
+        transparent: true,
+        opacity: 0.82,
+        envMap: env,
+        envMapIntensity: 2.2
+      })
+  const backingMat = low
+    ? new THREE.MeshStandardMaterial({
+        // Opaque smoked backing: kills the void view when the neighbouring
+        // streaming section unloads, while its own env reflection keeps the
+        // glassy read from whichever side faces the player.
+        color: 0x10161c,
+        metalness: 0.1,
+        roughness: 0.08,
+        envMap: env,
+        envMapIntensity: 1.8
+      })
+    : new THREE.MeshPhysicalMaterial({
+        color: 0x10161c,
+        metalness: 0.1,
+        roughness: 0.08,
+        clearcoat: 1,
+        clearcoatRoughness: 0.05,
+        envMap: env,
+        envMapIntensity: 1.8
+      })
   const frameMat = new THREE.MeshStandardMaterial({
     color: 0x4e5863,
     roughness: 0.26,

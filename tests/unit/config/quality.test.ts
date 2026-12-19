@@ -26,98 +26,45 @@ import * as THREE from 'three'
 import {
   DEFAULT_QUALITY_SETTING,
   QUALITY_PRESETS,
+  QUALITY_SETTINGS,
   QUALITY_STORAGE_KEY,
-  detectQualityPreset,
   isQualitySetting,
-  nextLowerQuality,
   resolveQualityPixelRatio
 } from '~/config/three/quality.config'
 import {
-  downgradeAutoQuality,
   initializeQuality,
   resetQualityState,
   setQualitySetting,
   useQualityState
 } from '~/stores/qualityState'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 import { applyQualityPreset } from '~/utils/three/quality'
+import { createRoom } from '~/utils/three/objects/room/createRoom'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
-describe('quality config + detection', () => {
-  it('defaults to crisp High quality and keeps native-resolution text in every preset', () => {
+describe('two graphics quality modes (Low optimized / High original)', () => {
+  it('exposes exactly Low and High, defaulting to High', () => {
     expect(DEFAULT_QUALITY_SETTING).toBe('high')
-    expect(QUALITY_PRESETS.high.maxPixelRatio.desktop).toBe(2)
-    expect(QUALITY_PRESETS.high.maxPixelRatio.touch).toBe(2)
-    expect(QUALITY_PRESETS.high.bloom.enabled).toBe(true)
-    // Low/Medium/High all keep the same native pixel-ratio cap (2x) so fonts
-    // and in-world text stay legible in every quality mode; only bloom and
-    // shadow detail differ between tiers.
+    expect(QUALITY_SETTINGS).toEqual(['low', 'high'])
+    expect(Object.keys(QUALITY_PRESETS).sort()).toEqual(['high', 'low'])
+    // Both modes keep crisp native 2× pixel ratio and bloom on.
     for (const preset of Object.values(QUALITY_PRESETS)) {
       expect(preset.maxPixelRatio.desktop).toBe(2)
       expect(preset.maxPixelRatio.touch).toBe(2)
+      expect(preset.bloom.enabled).toBe(true)
+      expect(preset.roomLampShadowSize).toBe(512)
+      expect(preset.flashlightShadowSize).toBe(1024)
     }
+    // Low lightens flashlight shadow updates/range; High keeps every-frame full range.
+    expect(QUALITY_PRESETS.low.flashlightShadowIntervalMs).toBeGreaterThan(0)
+    expect(QUALITY_PRESETS.low.flashlightShadowFar).toBeLessThan(
+      QUALITY_PRESETS.high.flashlightShadowFar
+    )
+    expect(QUALITY_PRESETS.high.flashlightShadowIntervalMs).toBe(0)
   })
 
-  it('detects software renderers and weak touch devices as low', () => {
-    expect(detectQualityPreset({ rendererName: 'Google SwiftShader', touchOnly: false })).toBe('low')
-    expect(
-      detectQualityPreset({ hardwareConcurrency: 4, deviceMemory: 4, touchOnly: true })
-    ).toBe('low')
-    expect(
-      detectQualityPreset({ hardwareConcurrency: 4, deviceMemory: 8, touchOnly: true })
-    ).toBe('low')
-  })
-
-  it('picks medium for typical phones and desktop fallbacks', () => {
-    expect(
-      detectQualityPreset({ hardwareConcurrency: 8, deviceMemory: 8, touchOnly: true })
-    ).toBe('medium')
-    expect(
-      detectQualityPreset({ hardwareConcurrency: 4, deviceMemory: 4, touchOnly: false })
-    ).toBe('medium')
-    expect(
-      detectQualityPreset({ rendererName: 'Intel UHD Graphics', hardwareConcurrency: 4, deviceMemory: 4, touchOnly: false })
-    ).toBe('medium')
-    // Integrated Intel stays Medium even on many-core laptops with plenty of
-    // shared RAM (the GPU's memory bandwidth is the real bottleneck).
-    expect(
-      detectQualityPreset({ rendererName: 'Intel(R) Iris(R) Xe Graphics', hardwareConcurrency: 16, deviceMemory: 16, touchOnly: false })
-    ).toBe('medium')
-    expect(
-      detectQualityPreset({ rendererName: 'Mesa softpipe', hardwareConcurrency: 16, deviceMemory: 16, touchOnly: false })
-    ).toBe('low')
-    expect(
-      detectQualityPreset({ rendererName: 'llvmpipe (LLVM 15.0.7, 256 bits)', hardwareConcurrency: 16, deviceMemory: 16, touchOnly: false })
-    ).toBe('low')
-    // Integrated AMD stays Medium even on a strong CPU / large shared RAM.
-    expect(
-      detectQualityPreset({ rendererName: 'AMD Radeon(TM) Graphics', hardwareConcurrency: 16, deviceMemory: 16, touchOnly: false })
-    ).toBe('medium')
-    // Phones peak at Medium in Auto (High stays a manual choice).
-    expect(
-      detectQualityPreset({ rendererName: 'Apple GPU', hardwareConcurrency: 6, deviceMemory: 8, touchOnly: true })
-    ).toBe('medium')
-  })
-
-  it('picks high for strong desktop GPUs / CPUs', () => {
-    expect(
-      detectQualityPreset({ rendererName: 'NVIDIA GeForce RTX 4070', touchOnly: false })
-    ).toBe('high')
-    expect(
-      detectQualityPreset({ rendererName: 'Apple M2', touchOnly: false })
-    ).toBe('high')
-    expect(
-      detectQualityPreset({ hardwareConcurrency: 12, deviceMemory: 16, touchOnly: false })
-    ).toBe('high')
-  })
-
-  it('steps presets down one level at a time and stops at low', () => {
-    expect(nextLowerQuality('high')).toBe('medium')
-    expect(nextLowerQuality('medium')).toBe('low')
-    expect(nextLowerQuality('low')).toBeNull()
-  })
-
-  it('resolves pixel ratios identically across presets (clamped 0.5..2, crisp DPR)', () => {
-    for (const preset of ['low', 'medium', 'high'] as const) {
+  it('resolves pixel ratios identically across modes (clamped 0.5..2)', () => {
+    for (const preset of ['low', 'high'] as const) {
       expect(resolveQualityPixelRatio(3, false, preset)).toBe(2)
       expect(resolveQualityPixelRatio(3, true, preset)).toBe(2)
       expect(resolveQualityPixelRatio(1.5, true, preset)).toBe(1.5)
@@ -127,114 +74,117 @@ describe('quality config + detection', () => {
     }
   })
 
-  it('validates stored settings', () => {
-    expect(isQualitySetting('auto')).toBe(true)
+  it('validates stored settings (old Auto/Medium values are rejected)', () => {
+    expect(isQualitySetting('low')).toBe(true)
     expect(isQualitySetting('high')).toBe(true)
-    expect(isQualitySetting('ultra')).toBe(false)
+    expect(isQualitySetting('auto')).toBe(false)
+    expect(isQualitySetting('medium')).toBe(false)
     expect(isQualitySetting(null)).toBe(false)
   })
 })
 
-describe('quality store (default High + optional manual/auto)', () => {
+describe('quality store (persisted two-mode choice)', () => {
   beforeEach(() => {
     window.localStorage.removeItem(QUALITY_STORAGE_KEY)
     resetQualityState()
   })
 
-  it('defaults to High regardless of detected hardware', () => {
+  it('defaults to High', () => {
     const s = useQualityState()
     expect(s.setting.value).toBe('high')
-    expect(initializeQuality('low')).toBe('high')
     expect(s.effective.value).toBe('high')
+    expect(initializeQuality()).toBe('high')
   })
 
-  it('manual selection wins, persists, and restores on reload', () => {
-    initializeQuality('high')
-    setQualitySetting('low')
-    const s = useQualityState()
-    expect(s.effective.value).toBe('low')
+  it('persists Low/High and restores on reload', () => {
+    expect(setQualitySetting('low')).toBe(true)
+    expect(useQualityState().setting.value).toBe('low')
+    expect(window.localStorage.getItem(QUALITY_STORAGE_KEY)).toBe('low')
+    // Selecting the same mode again is a no-op.
+    expect(setQualitySetting('low')).toBe(false)
+    // Invalid legacy values never persist.
+    expect(setQualitySetting('auto')).toBe(false)
     expect(window.localStorage.getItem(QUALITY_STORAGE_KEY)).toBe('low')
 
     resetQualityState()
     expect(useQualityState().setting.value).toBe('low')
-    expect(initializeQuality('high')).toBe('low')
+    expect(initializeQuality()).toBe('low')
+    expect(setQualitySetting('high')).toBe(true)
+    expect(useQualityState().effective.value).toBe('high')
   })
 
-  it('Auto resolves to the detected base and switches back to High manually', () => {
-    const s = useQualityState()
-    setQualitySetting('auto')
-    expect(initializeQuality('medium')).toBe('medium')
-    expect(s.effective.value).toBe('medium')
+  it('material tier helper follows the persisted setting', () => {
+    expect(isLowGraphics()).toBe(false) // default High
+    setQualitySetting('low')
+    expect(isLowGraphics()).toBe(true)
     setQualitySetting('high')
-    expect(s.effective.value).toBe('high')
-    expect(downgradeAutoQuality()).toBe(false)
+    expect(isLowGraphics()).toBe(false)
   })
 
-  it('adaptive downgrade only applies in auto mode and steps high → medium → low', () => {
-    const s = useQualityState()
-    setQualitySetting('auto')
-    initializeQuality('high')
-    expect(s.effective.value).toBe('high')
-    expect(downgradeAutoQuality()).toBe(true)
-    expect(s.effective.value).toBe('medium')
-    expect(downgradeAutoQuality()).toBe(true)
-    expect(s.effective.value).toBe('low')
-    expect(downgradeAutoQuality()).toBe(false)
+  it('Low builds lightweight diffuse room materials; High builds original PBR', () => {
+    setQualitySetting('low')
+    const lowRoom = createRoom()
+    const lowFloor = lowRoom.group.children.find(
+      (c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).rotation.x === -Math.PI / 2
+    ) as THREE.Mesh
+    expect(lowFloor.material instanceof THREE.MeshLambertMaterial).toBe(true)
 
-    // Auto re-selection restores the detected base.
-    setQualitySetting('auto')
-    expect(s.effective.value).toBe('high')
-
-    setQualitySetting('high')
-    expect(downgradeAutoQuality()).toBe(false)
-    expect(s.effective.value).toBe('high')
+    resetQualityState()
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+    const highRoom = createRoom()
+    const highFloor = highRoom.group.children.find(
+      (c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).rotation.x === -Math.PI / 2
+    ) as THREE.Mesh
+    expect(highFloor.material instanceof THREE.MeshStandardMaterial).toBe(true)
   })
 })
 
 describe('applyQualityPreset', () => {
-  it('applies bloom quality and shadow sizes, flagging shadow re-creation', () => {
+  it('applies bloom quality, flashlight far plane and both room-lamp shadow maps', () => {
     const flashShadow = {
       mapSize: new THREE.Vector2(1024, 1024),
       map: null,
-      needsUpdate: false
+      needsUpdate: false,
+      camera: { far: 40, updateProjectionMatrix: vi.fn() }
     }
-    const lampShadow = {
+    const makeLampShadow = () => ({
       mapSize: new THREE.Vector2(512, 512),
       map: null,
       needsUpdate: false
-    }
+    })
+    const lampShadow = makeLampShadow()
+    const openLampShadow = makeLampShadow()
     const bloomCalls: unknown[] = []
     const instance = {
       post: {
         setBloomQuality: (quality: unknown) => bloomCalls.push(quality)
       },
       flashlight: { light: { shadow: flashShadow } },
-      environment: { room: { roomLamp: { shadow: lampShadow } } }
+      environment: {
+        room: {
+          roomLamp: { shadow: lampShadow },
+          roomOpenLamp: { shadow: openLampShadow }
+        }
+      }
     } as unknown as ThreeSceneInstance
 
     applyQualityPreset(instance, 'low')
     expect(bloomCalls[0]).toEqual(QUALITY_PRESETS.low.bloom)
-    expect(flashShadow.mapSize.toArray()).toEqual([512, 512])
-    expect(flashShadow.needsUpdate).toBe(true)
-    expect(lampShadow.mapSize.toArray()).toEqual([256, 256])
-    expect(lampShadow.needsUpdate).toBe(true)
+    expect(flashShadow.camera.far).toBe(QUALITY_PRESETS.low.flashlightShadowFar)
+    expect(flashShadow.camera.updateProjectionMatrix).toHaveBeenCalled()
 
-    flashShadow.needsUpdate = false
     applyQualityPreset(instance, 'high')
+    expect(flashShadow.camera.far).toBe(QUALITY_PRESETS.high.flashlightShadowFar)
     expect(bloomCalls[1]).toEqual(QUALITY_PRESETS.high.bloom)
-    expect(flashShadow.mapSize.toArray()).toEqual([1024, 1024])
-    expect(flashShadow.needsUpdate).toBe(true)
     expect(lampShadow.mapSize.toArray()).toEqual([512, 512])
-    applyQualityPreset(instance, 'medium')
-    expect(flashShadow.mapSize.toArray()).toEqual([768, 768])
-    expect(lampShadow.mapSize.toArray()).toEqual([384, 384])
-    expect(flashShadow.needsUpdate).toBe(true)
-    applyQualityPreset(instance, 'high')
-    // Applying the same preset again is a no-op for the shadow buffers.
+    expect(openLampShadow.mapSize.toArray()).toEqual([512, 512])
+    // Applying High again to identical shadow sizes is a shadow-buffer no-op.
     flashShadow.needsUpdate = false
     lampShadow.needsUpdate = false
+    openLampShadow.needsUpdate = false
     applyQualityPreset(instance, 'high')
     expect(flashShadow.needsUpdate).toBe(false)
     expect(lampShadow.needsUpdate).toBe(false)
+    expect(openLampShadow.needsUpdate).toBe(false)
   })
 })

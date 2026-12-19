@@ -51,12 +51,15 @@ describe('laser beam + dot (world space)', () => {
       if ((child as THREE.Light).isLight) continue // lights stay in-graph, dark
       expect(child.visible).toBe(false)
     }
-    // The laser's red lights exist but emit nothing while unequipped.
+    // The laser's red lights exist but are culled while unequipped.
     const lights = rig.beamGroup.children.filter(
       (c) => (c as THREE.Light).isLight
     ) as THREE.PointLight[]
     expect(lights.length).toBe(2)
-    for (const l of lights) expect(l.intensity).toBe(0)
+    for (const l of lights) {
+      expect(l.intensity).toBe(0)
+      expect(l.visible).toBe(false)
+    }
     expect(rig.update(0.016, camera, [crate, wall])).toBeNull()
     rig.dispose()
   })
@@ -72,6 +75,9 @@ describe('laser beam + dot (world space)', () => {
     expect(beamOf(rig).visible).toBe(true)
     expect(glowOf(rig).visible).toBe(true)
     expect(spriteOf(rig).visible).toBe(true)
+    for (const child of rig.beamGroup.children) {
+      if ((child as THREE.Light).isLight) expect(child.visible).toBe(true)
+    }
     rig.dispose()
   })
 

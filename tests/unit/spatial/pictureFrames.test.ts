@@ -185,6 +185,7 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     expect(rig.fluorescent.tubeMaterial.emissiveIntensity).toBe(0)
     for (const light of rig.fluorescent.segmentLights) {
       expect(light.intensity).toBe(0)
+      expect(light.visible).toBe(false)
     }
   })
 
@@ -203,6 +204,7 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     // Segment point lights emit real light into the scene with calibrated gentle brightness
     for (const light of rig.fluorescent.segmentLights) {
       expect(light.intensity).toBeGreaterThan(1.0)
+      expect(light.visible).toBe(true)
     }
 
     const totalIntensity = rig.fluorescent.segmentLights.reduce((sum, l) => sum + l.intensity, 0)

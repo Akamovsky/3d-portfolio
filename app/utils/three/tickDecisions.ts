@@ -15,26 +15,6 @@ export function shouldPlaySwapClick(insideRoom: boolean, laserEquipped: boolean)
 }
 
 /**
- * Room-lamp cube-shadow re-bake: ONLY one exact bake on the frame a caster
- * (door leaf / lifting crate) finishes moving. A cube shadow is six depth
- * passes; re-baking while the door slides was the automatic-door FPS drop on
- * every device. One bake at open/closed/settled keeps light containment and
- * the open-door light spill correct without per-frame cost.
- */
-export function shadowRebakeNow(
-  doorSwinging: boolean,
-  cratesAnimating: boolean,
-  prevDoorSwinging: boolean,
-  prevCratesAnimating: boolean
-): boolean {
-  return (
-    !doorSwinging &&
-    !cratesAnimating &&
-    (prevDoorSwinging || prevCratesAnimating)
-  )
-}
-
-/**
  * Flashlight shadow-map re-bake this frame. The camera is the rig's parent,
  * so camera motion already covers a held sheet; the paper's own moved flag
  * (current + previous frame for the settle bake) covers the return flight,

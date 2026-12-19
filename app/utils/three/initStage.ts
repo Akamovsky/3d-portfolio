@@ -16,7 +16,6 @@ import { buildCollisionWorld } from '~/utils/three/collision'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { environmentConfig } from '~/config/three/environment.config'
 import {
-  detectQualityPreset,
   resolveQualityPixelRatio,
   type QualityPresetName
 } from '~/config/three/quality.config'
@@ -67,25 +66,9 @@ export async function initializeStage(
   const renderer = createRenderer(canvas)
   const post = createComposer(renderer, scene, camera)
 
-  // Detect a starting graphics tier from the actual GPU/device hints; the
-  // persisted Settings choice (manual preset or Auto) decides what renders.
-  let rendererName = ''
-  try {
-    const gl = renderer.getContext()
-    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
-    if (debugInfo) rendererName = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
-  } catch {
-    // Context info unavailable — heuristics below fall back to device class.
-  }
-  const nav = typeof navigator !== 'undefined' ? navigator : undefined
-  const detectedQuality = detectQualityPreset({
-    rendererName,
-    touchOnly: isTouchOnlyDevice(),
-    deviceMemory: (nav as (Navigator & { deviceMemory?: number }) | undefined)?.deviceMemory,
-    hardwareConcurrency: nav?.hardwareConcurrency,
-    devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio : 1
-  })
-  const effectiveQuality = initializeQuality(detectedQuality)
+  // Two persisted modes (Low optimized / High original); scene materials
+  // were already chosen from the same setting during construction.
+  const effectiveQuality = initializeQuality()
 
   await yieldFrame()
   if (isCancelled()) return null
@@ -167,58 +150,135 @@ export async function initializeStage(
   // programs + depth variants on the spot — a huge multi-hundred-ms stall on
   // every device right when the automatic door opened.
   for (const section of Object.values(environment.sections)) section.show()
-  try {
-    await Promise.race([
-      renderer.compileAsync(scene, camera),
-      new Promise<void>((resolve) => setTimeout(resolve, 4000))
-    ])
-  } catch {
-    renderer.compile(scene, camera)
-  }
 
-  function warmupRender(pose: () => void): void {
-    pose()
-    camera.updateMatrixWorld(true)
-    // Re-bake the flashlight depth map for this pose so its shadow-material
-    // programs (desk, door, crates, room shell) are compiled during loading.
-    flashlight.light.shadow.needsUpdate = true
-    post.render(0)
+  // Optional light groups are culled when dark (their intensity would be 0
+  // anyway) so the per-fragment light loop only runs for lights that are
+  // actually contributing. Toggling visibility changes NUM_POINT_LIGHTS, so
+  // precompile every light-count variant the gameplay path can reach while
+  // the loader is up — later switches reuse the cached programs with no
+  // compile stall.
+  const arrow1Lights = environment.neon.segmentLights
+  const galleryLights = [
+    ...environment.neon2.segmentLights,
+    ...environment.frames.fluorescent.segmentLights
+  ]
+  const roomLights = [environment.room.roomLamp]
+  const laserLights = laser.beamGroup.children.filter(
+    (c): c is THREE.PointLight => (c as THREE.Light).isLight
+  )
+  function setOptionalLights(
+    arrow1: boolean,
+    gallery: boolean,
+    room: boolean,
+    laserOn: boolean
+  ): void {
+    for (const l of arrow1Lights) l.visible = arrow1
+    for (const l of galleryLights) l.visible = gallery
+    for (const l of roomLights) l.visible = room
+    for (const l of laserLights) l.visible = laserOn
   }
+  const lightVariants: Array<[boolean, boolean, boolean, boolean]> = [
+    [false, false, false, false], // spawn: optional lights dark, laser away
+    [true, false, false, false], // arrow 1 active
+    [false, true, false, false], // gallery phase (arrow 2 + fluorescent)
+    [false, false, true, false], // paper skipped → lit room, flashlight in hand
+    [false, true, true, false], // normal door/room approach (gallery lights + lamp)
+    [false, true, true, true], // inside the room with the laser equipped
+    [false, false, true, true] // paper skipped → inside the room with the laser
+  ]
 
-  // (a) gameplay spawn — desk/paper/Draco model + corridor start
   const spawn = environmentConfig.spawn
-  warmupRender(() => {
-    camera.position.set(spawn.position.x, 1.65, spawn.position.z)
-    camera.rotation.order = 'YXZ'
-    camera.rotation.set(
-      (spawn.pitchDeg * Math.PI) / 180,
-      (spawn.yawDeg * Math.PI) / 180,
-      0
-    )
-  })
-
-  await yieldFrame()
-  if (isCancelled()) return null
-  setLoadingProgress(4, 88)
-
   const b = environment.room.bounds
   const roomMidX = (b.xWest + b.xEast) / 2
   const roomMidZ = (b.zMin + b.zMax) / 2
-  // (b) doorway approach — door leaf, jambs, casing, doorway wall, room reveal
-  warmupRender(() => {
-    camera.position.set(b.xEast + 2.2, 1.65, roomMidZ)
-    camera.lookAt(b.xEast - 1, 1.3, roomMidZ)
-  })
+  const layout = environment.windows.layout
+  const hallZ = layout.northWallFaceZ + environmentConfig.room.width / 2
+  const firstWindowX = layout.windowCentersX[0] ?? layout.zoneStartX
+  const lastWindowX =
+    layout.windowCentersX[layout.windowCentersX.length - 1] ?? layout.westEndX + 1
+  const poses: Array<() => void> = [
+    // (a) gameplay spawn — desk/paper/Draco model + corridor start
+    () => {
+      camera.position.set(spawn.position.x, 1.65, spawn.position.z)
+      camera.rotation.order = 'YXZ'
+      camera.rotation.set(
+        (spawn.pitchDeg * Math.PI) / 180,
+        (spawn.yawDeg * Math.PI) / 180,
+        0
+      )
+    },
+    // (b) doorway approach — door leaf, jambs, casing, doorway wall, room reveal
+    () => {
+      camera.position.set(b.xEast + 2.2, 1.65, roomMidZ)
+      camera.lookAt(b.xEast - 1, 1.3, roomMidZ)
+    },
+    // (c) inside the room — shell, crates, labels, social plaques, ceiling panel
+    () => {
+      camera.position.set(roomMidX + 2.6, 1.65, roomMidZ)
+      camera.lookAt(roomMidX - 1.5, 1.1, roomMidZ)
+    },
+    // (d) window gallery — frames, glass, title decals, cart/TV, string lights
+    () => {
+      camera.position.set(firstWindowX + 1.4, 1.65, hallZ)
+      camera.lookAt(lastWindowX, 1.45, hallZ)
+    }
+  ]
 
-  await yieldFrame()
-  if (isCancelled()) return null
-  setLoadingProgress(4, 94)
+  // Warm-up draws run at a tiny internal resolution (CSS size untouched):
+  // they exist only to create GPU programs/pipelines for every light variant
+  // and material, so rasterizing full-res frames behind the loader would just
+  // multiply load time. Sizes are restored before gameplay begins.
+  renderer.setPixelRatio(1)
+  renderer.setSize(64, 36, false)
+  post.setPixelRatio(1)
+  post.setSize(64, 36)
+  // Every light-count variant is compiled AND drawn through the real composer
+  // HDR target (so program keys use the working color space / NoToneMapping)
+  // for all four poses. This creates both shader programs and GPU pipeline
+  // objects on first use behind the loader — a later doorway light-config
+  // switch never pays a compile/pipeline hitch.
+  for (let vi = 0; vi < lightVariants.length; vi++) {
+    const [arrow1, gallery, room, laserOn] = lightVariants[vi]!
+    setOptionalLights(arrow1, gallery, room, laserOn)
+    // Populate the program cache for EVERY material (even off-camera ones)
+    // under this light variant, keyed against the composer HDR target state.
+    renderer.setRenderTarget(post.composer.renderTarget1)
+    renderer.compile(scene, camera)
+    renderer.setRenderTarget(null)
+    for (const pose of poses) {
+      pose()
+      camera.updateMatrixWorld(true)
+      // Flashlight depth programs/pipelines are light-count independent:
+      // bake them across the four views on the first variant only.
+      flashlight.light.shadow.needsUpdate = vi === 0
+      post.render(0)
+    }
+    await yieldFrame()
+    if (isCancelled()) return null
+  }
 
-  // (c) inside the room — shell, crates, labels, social plaques, ceiling panel
-  warmupRender(() => {
-    camera.position.set(roomMidX + 2.6, 1.65, roomMidZ)
-    camera.lookAt(roomMidX - 1.5, 1.1, roomMidZ)
-  })
+  // Pre-bake the room lamp's OPEN-door cube shadow map: temporarily place the
+  // sliding leaves open and render with roomOpenLamp active. The closed-door
+  // map was already baked by the lit-room variants above (leaves closed).
+  const openLamp = environment.room.roomOpenLamp
+  environment.hallDoor.setPreviewOpen(1)
+  setOptionalLights(false, false, false, false)
+  openLamp.intensity = 34
+  openLamp.visible = true
+  openLamp.shadow.needsUpdate = true
+  for (const pose of [poses[1]!, poses[2]!]) {
+    pose()
+    camera.updateMatrixWorld(true)
+    post.render(0)
+  }
+  openLamp.intensity = 0
+  openLamp.visible = false
+  environment.hallDoor.setPreviewOpen(0)
+  setOptionalLights(false, false, false, false)
+
+  // Restore the real canvas size / pixel ratio / camera aspect after the tiny
+  // warm-up draws.
+  applySceneSize(instance, container, effectiveQuality)
 
   setLoadingProgress(4, 100)
   return instance

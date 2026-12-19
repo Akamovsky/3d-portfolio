@@ -25,5 +25,12 @@ export function applyQualityPreset(
   const preset = QUALITY_PRESETS[presetName]
   instance.post.setBloomQuality(preset.bloom)
   resizeShadowMap(instance.flashlight.light.shadow, preset.flashlightShadowSize)
+  const flashCamera = instance.flashlight.light.shadow.camera
+  if (flashCamera.far !== preset.flashlightShadowFar) {
+    flashCamera.far = preset.flashlightShadowFar
+    flashCamera.updateProjectionMatrix()
+  }
   resizeShadowMap(instance.environment.room.roomLamp.shadow, preset.roomLampShadowSize)
+  const openLamp = instance.environment.room.roomOpenLamp
+  if (openLamp) resizeShadowMap(openLamp.shadow, preset.roomLampShadowSize)
 }

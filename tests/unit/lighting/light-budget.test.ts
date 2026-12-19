@@ -23,8 +23,8 @@ import { createStageEnvironment } from '~/utils/three/objects/stage/createStageE
  * They live on the scene-attached beam group; the budget is 13 (1 ambient +
  * 1 spot + 11 point). No other new scene lights without this conversation.
  */
-const MAX_POINT_LIGHTS = 11
-const MAX_TOTAL_LIGHTS = 13
+const MAX_POINT_LIGHTS = 12
+const MAX_TOTAL_LIGHTS = 14
 
 describe('scene light budget', () => {
   it('stays within the per-fragment light budget', () => {

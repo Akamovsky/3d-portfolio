@@ -15,8 +15,8 @@ import {
 import { useFlashlightState } from '~/stores/flashlightState'
 import { useNeonState } from '~/stores/neonState'
 import { playerConfig } from '~/config/three/player.config'
-import { AUTO_FPS_TARGET, type QualityPresetName } from '~/config/three/quality.config'
-import { downgradeAutoQuality, useQualityState } from '~/stores/qualityState'
+import type { QualityPresetName } from '~/config/three/quality.config'
+import { useQualityState } from '~/stores/qualityState'
 import { applyQualityPreset } from '~/utils/three/quality'
 
 export interface ThreeSceneInstance {
@@ -56,9 +56,6 @@ export function useThreeScene() {
   let fpsFrames = 0
   let fpsElapsed = 0
   let appliedQuality: QualityPresetName | null = null
-  let autoLowSamples = 0
-  let autoCooldownMs = 0
-  let autoWarmup = 0
   const driver = createTickDriver()
 
   function handleResize(): void {
@@ -74,52 +71,27 @@ export function useThreeScene() {
     const dt = lastTime === null ? 0.016 : Math.min(rawDt, 0.05)
     lastTime = time
     elapsed += dt
-    const gap = rawDt > 1
-    const activeDt = gap ? 0.5 : rawDt
-    autoWarmup += activeDt
-    autoCooldownMs = Math.max(0, autoCooldownMs - activeDt * 1000)
     frameCount++
 
     // Sample real frame rate twice a second. Uses the unclamped delta so a
     // genuine stall reports as a low number instead of being hidden by the
-    // 0.05s simulation clamp above. A backgrounded tab / breakpoint gap
-    // (rawDt > 1 s) is discarded instead of being read as a fake 0 FPS sample.
-    if (gap) {
+    // 0.05s simulation clamp above. Background-tab gaps are discarded instead
+    // of being read as a fake 0 FPS sample.
+    if (rawDt > 1) {
       fpsFrames = 0
       fpsElapsed = 0
-      autoLowSamples = 0
     } else {
       fpsFrames++
       fpsElapsed += rawDt
     }
-    if (!gap && fpsElapsed >= 0.5) {
+    if (fpsElapsed >= 0.5) {
       const fps = fpsFrames / fpsElapsed
       setFps(fps)
       fpsFrames = 0
       fpsElapsed = 0
-      // Opt-in Auto mode (High is the default): after a short warm-up, step
-      // the detail tier down when FPS stays under the 40+ target. Screen
-      // resolution / pixel ratio never changes, and manual choices are never
-      // touched. Hidden tabs are ignored.
-      const hidden = typeof document !== 'undefined' && document.hidden
-      if (qualityStore.setting.value !== 'auto') {
-        autoLowSamples = 0
-      } else if (!hidden && autoWarmup > 1.5 && autoCooldownMs <= 0) {
-        if (fps > 0 && fps < AUTO_FPS_TARGET) {
-          autoLowSamples++
-          const required = fps < 30 ? 1 : 2
-          if (autoLowSamples >= required) {
-            autoLowSamples = 0
-            downgradeAutoQuality()
-            autoCooldownMs = 1200
-          }
-        } else {
-          autoLowSamples = 0
-        }
-      }
     }
 
-    // Apply a newly selected/downgraded quality preset before this frame renders.
+    // Apply a newly selected quality preset before this frame renders.
     const effectiveQuality = qualityStore.effective.value
     if (effectiveQuality !== appliedQuality) {
       appliedQuality = effectiveQuality
@@ -149,9 +121,6 @@ export function useThreeScene() {
       if (!created || generation !== initGeneration) return
       instance.value = created
       appliedQuality = qualityStore.effective.value
-      autoLowSamples = 0
-      autoCooldownMs = 0
-      autoWarmup = 0
 
       resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(container)
@@ -227,9 +196,6 @@ export function useThreeScene() {
     }
     containerEl = null
     appliedQuality = null
-    autoLowSamples = 0
-    autoCooldownMs = 0
-    autoWarmup = 0
 
     if (instance.value) {
       if (typeof window !== 'undefined') {

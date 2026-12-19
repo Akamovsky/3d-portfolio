@@ -2,6 +2,9 @@ import * as THREE from 'three'
 
 /** Texture anisotropy: keeps label text sharp at grazing angles. */
 const TEX_ANISOTROPY = 8
+/** Shared wood grain stands up to grazing angles at half the anisotropy cost. */
+const WOOD_ANISOTROPY = 4
+const HIGH_WOOD_ANISOTROPY = 8
 
 /** Deterministic PRNG so the wood grain is identical on every load. */
 function mulberry32(seed: number): () => number {
@@ -20,10 +23,14 @@ function mulberry32(seed: number): () => number {
  * horizontal planks with grain, gaps and a few knots. Shared by all crates;
  * per-crate tone variation comes from the material color multiplier.
  */
-export function makeCrateWoodTexture(): THREE.CanvasTexture {
+export function makeCrateWoodTexture(low = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 512
+  const size = low ? 256 : 512
+  // Half-resolution procedural strokes are scaled to keep the exact same
+  // physical grain proportions as the full-resolution texture.
+  const k = low ? 0.5 : 1
+  canvas.width = size
+  canvas.height = size
   const ctx = canvas.getContext('2d')
   if (ctx) {
     const rand = mulberry32(7)
@@ -42,9 +49,9 @@ export function makeCrateWoodTexture(): THREE.CanvasTexture {
         ctx.strokeStyle = light
           ? `rgba(255, 232, 196, ${0.03 + rand() * 0.05})`
           : `rgba(18, 12, 7, ${0.05 + rand() * 0.1})`
-        ctx.lineWidth = 0.6 + rand() * 1.4
+        ctx.lineWidth = (0.6 + rand() * 1.4) * k
         ctx.beginPath()
-        for (let x = 0; x <= canvas.width; x += 16) {
+        for (let x = 0; x <= canvas.width; x += 16 * k) {
           const y = gy + Math.sin(x * 0.02 + phase) * amp
           if (x === 0) ctx.moveTo(x, y)
           else ctx.lineTo(x, y)
@@ -54,32 +61,32 @@ export function makeCrateWoodTexture(): THREE.CanvasTexture {
       // Plank gap + a faint bevel highlight under it.
       if (p > 0) {
         ctx.fillStyle = 'rgba(10, 7, 4, 0.85)'
-        ctx.fillRect(0, y0 - 1, canvas.width, 3)
+        ctx.fillRect(0, y0 - 1 * k, canvas.width, 3 * k)
         ctx.fillStyle = 'rgba(255, 230, 190, 0.07)'
-        ctx.fillRect(0, y0 + 2, canvas.width, 1)
+        ctx.fillRect(0, y0 + 2 * k, canvas.width, 1 * k)
       }
     }
     // A few knots: dark core + concentric rings.
     for (let k = 0; k < 3; k++) {
-      const kx = 40 + rand() * (canvas.width - 80)
-      const ky = 30 + rand() * (canvas.height - 60)
-      const r = 5 + rand() * 7
+      const kx = 40 * k + rand() * (canvas.width - 80 * k)
+      const ky = 30 * k + rand() * (canvas.height - 60 * k)
+      const r = (5 + rand() * 7) * k
       ctx.fillStyle = 'rgba(22, 15, 9, 0.8)'
       ctx.beginPath()
       ctx.ellipse(kx, ky, r, r * 0.7, rand(), 0, Math.PI * 2)
       ctx.fill()
       for (let ring = 1; ring <= 2; ring++) {
         ctx.strokeStyle = `rgba(30, 21, 12, ${0.35 / ring})`
-        ctx.lineWidth = 1.2
+        ctx.lineWidth = 1.2 * k
         ctx.beginPath()
-        ctx.ellipse(kx, ky, r + ring * 4, (r + ring * 4) * 0.7, 0, 0, Math.PI * 2)
+        ctx.ellipse(kx, ky, r + ring * 4 * k, (r + ring * 4 * k) * 0.7, 0, 0, Math.PI * 2)
         ctx.stroke()
       }
     }
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = TEX_ANISOTROPY
+  tex.anisotropy = low ? WOOD_ANISOTROPY : HIGH_WOOD_ANISOTROPY
   return tex
 }
 

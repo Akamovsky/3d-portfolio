@@ -3,6 +3,7 @@ import type { WindowLayout } from '~/utils/three/layout/windowLayout'
 import type { CollisionBox } from '~/utils/three/collision'
 import { DOOR_BAND_THICKNESS, DOOR_HEIGHT, DOOR_WIDTH } from '~/utils/three/layout/windowLayout'
 import { getCachedTexture, bakeUVs } from './textures'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 /**
  * Wallpapered corridor shell: wallDefs (main corridor, hall2 window-zone
@@ -31,7 +32,7 @@ export function createRoomWalls(params: {
   roomZMin: number
   roomZMax: number
 }): {
-  wallMaterial: THREE.MeshStandardMaterial
+  wallMaterial: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
   wallTilesY: number
   tileHeight: number
   collisionBoxes: CollisionBox[]
@@ -63,12 +64,14 @@ export function createRoomWalls(params: {
   const tileHeight = cfg.height / wallTilesY // ~1.0667m per tile
 
   const wallTexture = getCachedTexture('/textures/wall.jpeg')
-  const wallMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    map: wallTexture,
-    roughness: 0.98,
-    metalness: 0.0
-  })
+  const wallMaterial = isLowGraphics()
+    ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: wallTexture })
+    : new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: wallTexture,
+        roughness: 0.98,
+        metalness: 0.0
+      })
 
   const wallDefs: Array<{
     w: number

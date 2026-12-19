@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 import { skillsConfig, type SkillItem } from '~~/content/skills'
 import { createTechPosterTexture } from '../../textures/createTechPosterTexture'
 import { createFluorescentFixture, type FluorescentRig } from './createFluorescentFixture'
@@ -71,17 +72,29 @@ export function createPictureFrames(items: SkillItem[] = skillsConfig): PictureF
   const glassGeometry = new THREE.PlaneGeometry(posterWidth, posterHeight)
 
   // Shared frame materials
-  const frameBackplateMaterial = new THREE.MeshStandardMaterial({
-    color: 0x161719,
-    roughness: 0.5,
-    metalness: 0.7
-  })
+  const low = isLowGraphics()
+  const frameBackplateMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x161719 })
+    : new THREE.MeshStandardMaterial({
+        color: 0x161719,
+        roughness: 0.5,
+        metalness: 0.7
+      })
 
-  const frameMetalBorderMaterial = new THREE.MeshStandardMaterial({
-    color: 0x121315,
-    roughness: 0.35,
-    metalness: 0.85
-  })
+  // Low: matte-dark bronze frame trim via Phong (same small specular glint
+  // as the metallic PBR at a fraction of the per-fragment cost). High keeps
+  // the original full PBR metal.
+  const frameMetalBorderMaterial = low
+    ? new THREE.MeshPhongMaterial({
+        color: 0x121315,
+        specular: 0x34363a,
+        shininess: 46
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x121315,
+        roughness: 0.35,
+        metalness: 0.85
+      })
 
   // Anti-glare glass pane:
   // Purely diffuse MeshLambertMaterial with zero Cook-Torrance specular lobe

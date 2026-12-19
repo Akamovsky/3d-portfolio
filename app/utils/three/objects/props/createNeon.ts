@@ -3,9 +3,13 @@ import { environmentConfig } from '~/config/three/environment.config'
 import type { NeonConfig } from '~/config/three/types'
 import { setNeonState } from '~/stores/neonState'
 import { playNeonFlicker } from '~/utils/audio/sfx'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface NeonRig {
   group: THREE.Group
+  /** Segment point lights (visible only while the arrow is lit; the loading
+   *  warm-up precompiles every light-count shader variant). */
+  segmentLights: THREE.PointLight[]
   update: (state: 'off' | 'activating' | 'on', time: number, dt: number) => void
   dispose: () => void
 }
@@ -107,10 +111,12 @@ export function createNeon(options?: NeonOptions): NeonRig {
 
   const tubeGeometry = new THREE.TubeGeometry(path, 160, TUBE_RADIUS, 10, true)
 
-  const neonMaterial = new THREE.MeshStandardMaterial({
-    color: cfg.offColor,
-    roughness: 0.35
-  })
+  const neonMaterial = isLowGraphics()
+    ? new THREE.MeshLambertMaterial({ color: cfg.offColor })
+    : new THREE.MeshStandardMaterial({
+        color: cfg.offColor,
+        roughness: 0.35
+      })
 
   const tube = new THREE.Mesh(tubeGeometry, neonMaterial)
   tube.castShadow = false
@@ -134,6 +140,10 @@ export function createNeon(options?: NeonOptions): NeonRig {
   for (const { u, v } of segmentUs) {
     const light = new THREE.PointLight(cfg.glowColor, 0, SEGMENT_RANGE, 2)
     light.position.set(-SEGMENT_WALL_OFFSET, v, u * corridorDirZ)
+    // Hidden while dark: a visible light with intensity 0 still costs a full
+    // per-fragment light evaluation. Visible only while lit (variants are
+    // precompiled during the loading warm-up, so activation never stalls).
+    light.visible = false
     segmentLights.push(light)
     group.add(light)
   }
@@ -157,7 +167,12 @@ export function createNeon(options?: NeonOptions): NeonRig {
   let lastBurstSound = 0
   let lastState: 'off' | 'activating' | 'on' | null = null
 
+  function setLightsVisible(visible: boolean): void {
+    for (const light of segmentLights) light.visible = visible
+  }
+
   function update(state: 'off' | 'activating' | 'on', time: number, dt: number) {
+    setLightsVisible(state !== 'off')
     if (state === 'off') {
       if (lastState !== 'off') {
         neonMaterial.color.setHex(cfg.offColor)
@@ -220,5 +235,5 @@ export function createNeon(options?: NeonOptions): NeonRig {
     for (const light of segmentLights) light.dispose()
   }
 
-  return { group, update, dispose }
+  return { group, segmentLights, update, dispose }
 }

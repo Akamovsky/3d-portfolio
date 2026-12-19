@@ -186,25 +186,26 @@ describe('sensor sliding door (opens into the bright room)', () => {
       expect(world.y).toBeLessThan(DOOR_HEIGHT + 0.16)
     }
 
-    // Glass is real smoked glass: dark glossy tinted (transparent, clearcoat,
-    // reflection env), no pattern map, no flat opaque black slab.
+    // Glass is real smoked glass: dark glossy tinted (transparent + env
+    // reflection), no pattern map, no flat opaque black slab. Standard PBR
+    // with a glossy env reflection replaces the pricier clearcoat physical
+    // material while preserving the same smoked-glass read.
     const { north } = panels(rig)
     const glass = north.getObjectByName('panel-glass') as THREE.Mesh
-    const mat = glass.material as THREE.MeshPhysicalMaterial
+    const mat = glass.material as THREE.MeshStandardMaterial
     expect(mat.transparent).toBe(true)
     expect(mat.opacity).toBeGreaterThan(0.7)
     expect(mat.opacity).toBeLessThan(0.95)
     expect(mat.map).toBeNull()
     expect(mat.roughness).toBeLessThan(0.15)
-    expect(mat.clearcoat).toBeGreaterThan(0.6)
     expect(mat.envMap).not.toBeNull()
     // Opaque smoked backing behind the glass: the unloaded neighbouring
     // section must never show through, while the backing itself stays glossy.
     const backing = north.getObjectByName('panel-glass-backing') as THREE.Mesh
     expect(backing).toBeDefined()
-    const backingMat = backing.material as THREE.MeshPhysicalMaterial
+    const backingMat = backing.material as THREE.MeshStandardMaterial
     expect(backingMat.transparent).toBe(false)
-    expect(backingMat.clearcoat).toBeGreaterThan(0.6)
+    expect(backingMat.roughness).toBeLessThan(0.15)
     expect(backingMat.envMap).not.toBeNull()
     rig.dispose()
   })
@@ -233,28 +234,53 @@ describe('bright room beyond the far doorway', () => {
     const layout = computeWindowLayout(windowItems, windowsLayoutConfig)
     const room = createRoom()
     const lamps = room.group.children.filter((c) => (c as THREE.PointLight).isPointLight) as THREE.PointLight[]
-    expect(lamps).toHaveLength(1)
-    const lamp = lamps[0]
+    // Two shadow-state lamps (closed-door map + open-door map), only one
+    // visible at a time so the per-fragment light count never changes.
+    expect(lamps).toHaveLength(2)
+    const lamp = room.roomLamp
+    const openLamp = room.roomOpenLamp
+    expect(lamp).not.toBe(openLamp)
     // Vintage incandescent tone (matches the flashlight/fixture family).
     expect(lamp.color.getHex()).toBe(0xffc98a)
-    // The shadow map is the light containment — without it the lamp bleeds
-    // through every wall edge into the hallway.
+    // The shadow maps are the light containment — without them the lamp
+    // bleeds through every wall edge into the hallway.
     expect(lamp.castShadow).toBe(true)
+    expect(openLamp.castShadow).toBe(true)
 
     // Outside the room with the door SEALED: lamp off.
     const outsideX = layout.westEndX + 1
     for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, true)
     expect(lamp.intensity).toBe(0)
+    // Dark lamp is culled from the fragment light/shadow loop entirely.
+    expect(lamp.visible).toBe(false)
 
     // Door open (or mid-slide) with the player still outside: the lamp fades
     // up IN SYNC with the slide — the room reads as lit through the doorway.
     for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, false)
     // Lit vs off is the contract (flicker makes the exact level random).
     expect(lamp.intensity).toBeGreaterThan(10)
+    expect(lamp.visible).toBe(true)
+    expect(openLamp.visible).toBe(false)
+
+    // While opening (doorOpening=true) the pre-baked OPEN-shadow lamp takes
+    // the single light slot so warm light spills through the doorway.
+    for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, false, true)
+    expect(openLamp.intensity).toBeGreaterThan(10)
+    expect(openLamp.visible).toBe(true)
+    expect(lamp.intensity).toBe(0)
+    expect(lamp.visible).toBe(false)
+
+    // Switch back to the closed-shadow lamp for the closing/sealed phase.
+    for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, false)
+    expect(lamp.intensity).toBeGreaterThan(10)
+    expect(lamp.visible).toBe(true)
+    expect(openLamp.visible).toBe(false)
 
     // The shutter seals with the player outside: fades back down behind it.
     for (let i = 0; i < 240; i++) room.update(outsideX, i * 0.016, true)
     expect(lamp.intensity).toBe(0)
+    // Dark lamp is culled from the fragment light/shadow loop entirely.
+    expect(lamp.visible).toBe(false)
 
     // Player entered (0.4m+ inside): lamp floods the room regardless of door.
     const insideX = layout.westEndX - 0.6
@@ -275,7 +301,8 @@ describe('bright room beyond the far doorway', () => {
     const roomWall = shell.children.find(
       (c) =>
         (c as THREE.Mesh).isMesh &&
-        (c as THREE.Mesh).material instanceof THREE.MeshStandardMaterial &&
+        ((c as THREE.Mesh).material instanceof THREE.MeshStandardMaterial ||
+          (c as THREE.Mesh).material instanceof THREE.MeshLambertMaterial) &&
         ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).map !== null &&
         (c as THREE.Mesh).position.x < -22 &&
         (c as THREE.Mesh).position.y > 1.5

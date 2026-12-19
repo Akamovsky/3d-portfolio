@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { WindowItem } from '~~/content/windows'
 import type { WindowLayout } from '~/utils/three/layout/windowLayout'
 import { BULB_Z_OFF, GLOW_LIGHT_COLOR } from './constants'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface WindowInstance {
   item: WindowItem
@@ -12,7 +13,7 @@ export interface WindowInstance {
   glassMesh: THREE.Mesh
   titlePlate: THREE.Mesh
   /** Recessed string-light bulbs along the window's inner reveal. */
-  bulbMaterial: THREE.MeshStandardMaterial
+  bulbMaterial: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
   /**
    * Soft point light living inside the window opening.
    *
@@ -90,11 +91,14 @@ export function createWindowFrames(params: {
   const wireGeometry = new THREE.TubeGeometry(revealPath, 128, WIRE_TUBE_RADIUS, 5, true)
   const bulbGeometry = new THREE.SphereGeometry(BULB_RADIUS, 10, 8)
 
-  const wireMaterial = new THREE.MeshStandardMaterial({
-    color: 0x101114,
-    roughness: 0.7,
-    metalness: 0.2
-  })
+  const low = isLowGraphics()
+  const wireMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x101114 })
+    : new THREE.MeshStandardMaterial({
+        color: 0x101114,
+        roughness: 0.7,
+        metalness: 0.2
+      })
 
   disposables.push(
     frameHorizGeometry,
@@ -178,12 +182,18 @@ export function createWindowFrames(params: {
     wireMesh.receiveShadow = false
     frameGroup.add(wireMesh)
 
-    const bulbMaterial = new THREE.MeshStandardMaterial({
-      color: 0x1a1b1e,
-      emissive: GLOW_LIGHT_COLOR,
-      emissiveIntensity: 0,
-      roughness: 0.4
-    })
+    const bulbMaterial = low
+      ? new THREE.MeshLambertMaterial({
+          color: 0x1a1b1e,
+          emissive: GLOW_LIGHT_COLOR,
+          emissiveIntensity: 0
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0x1a1b1e,
+          emissive: GLOW_LIGHT_COLOR,
+          emissiveIntensity: 0,
+          roughness: 0.4
+        })
     disposables.push(bulbMaterial)
 
     const bulbPoints = revealPath.getSpacedPoints(

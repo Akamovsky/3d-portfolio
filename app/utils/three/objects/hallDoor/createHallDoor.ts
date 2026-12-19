@@ -22,6 +22,8 @@ export interface HallDoorRig {
   readonly openTarget: boolean
   /** True when the closed panels fully block the doorway. */
   readonly sealed: boolean
+  /** Warm-up helper: places the leaves at an open amount without state/audio. */
+  setPreviewOpen: (amount: number) => void
   dispose: () => void
 }
 
@@ -115,9 +117,16 @@ export function createHallDoor(): HallDoorRig {
     kit.mats.ledMat.emissiveIntensity = openTargetState ? 0.9 : 0.45
   }
 
+  function setPreviewOpen(amount: number): void {
+    const t = Math.min(1, Math.max(0, amount))
+    northPanel.group.position.z = northPanel.closedZ - travel * t
+    southPanel.group.position.z = southPanel.closedZ + travel * t
+  }
+
   return {
     group,
     update,
+    setPreviewOpen,
     get swingAnimating(): boolean {
       return open01 > 0.001 && open01 < 0.999
     },

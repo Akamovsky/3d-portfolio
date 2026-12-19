@@ -11,25 +11,28 @@ import {
 import { setQualitySetting, useQualityState } from '~/stores/qualityState'
 
 /**
- * Settings popup (top-right gear disc, left of help): graphics quality
- * (Auto adapts to the device + FPS; Low/Medium/High are manual overrides)
- * and the sound toggle moved here from Help. Choice persists per device.
+ * Settings popup (top-right gear disc, left of help): two graphics quality
+ * modes — Low (optimized materials/textures/shadow updates, still crisp
+ * native resolution) and High (original full PBR fidelity) — plus the sound
+ * toggle moved here from Help. The choice persists per device; changing
+ * quality reloads the scene so materials are rebuilt for the selected tier.
  */
 const { touchOnly } = useTouchMode()
 const { setting, effective } = useQualityState()
 const open = ref(false)
 const muted = ref(false)
 
-const description = computed(() => {
-  if (setting.value === 'auto') {
-    const current = QUALITY_PRESETS[effective.value].label
-    return `Auto — currently ${current}. Targets 40+ FPS by stepping detail down only if needed.`
-  }
-  return QUALITY_PRESETS[setting.value].description
-})
+const description = computed(() => QUALITY_PRESETS[effective.value].description)
 
 function optionLabel(option: QualitySetting): string {
-  return option === 'auto' ? 'Auto' : QUALITY_PRESETS[option].label
+  return QUALITY_PRESETS[option].label
+}
+
+function onSelectQuality(option: QualitySetting): void {
+  if (!setQualitySetting(option)) return
+  if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+    window.location.reload()
+  }
 }
 
 onMounted(() => {
@@ -93,7 +96,7 @@ function onToggleSound(): void {
           role="radio"
           :aria-checked="setting === option"
           :data-testid="`quality-${option}`"
-          @click="setQualitySetting(option)"
+          @click="onSelectQuality(option)"
         >
           {{ optionLabel(option) }}
         </button>
@@ -211,7 +214,7 @@ function onToggleSound(): void {
 
 .quality-options {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
