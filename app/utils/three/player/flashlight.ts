@@ -11,6 +11,8 @@ export interface FlashlightRig {
   lightGroup: THREE.Group
   light: THREE.SpotLight
   lensMaterial: THREE.MeshStandardMaterial
+  /** Resolves when the GLB model (or the test proxy) is loaded. */
+  ready: Promise<void>
   update: (state: 'off' | 'on', time: number, dt: number) => void
   setBrightness: (multiplier: number) => void
   /**
@@ -53,6 +55,16 @@ export function createFlashlight(): FlashlightRig {
 
   const geometries: THREE.BufferGeometry[] = []
   const materials: THREE.MeshStandardMaterial[] = []
+  let resolveReady: () => void = () => {}
+  let readyDone = false
+  const ready = new Promise<void>((resolve) => {
+    resolveReady = resolve
+  })
+  const markReady = (): void => {
+    if (readyDone) return
+    readyDone = true
+    resolveReady()
+  }
 
   // -------------------------------------------------------------------------
   // Device model. In test environments (Vitest/Node, no DOM) a synchronous
@@ -74,6 +86,7 @@ export function createFlashlight(): FlashlightRig {
     proxy.castShadow = false
     proxy.receiveShadow = false
     group.add(proxy)
+    markReady()
   } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const loader = new GLTFLoader()
     loader.setDRACOLoader(getDracoLoader())
@@ -111,13 +124,16 @@ export function createFlashlight(): FlashlightRig {
         })
 
         group.add(oriented)
+        markReady()
       },
       undefined,
       (err) => {
         console.warn('Failed to load flashlight.glb:', err)
+        markReady()
       }
     )
   }
+  if (typeof window === 'undefined' || typeof document === 'undefined') markReady()
 
   // Glowing lens at the muzzle: the emissive surface picked up by bloom.
   // Kept as a rig-owned disc (the GLB has no separate lens part) so the
@@ -279,6 +295,7 @@ export function createFlashlight(): FlashlightRig {
     lightGroup,
     light,
     lensMaterial,
+    ready,
     update,
     setBrightness,
     setHolstered,

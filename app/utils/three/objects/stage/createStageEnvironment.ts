@@ -3,6 +3,7 @@ import { environmentConfig } from '~/config/three/environment.config'
 import { setArrow1On, setArrow2On } from '~/stores/neonState'
 import { createRoom } from '../room/createRoom'
 import { clearTextureCache } from '../room/createRoom'
+import { waitForCachedTextures } from '../room/textures'
 import { createDesk } from '../props/createDesk'
 import { createPaper, type PaperObject } from '../props/createPaper'
 import { createNeon, type NeonRig } from '../props/createNeon'
@@ -35,6 +36,12 @@ export interface StageEnvironment {
   roomBoxes: RoomBoxesRig
   socialSigns: SocialSignsRig
   sections: StageSections
+  /**
+   * Resolves when the desk GLB, About portrait images and cached room
+   * textures have all loaded (or fallen back) — the initial loading screen
+   * waits on this so models/textures never pop in late.
+   */
+  ready: Promise<void>
   /**
    * Streaming driver — hides sections the player cannot see and re-shows
    * those they are about to see (visibility-only), mutating collisionBoxes in
@@ -179,6 +186,8 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
   // - hall1Vista + hall2: only inside the sealed room (door shut) — through
   //   the open doorway both are in the player's view.
   // - room: only out in the gallery with the door shut.
+  const ready = Promise.all([desk.ready, paper.ready]).then(() => waitForCachedTextures())
+
   const { updateSections } = createSectionStreaming({
     sections,
     sectionBoxes,
@@ -203,6 +212,7 @@ export function createStageEnvironment(camera: THREE.Camera): StageEnvironment {
     roomBoxes,
     socialSigns,
     sections,
+    ready,
     updateSections,
     dispose() {
       desk.dispose()

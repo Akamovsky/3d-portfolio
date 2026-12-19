@@ -43,13 +43,14 @@ export const QUALITY_PRESETS: Record<QualityPresetName, QualityPreset> = {
   },
   high: {
     label: 'High',
-    description: 'Original — full PBR materials, full-resolution textures and every-frame shadows.',
-    maxPixelRatio: { desktop: 2, touch: 2 },
-    bloom: { enabled: true, maxWidth: 640, maxHeight: 360 },
-    flashlightShadowSize: 1024,
+    description: 'Maximum — full PBR materials, full textures, full-res bloom, up to 3x DPR and sharp 2048/1024 shadows.',
+    maxPixelRatio: { desktop: 3, touch: 3 },
+    // Uncapped physical-resolution bloom (Low keeps the optimized 640x360 cap).
+    bloom: { enabled: true, maxWidth: 8192, maxHeight: 8192 },
+    flashlightShadowSize: 2048,
     flashlightShadowIntervalMs: 0,
     flashlightShadowFar: 40,
-    roomLampShadowSize: 512
+    roomLampShadowSize: 1024
   }
 }
 

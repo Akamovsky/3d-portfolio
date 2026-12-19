@@ -48,12 +48,12 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound effects** (the sound toggle moved here from Help). There are two modes; the choice persists per device (`portfolio:quality:v3`) and changing it reloads the scene so materials are rebuilt for the selected fidelity tier:
 
-- **High (default)** — the original full-fidelity renderer: PBR/Physical materials, full-resolution decorative textures, every-frame flashlight shadows and full shadow range, at crisp native resolution (pixel ratio up to 2×), bloom on.
-- **Low** — the optimized pipeline: matte surfaces use lighter diffuse materials (Lambert/Phong), wood/contact-shadow decorative textures are half-resolution with scale-corrected strokes (text labels, posters, TV, paper stay full-res), flashlight shadows update on a throttle with a tighter far plane, and dark/inactive lights are culled from the fragment loop. Native 2× crispness, bloom, the full light layout and in-world text readability are unchanged.
-- Both modes share the non-visual performance work: streamed sections stay visibility-resident (no doorway re-upload stalls), all light-count shader variants are compiled **and drawn** behind the loading screen (tiny internal resolution) so light-state switches never compile or create GPU pipelines mid-game, and the archive-room ceiling lamp keeps two pre-baked cube shadow maps (door closed and door open) that swap silently at the automatic door — no runtime 6-face cube-shadow re-bake.
-- Flashlight shadow passes are skipped whenever the beam is off, zone-locked in the gallery or holstered for the laser; inactive neon/fluorescent/room/laser lights are hidden until lit (still full 13-light layout when active).
+- **High (default)** — maximum fidelity, matching/exceeding the pre-tiering original: original PBR/Physical materials, full-resolution decorative textures, up to **3× native DPR**, **full-resolution bloom**, every-frame flashlight shadows with **2048²** shadow map (far 40) and **1024²** room-lamp cube shadows, and 16× anisotropy on in-world text/wood/wall textures.
+- **Low** — the optimized pipeline (unchanged from the approved experiment): diffuse Lambert/Phong surfaces, half-resolution wood/contact-shadow textures with scale-corrected strokes (text labels/posters/TV/paper stay full-res), 2× DPR cap, 640×360 bloom, 1024² flashlight shadows refreshed at 28 ms with far 22, 512² room cube shadows. Looks crisp and runs much lighter.
+- Both modes share the non-visual performance work: streamed sections stay visibility-resident, all light-count shader variants are compiled **and drawn** behind the loading screen (tiny internal resolution), inactive lights are culled and the room lamp keeps two pre-baked cube shadow maps (closed/open door) swapped without any runtime 6-face cube-shadow bake.
+- **Initial loading screen also waits for every async asset**: the desk, flashlight and laser-pointer GLB models, the About portrait pair, and the cached wall/floor/ceiling textures all resolve before the loader finishes, so models never pop in late after the scene appears.
 
-## Experience flow## Experience flow## Experience flow
+## Experience flow## Experience flow## Experience flow## Experience flow
 
 1. Spawn behind the desk; pick up the paper (`E` / `ACT`) to read the About sheet, then put it back to unlock arrow 1. The gallery overhead light and second arrow follow once you reach the bend.
 2. Main corridor: neon arrows and the tech-stack **skills wall** at the far end. If you reach the skills wall before ever picking up the paper, a **PAPER FIRST** hint reminds you to pick it up on the desk.
@@ -133,7 +133,7 @@ npm run content:check    # content validator convenience wrapper
 npm run build
 ```
 
-The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, two quality tiers (Low optimized / High original) + persisted setting, dual pre-baked room-lamp shadow maps, flashlight constant light-count and shadow gating, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
+The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, two quality tiers (Low optimized / High maximum fidelity) + persisted setting, async asset readiness (models/textures/portraits), dual pre-baked room-lamp shadow maps, flashlight constant light-count and shadow gating, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
 
 ## Credits & licenses
 

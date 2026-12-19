@@ -32,6 +32,12 @@ afterEach(() => {
 })
 
 describe('dynamic section streaming', () => {
+  it('resolves its async asset readiness promise (models, portraits, textures)', async () => {
+    const env = createStageEnvironment(new THREE.PerspectiveCamera())
+    await expect(env.ready).resolves.toBeUndefined()
+    env.dispose()
+  })
+
   it('starts with every section shown', () => {
     const env = createStageEnvironment(new THREE.PerspectiveCamera())
     for (const key of Object.keys(env.sections) as (keyof typeof env.sections)[]) {

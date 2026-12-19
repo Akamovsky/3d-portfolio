@@ -13,6 +13,7 @@ export const LOADING_STAGES = [
   'Creating the scene',
   'Building corridor & room',
   'Assembling player & devices',
+  'Loading models & textures',
   'Wiring world targets',
   'Warming up shaders'
 ] as const

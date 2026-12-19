@@ -71,12 +71,18 @@ Recommended spot checks:
 7. **Settings & graphics quality**: gear disc opens the Settings panel with
    only **Low / High** + Sound On/Off (`portfolio:quality:v3`, default High).
    Clicking the other mode persists it and reloads the scene so materials are
-   rebuilt (Low: Lambert/Phong surfaces + half-res wood/contact textures;
-   High: original PBR/Physical + full textures). Both keep native DPR up to
-   2× (e.g. DPR 2 desktop at 1280×720 CSS renders 2560×1440 in both) — fonts
-   and text stay crisp in every mode. Help lists the gear but no longer has
-   its own sound toggle.
-8. **Door / room frame rate**: approaching the automatic door swaps the room
+   rebuilt. High: original PBR/Physical materials + full textures, DPR up to
+   3× (DPR 3 mobile → 960×540 canvas for 320×180 CSS), uncapped bloom,
+   2048²/1024² shadows, anisotropy 16. Low: Lambert/Phong + half-res
+   wood/contact textures, DPR cap 2× (640×360 at the same viewport),
+   640×360 bloom, 1024²/512² shadows. Fonts/text stay crisp in both. Help
+   lists the gear but no longer has its own sound toggle.
+8. **Asset loading**: the 6-stage initial loader includes `Loading models &
+   textures` and waits for the desk/flashlight/laser GLBs, About portrait pair
+   and cached wall/floor/ceiling textures before finishing; delaying `/models/*`
+   requests keeps the loader up and the scene appears complete on the first
+   ready frame (no late model pop-in).
+9. **Door / room frame rate**: approaching the automatic door swaps the room
    lamp's pre-baked closed/open cube shadow map (two PointLights, one visible;
    no runtime 6-face cube-shadow re-bake). All light-count shader variants are
    compiled and drawn during the loading warm-up (program count stays constant
@@ -84,7 +90,7 @@ Recommended spot checks:
    shadow passes are skipped while the beam is off/zone-locked/holstered.
    Approaching the door should show no shader-compile or shadow-bake frame
    cliff; no console errors entering/leaving the room.
-9. **Content validation**: `npm run content:check` passes on the shipped dataset
+10. **Content validation**: `npm run content:check` passes on the shipped dataset
    with no errors/warnings; short custom copy produces warnings only, not
    errors.
 

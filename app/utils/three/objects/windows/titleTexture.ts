@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 
 const TITLE_TEX_ANISOTROPY = 8
 
@@ -48,6 +49,6 @@ export function createTitleTexture(title: string, accentColor: string | undefine
   tex.colorSpace = THREE.SRGBColorSpace
   // Anisotropic filtering keeps the oblique view from collapsing into a
   // mip-blurred smear at corridor side angles.
-  tex.anisotropy = TITLE_TEX_ANISOTROPY
+  tex.anisotropy = graphicsAnisotropy(TITLE_TEX_ANISOTROPY, 16)
   return tex
 }

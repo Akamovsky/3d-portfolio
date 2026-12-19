@@ -10,6 +10,8 @@ export interface DeskBuild {
   collisionBoxes: CollisionBox[]
   /** True once the GLB has been added (or the fallback proxy is in place). */
   readonly loaded: boolean
+  /** Resolves when the GLB model (or its fallback) is in the scene graph. */
+  ready: Promise<void>
   /** Cancels the in-flight load so a late callback can't touch a dead scene. */
   dispose: () => void
 }
@@ -45,6 +47,16 @@ export function createDesk(): DeskBuild {
   // (leak + "context lost" errors).
   let disposed = false
   let loaded = false
+  let resolveReady: () => void = () => {}
+  let readyDone = false
+  const ready = new Promise<void>((resolve) => {
+    resolveReady = resolve
+  })
+  const markReady = (): void => {
+    if (readyDone) return
+    readyDone = true
+    resolveReady()
+  }
 
   // 2. In browser environments, load the Sketchfab GLB table model
   if (typeof window !== 'undefined' && typeof document !== 'undefined' && !isTest) {
@@ -100,6 +112,7 @@ export function createDesk(): DeskBuild {
 
         group.add(model)
         model.updateMatrixWorld(true)
+        markReady()
       },
       undefined,
       (err) => {
@@ -121,8 +134,13 @@ export function createDesk(): DeskBuild {
         fallback.castShadow = true
         fallback.receiveShadow = true
         group.add(fallback)
+        markReady()
       }
     )
+  }
+  if (!(typeof window !== 'undefined' && typeof document !== 'undefined') || isTest) {
+    // Test/SSR synchronous proxy path — nothing async to wait for.
+    markReady()
   }
 
   const collisionBoxes: CollisionBox[] = [
@@ -137,6 +155,7 @@ export function createDesk(): DeskBuild {
   return {
     group,
     collisionBoxes,
+    ready,
     get loaded() {
       return loaded
     },

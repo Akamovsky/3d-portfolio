@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 import type { SkillItem } from '~~/content/skills'
 import { drawSkillLogo } from './skillLogos'
 
@@ -123,6 +124,6 @@ export function createTechPosterTexture(item: SkillItem): THREE.CanvasTexture | 
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = graphicsAnisotropy(4, 16)
   return texture
 }

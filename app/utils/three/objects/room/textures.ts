@@ -1,20 +1,48 @@
 import * as THREE from 'three'
+import { graphicsAnisotropy } from '~/utils/three/materialQuality'
+import { isTestEnv } from '~/utils/three/math'
 
 // Global texture cache — one GPU upload per source image, ever.
 const textureLoader = new THREE.TextureLoader()
 const textureCache = new Map<string, THREE.Texture>()
+const pendingTextures = new Set<Promise<void>>()
 
 export function getCachedTexture(path: string): THREE.Texture | null {
   if (typeof document === 'undefined') return null
   let texture = textureCache.get(path)
   if (!texture) {
-    texture = textureLoader.load(path)
+    if (isTestEnv) {
+      // jsdom never fires Image onload/onerror for TextureLoader; don't leave
+      // an unresolved readiness promise in unit tests.
+      texture = textureLoader.load(path)
+    } else {
+      let settle: () => void = () => {}
+      const pending = new Promise<void>((resolve) => {
+        settle = () => {
+          pendingTextures.delete(pending)
+          resolve()
+        }
+      })
+      pendingTextures.add(pending)
+      texture = textureLoader.load(
+        path,
+        () => settle(),
+        undefined,
+        () => settle()
+      )
+    }
     texture.colorSpace = THREE.SRGBColorSpace
     texture.wrapS = THREE.RepeatWrapping
     texture.wrapT = THREE.RepeatWrapping
+    texture.anisotropy = graphicsAnisotropy(1)
     textureCache.set(path, texture)
   }
   return texture
+}
+
+/** Resolves once every cached wall/floor/ceiling image requested so far settled. */
+export function waitForCachedTextures(): Promise<void> {
+  return Promise.all([...pendingTextures]).then(() => undefined)
 }
 
 /**

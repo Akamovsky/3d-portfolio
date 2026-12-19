@@ -11,3 +11,8 @@ import { useQualityState } from '~/stores/qualityState'
 export function isLowGraphics(): boolean {
   return useQualityState().setting.value === 'low'
 }
+
+/** High tier uses maximum detail filtering; Low keeps the optimized value. */
+export function graphicsAnisotropy(lowValue: number, highValue = 16): number {
+  return isLowGraphics() ? lowValue : highValue
+}

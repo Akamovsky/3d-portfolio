@@ -29,6 +29,8 @@ export interface LaserPointerRig {
   ) => LaserAimResult | null
   readonly equipped: boolean
   readonly equipped01: number
+  /** Resolves when the GLB model (or the test proxy) is loaded. */
+  ready: Promise<void>
   dispose: () => void
 }
 
@@ -134,7 +136,7 @@ export function createLaserPointer(): LaserPointerRig {
   // Device model: the user-supplied GLB (see laserModel.ts), loaded
   // asynchronously and oriented so the measured barrel follows the beam.
   // -------------------------------------------------------------------------
-  setupLaserDeviceModel({ group, tipAnchor, bodyMaterial, geometries })
+  const ready = setupLaserDeviceModel({ group, tipAnchor, bodyMaterial, geometries })
 
   // -------------------------------------------------------------------------
   // Beam + dot: WORLD-space objects in their own scene-attached group. They
@@ -364,6 +366,7 @@ export function createLaserPointer(): LaserPointerRig {
     unmount,
     setEquipped,
     update,
+    ready,
     get equipped() {
       return equipped
     },

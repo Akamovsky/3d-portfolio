@@ -1,10 +1,11 @@
 import * as THREE from 'three'
+import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 
 /** Texture anisotropy: keeps label text sharp at grazing angles. */
 const TEX_ANISOTROPY = 8
 /** Shared wood grain stands up to grazing angles at half the anisotropy cost. */
 const WOOD_ANISOTROPY = 4
-const HIGH_WOOD_ANISOTROPY = 8
+const HIGH_WOOD_ANISOTROPY = 16
 
 /** Deterministic PRNG so the wood grain is identical on every load. */
 function mulberry32(seed: number): () => number {
@@ -118,7 +119,7 @@ export function makeCrateLabelTexture(title: string): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = TEX_ANISOTROPY
+  tex.anisotropy = graphicsAnisotropy(TEX_ANISOTROPY, 16)
   return tex
 }
 

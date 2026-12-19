@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { enabledSocialLinks, type SocialLinkItem } from '~~/content/social'
-import { isLowGraphics } from '~/utils/three/materialQuality'
+import { isLowGraphics, graphicsAnisotropy } from '~/utils/three/materialQuality'
 import type { RoomBoxBounds } from './createRoomBoxes'
 
 interface SocialSign {
@@ -73,7 +73,7 @@ function makeBoardTexture(low = false): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = low ? 4 : TEX_ANISOTROPY
+  tex.anisotropy = low ? 4 : graphicsAnisotropy(8, 16)
   return tex
 }
 
@@ -102,7 +102,7 @@ function makeContactShadowTexture(low = false): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = low ? SOFT_TEX_ANISOTROPY : TEX_ANISOTROPY
+  tex.anisotropy = low ? SOFT_TEX_ANISOTROPY : graphicsAnisotropy(8, 16)
   return tex
 }
 
@@ -132,7 +132,7 @@ function makePlaqueTexture(label: string): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = TEX_ANISOTROPY
+  tex.anisotropy = graphicsAnisotropy(TEX_ANISOTROPY, 16)
   return tex
 }
 

@@ -30,7 +30,7 @@ app/
     useActLabel.ts           touch ACT label derived from stores (matches HUD hints)
     useTouchMode.ts          coarse-pointer / portrait detection
   config/three/              ENGINE config only: scene, camera, renderer, lighting, player,
-                             two quality presets (low optimized / high original), ...
+                             two quality presets (low optimized / high maximum), ...
   stores/                    reactive state: interaction, flashlight, device, neon, boxReader,
                              socialLinkState, tvState, rendererState, qualityState
   utils/
@@ -91,10 +91,11 @@ docs/                        architecture + verification workflow
    preset (rare; Settings persists + reloads for material fidelity), call
    `createTickDriver().tick(ctx, dt, elapsed)`, reset composer info and render
    via `post.render(dt)` — the linear composer chain with bloom/OutputPass.
-   **Default High**: original full PBR/Physical fidelity. **Low** (manual)
-   uses lighter diffuse materials, half-resolution wood/contact textures and
-   throttled flashlight shadows. Both keep native DPR up to 2× so in-world
-   text/fonts stay crisp; switching quality persists and reloads the scene.
+   **Default High**: maximum fidelity (original PBR/Physical materials, full
+   textures, up to 3× DPR, uncapped bloom, 2048²/1024² shadows, 16×
+   anisotropy). **Low** (manual): lighter diffuse materials, half-resolution
+   wood/contact textures, 2× DPR cap, 640×360 bloom, throttled/far-22
+   flashlight shadows. Switching quality persists and reloads the scene.
    Dark/inactive neon, fluorescent, room-lamp and laser lights are culled
    from the fragment loop; the flashlight shadow pass is skipped while the
    beam is off/zone-locked/holstered.

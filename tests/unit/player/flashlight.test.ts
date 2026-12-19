@@ -30,6 +30,12 @@ describe('flashlight (emissive lens + bloom + physical beam)', () => {
     expect(Math.abs(light.position.z)).toBeLessThan(0.2)
   })
 
+  it('exposes a ready promise for the async GLB model load', async () => {
+    const rigReady = createFlashlight()
+    await expect(rigReady.ready).resolves.toBeUndefined()
+    rigReady.dispose()
+  })
+
   it('uses physical linear lighting (decay 2, candela-scale intensity)', () => {
     expect(light.decay).toBe(2)
     expect(light.distance).toBeCloseTo(flashlightConfig.distance)

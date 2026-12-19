@@ -31,17 +31,12 @@ export function setupLaserDeviceModel(options: {
   tipAnchor: THREE.Object3D
   bodyMaterial: THREE.Material
   geometries: THREE.BufferGeometry[]
-}): void {
+}): Promise<void> {
   const { group, tipAnchor, bodyMaterial, geometries } = options
   const isTest = isTestEnv
 
-  if (isTest) {
-    const bodyGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.15, 12).rotateX(Math.PI / 2)
-    geometries.push(bodyGeo)
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMaterial)
-    bodyMesh.castShadow = false
-    group.add(bodyMesh)
-  } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (!isTest && typeof window !== 'undefined' && typeof document !== 'undefined') {
+    return new Promise<void>((resolve) => {
     const loader = new GLTFLoader()
     // MeshoptDecoder is exported as a ready-made singleton (not a class).
     loader.setMeshoptDecoder(MeshoptDecoder)
@@ -95,11 +90,22 @@ export function setupLaserDeviceModel(options: {
             mat.envMapIntensity = 0
           }
         })
+        resolve()
       },
       undefined,
       (err) => {
         console.warn('Failed to load laser_pointer.glb:', err)
+        resolve()
       }
     )
+    })
   }
+  if (isTest) {
+    const bodyGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.15, 12).rotateX(Math.PI / 2)
+    geometries.push(bodyGeo)
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMaterial)
+    bodyMesh.castShadow = false
+    group.add(bodyMesh)
+  }
+  return Promise.resolve()
 }

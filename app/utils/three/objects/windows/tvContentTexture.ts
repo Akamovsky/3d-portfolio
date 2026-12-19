@@ -1,3 +1,4 @@
+import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 import * as THREE from 'three'
 import type { WindowContent } from '~~/content/windows'
 
@@ -190,6 +191,7 @@ export function createTvContentScreen(content: WindowContent, index: number): Tv
   drawContent(ctx, content, index, 0)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = graphicsAnisotropy(1, 16)
   return {
     texture,
     totalLines: () => wrappedContentLines(ctx, content).length,

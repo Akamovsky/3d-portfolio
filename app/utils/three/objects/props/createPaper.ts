@@ -25,6 +25,8 @@ export interface PaperObject {
   /** Current About portrait mood (normal / creepy) for diagnostics. */
   photoMood: () => 'normal' | 'creepy'
   inspectionLight: InspectionLight
+  /** Resolves when the portrait textures are ready (or fallback). */
+  ready: Promise<void>
   dispose: () => void
 }
 
@@ -138,6 +140,7 @@ export function createPaper(root: THREE.Object3D, camera: THREE.Camera): PaperOb
     update,
     photoMood: () => texture?.getMood() ?? 'normal',
     inspectionLight,
+    ready: texture?.ready ?? Promise.resolve(),
     dispose
   }
 }

@@ -42,36 +42,46 @@ import { applyQualityPreset } from '~/utils/three/quality'
 import { createRoom } from '~/utils/three/objects/room/createRoom'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
-describe('two graphics quality modes (Low optimized / High original)', () => {
+describe('two graphics quality modes (Low optimized / High maximum fidelity)', () => {
   it('exposes exactly Low and High, defaulting to High', () => {
     expect(DEFAULT_QUALITY_SETTING).toBe('high')
     expect(QUALITY_SETTINGS).toEqual(['low', 'high'])
     expect(Object.keys(QUALITY_PRESETS).sort()).toEqual(['high', 'low'])
-    // Both modes keep crisp native 2× pixel ratio and bloom on.
-    for (const preset of Object.values(QUALITY_PRESETS)) {
-      expect(preset.maxPixelRatio.desktop).toBe(2)
-      expect(preset.maxPixelRatio.touch).toBe(2)
-      expect(preset.bloom.enabled).toBe(true)
-      expect(preset.roomLampShadowSize).toBe(512)
-      expect(preset.flashlightShadowSize).toBe(1024)
-    }
-    // Low lightens flashlight shadow updates/range; High keeps every-frame full range.
+    // Low keeps the optimized 2x / 640x360 bloom / 1024-512 shadow profile.
+    expect(QUALITY_PRESETS.low.maxPixelRatio).toEqual({ desktop: 2, touch: 2 })
+    expect(QUALITY_PRESETS.low.bloom).toEqual({ enabled: true, maxWidth: 640, maxHeight: 360 })
+    expect(QUALITY_PRESETS.low.flashlightShadowSize).toBe(1024)
+    expect(QUALITY_PRESETS.low.roomLampShadowSize).toBe(512)
+    // High is strictly the full-fidelity mode: up to 3x DPR, uncapped bloom,
+    // 2048 flashlight shadows, 1024 room cube shadows and every-frame updates.
+    expect(QUALITY_PRESETS.high.maxPixelRatio).toEqual({ desktop: 3, touch: 3 })
+    expect(QUALITY_PRESETS.high.bloom.enabled).toBe(true)
+    expect(QUALITY_PRESETS.high.bloom.maxWidth).toBeGreaterThan(
+      QUALITY_PRESETS.low.bloom.maxWidth
+    )
+    expect(QUALITY_PRESETS.high.flashlightShadowSize).toBe(2048)
+    expect(QUALITY_PRESETS.high.roomLampShadowSize).toBe(1024)
+    expect(QUALITY_PRESETS.high.flashlightShadowIntervalMs).toBe(0)
+    expect(QUALITY_PRESETS.high.flashlightShadowFar).toBe(40)
+    // Low lightens flashlight shadow updates/range.
     expect(QUALITY_PRESETS.low.flashlightShadowIntervalMs).toBeGreaterThan(0)
     expect(QUALITY_PRESETS.low.flashlightShadowFar).toBeLessThan(
       QUALITY_PRESETS.high.flashlightShadowFar
     )
-    expect(QUALITY_PRESETS.high.flashlightShadowIntervalMs).toBe(0)
   })
 
-  it('resolves pixel ratios identically across modes (clamped 0.5..2)', () => {
+  it('resolves pixel ratios against each mode cap (Low 2x, High 3x)', () => {
     for (const preset of ['low', 'high'] as const) {
-      expect(resolveQualityPixelRatio(3, false, preset)).toBe(2)
-      expect(resolveQualityPixelRatio(3, true, preset)).toBe(2)
       expect(resolveQualityPixelRatio(1.5, true, preset)).toBe(1.5)
       expect(resolveQualityPixelRatio(0.3, false, preset)).toBe(0.5)
       expect(resolveQualityPixelRatio(1, false, preset)).toBe(1)
       expect(resolveQualityPixelRatio(Number.NaN, false, preset)).toBe(1)
     }
+    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(2)
+    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(2)
+    expect(resolveQualityPixelRatio(3, false, 'high')).toBe(3)
+    expect(resolveQualityPixelRatio(3, true, 'high')).toBe(3)
+    expect(resolveQualityPixelRatio(2, false, 'high')).toBe(2)
   })
 
   it('validates stored settings (old Auto/Medium values are rejected)', () => {
@@ -145,7 +155,7 @@ describe('applyQualityPreset', () => {
       mapSize: new THREE.Vector2(1024, 1024),
       map: null,
       needsUpdate: false,
-      camera: { far: 40, updateProjectionMatrix: vi.fn() }
+      camera: { far: 30, updateProjectionMatrix: vi.fn() }
     }
     const makeLampShadow = () => ({
       mapSize: new THREE.Vector2(512, 512),
@@ -168,21 +178,28 @@ describe('applyQualityPreset', () => {
       }
     } as unknown as ThreeSceneInstance
 
-    applyQualityPreset(instance, 'low')
-    expect(bloomCalls[0]).toEqual(QUALITY_PRESETS.low.bloom)
-    expect(flashShadow.camera.far).toBe(QUALITY_PRESETS.low.flashlightShadowFar)
-    expect(flashShadow.camera.updateProjectionMatrix).toHaveBeenCalled()
-
     applyQualityPreset(instance, 'high')
+    expect(bloomCalls[0]).toEqual(QUALITY_PRESETS.high.bloom)
     expect(flashShadow.camera.far).toBe(QUALITY_PRESETS.high.flashlightShadowFar)
-    expect(bloomCalls[1]).toEqual(QUALITY_PRESETS.high.bloom)
+    expect(flashShadow.camera.updateProjectionMatrix).toHaveBeenCalled()
+    expect(flashShadow.mapSize.toArray()).toEqual([2048, 2048])
+    expect(lampShadow.mapSize.toArray()).toEqual([1024, 1024])
+    expect(openLampShadow.mapSize.toArray()).toEqual([1024, 1024])
+    expect(flashShadow.needsUpdate).toBe(true)
+    expect(lampShadow.needsUpdate).toBe(true)
+    expect(openLampShadow.needsUpdate).toBe(true)
+
+    applyQualityPreset(instance, 'low')
+    expect(bloomCalls[1]).toEqual(QUALITY_PRESETS.low.bloom)
+    expect(flashShadow.camera.far).toBe(QUALITY_PRESETS.low.flashlightShadowFar)
+    expect(flashShadow.mapSize.toArray()).toEqual([1024, 1024])
     expect(lampShadow.mapSize.toArray()).toEqual([512, 512])
     expect(openLampShadow.mapSize.toArray()).toEqual([512, 512])
-    // Applying High again to identical shadow sizes is a shadow-buffer no-op.
+    // Applying Low again to identical shadow sizes is a shadow-buffer no-op.
     flashShadow.needsUpdate = false
     lampShadow.needsUpdate = false
     openLampShadow.needsUpdate = false
-    applyQualityPreset(instance, 'high')
+    applyQualityPreset(instance, 'low')
     expect(flashShadow.needsUpdate).toBe(false)
     expect(lampShadow.needsUpdate).toBe(false)
     expect(openLampShadow.needsUpdate).toBe(false)

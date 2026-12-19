@@ -43,6 +43,12 @@ describe('laser beam + dot (world space)', () => {
     for (let i = 0; i < frames; i++) rig.update(0.016, camera, targets)
   }
 
+  it('exposes a ready promise for the async GLB model load', async () => {
+    const rigReady = createLaserPointer()
+    await expect(rigReady.ready).resolves.toBeUndefined()
+    rigReady.dispose()
+  })
+
   it('beam and dot are fully hidden while unequipped', () => {
     const { rig, camera, crate, wall } = makeScene()
     rig.setEquipped(false)

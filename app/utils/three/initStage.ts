@@ -72,7 +72,7 @@ export async function initializeStage(
 
   await yieldFrame()
   if (isCancelled()) return null
-  setLoadingProgress(1, 20)
+  setLoadingProgress(1, 15)
 
   const environment = createStageEnvironment(camera)
   scene.add(environment.root)
@@ -82,7 +82,7 @@ export async function initializeStage(
 
   await yieldFrame()
   if (isCancelled()) return null
-  setLoadingProgress(2, 40)
+  setLoadingProgress(2, 32)
 
   const player = createPlayer(camera, buildCollisionWorld(environment.collisionBoxes))
   scene.add(camera)
@@ -105,9 +105,16 @@ export async function initializeStage(
     flashlightConfig.handOffset.z + 0.04
   )
 
-  await yieldFrame()
+  // Keep the full-page loader up until every async asset is really in the
+  // scene graph / decoded: the desk GLB, flashlight + laser pointer models,
+  // About portrait images and the wall/floor/ceiling textures. Previously
+  // initializeStage raced ahead and models popped in a few frames late.
+  setLoadingProgress(3, 48)
+  await environment.ready
+  await flashlight.ready
+  await laser.ready
   if (isCancelled()) return null
-  setLoadingProgress(3, 60)
+  setLoadingProgress(4, 62)
 
   // Laser raycast targets: EVERY solid stage mesh — crates, plaques, both
   // corridor shells, the bright room, windows/TV cart and the door — so the
@@ -140,7 +147,7 @@ export async function initializeStage(
 
   await yieldFrame()
   if (isCancelled()) return null
-  setLoadingProgress(4, 80)
+  setLoadingProgress(5, 78)
 
   // Warm-up (hidden behind the loading overlay): precompile every material
   // program against the FINAL light set (including the always-present
@@ -280,6 +287,6 @@ export async function initializeStage(
   // warm-up draws.
   applySceneSize(instance, container, effectiveQuality)
 
-  setLoadingProgress(4, 100)
+  setLoadingProgress(5, 100)
   return instance
 }

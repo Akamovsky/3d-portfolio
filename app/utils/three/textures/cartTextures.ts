@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 
 /** Subtle horizontal walnut grain, tinted by the material color. */
 export function makeCartWoodTexture(): THREE.CanvasTexture | null {
@@ -38,7 +39,7 @@ export function makeCartWoodTexture(): THREE.CanvasTexture | null {
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.anisotropy = 4
+  tex.anisotropy = graphicsAnisotropy(4, 16)
   return tex
 }
 
@@ -70,6 +71,7 @@ export function makeCartBadgeTexture(text: string): THREE.CanvasTexture | null {
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = graphicsAnisotropy(1, 16)
   return tex
 }
 
