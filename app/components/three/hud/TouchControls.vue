@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTouchMode } from '~/composables/useTouchMode'
 import { setMoveAxes } from '~/utils/input/moveInput'
 import { useActLabel } from '~/composables/useActLabel'
+import { useI18n } from '~/composables/useI18n'
 import { useFullscreen } from '~/composables/useFullscreen'
 import TouchJoystick from '~/components/three/hud/touch/TouchJoystick.vue'
 import TouchLookSurface from '~/components/three/hud/touch/TouchLookSurface.vue'
@@ -26,7 +27,8 @@ const emit = defineEmits<{
 
 const { touchOnly, portrait } = useTouchMode()
 const actionLabel = useActLabel()
-const actionActive = computed(() => actionLabel.value !== 'ACT')
+const { t } = useI18n()
+const actionActive = computed(() => actionLabel.value !== t('actions.ACT'))
 
 const sprintOn = ref(false)
 const joystickRef = ref<InstanceType<typeof TouchJoystick> | null>(null)
@@ -52,10 +54,51 @@ function onAction(): void {
   emit('action')
 }
 
-// Rotating back to landscape offers fullscreen automatically (needs a recent
-// tap's transient activation on most browsers, so it may silently no-op —
-// the fullscreen disc remains the reliable path).
-const { enterFullscreen } = useFullscreen()
+// Auto-fullscreen on phone rotation:
+// 1. Entering landscape tries fullscreen immediately and locks landscape
+//    while fullscreen.
+// 2. Most mobile browsers only grant Fullscreen from a user gesture, so any
+//    first tap/touch/key while in landscape also requests fullscreen (the
+//    pointerdown capture listener runs before buttons/joystick handlers).
+const { isFullscreen, enterFullscreen } = useFullscreen()
+let retryPending = false
+
+function lockLandscape(): void {
+  try {
+    const orientation = window.screen?.orientation as
+      | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
+      | undefined
+    void orientation?.lock?.('landscape').catch(() => {})
+  } catch {
+    // Orientation lock unsupported — fullscreen still applies.
+  }
+}
+
+function requestAutoFullscreen(): void {
+  if (!touchOnly.value || portrait.value) return
+  if (typeof document !== 'undefined' && document.fullscreenElement) {
+    lockLandscape()
+    retryPending = false
+    return
+  }
+  retryPending = true
+  void enterFullscreen().then(() => {
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      retryPending = false
+      if (!portrait.value) lockLandscape()
+    }
+  })
+}
+
+function onGesture(): void {
+  if (!touchOnly.value || portrait.value) return
+  if (typeof document !== 'undefined' && document.fullscreenElement) {
+    retryPending = false
+    return
+  }
+  // Keep trying on gestures until the browser grants fullscreen.
+  requestAutoFullscreen()
+}
 
 watch(portrait, (isPortrait) => {
   if (isPortrait) {
@@ -65,12 +108,28 @@ watch(portrait, (isPortrait) => {
     lastAxisY = 0
     sprintOn.value = false
   } else if (touchOnly.value) {
-    void enterFullscreen()
+    requestAutoFullscreen()
   }
+})
+
+onMounted(() => {
+  if (touchOnly.value && !portrait.value) requestAutoFullscreen()
+  window.addEventListener('pointerdown', onGesture, { capture: true })
+  window.addEventListener('pointerup', onGesture, { capture: true })
+  window.addEventListener('touchstart', onGesture, { capture: true, passive: true })
+  window.addEventListener('touchend', onGesture, { capture: true, passive: true })
+  window.addEventListener('click', onGesture, { capture: true })
+  window.addEventListener('keydown', onGesture, { capture: true })
 })
 
 onBeforeUnmount(() => {
   setMoveAxes(0, 0, false)
+  window.removeEventListener('pointerdown', onGesture, { capture: true })
+  window.removeEventListener('pointerup', onGesture, { capture: true })
+  window.removeEventListener('touchstart', onGesture, { capture: true })
+  window.removeEventListener('touchend', onGesture, { capture: true })
+  window.removeEventListener('click', onGesture, { capture: true })
+  window.removeEventListener('keydown', onGesture, { capture: true })
 })
 </script>
 

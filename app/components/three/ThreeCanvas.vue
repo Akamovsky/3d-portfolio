@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useThreeScene } from '~/composables/useThreeScene'
 import { usePlayerControls } from '~/composables/usePlayerControls'
 import { initAudio } from '~/utils/audio/sfx'
+import { useOnboardingState } from '~/stores/onboardingState'
 import InteractionPrompt from '~/components/three/hud/hints/InteractionPrompt.vue'
 import PaperFirstHint from '~/components/three/hud/hints/PaperFirstHint.vue'
 import SceneStatus from '~/components/three/overlays/SceneStatus.vue'
@@ -19,13 +20,27 @@ const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const { instance, init, dispose } = useThreeScene()
 const controls = usePlayerControls(containerRef, instance)
+const { visible: onboardingVisible } = useOnboardingState()
+
+// First-visit onboarding panel comes BEFORE the heavy 3D bootstrap so the
+// language picker and guide are instant and never frozen by shader warm-up.
+let mounted = false
+let sceneStarted = false
+
+function maybeStartScene(): void {
+  if (sceneStarted || !mounted || onboardingVisible.value) return
+  if (!containerRef.value || !canvasRef.value) return
+  sceneStarted = true
+  init(containerRef.value, canvasRef.value)
+}
 
 onMounted(() => {
+  mounted = true
   initAudio()
-  if (containerRef.value && canvasRef.value) {
-    init(containerRef.value, canvasRef.value)
-  }
+  maybeStartScene()
 })
+
+watch(onboardingVisible, () => maybeStartScene())
 
 onBeforeUnmount(dispose)
 </script>
