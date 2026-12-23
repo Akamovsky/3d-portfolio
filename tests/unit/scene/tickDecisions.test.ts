@@ -5,6 +5,7 @@ import {
   shouldActivateGallery,
   shouldPlaySwapClick,
   shouldShowPaperFirstHint,
+  resolveZoneHint,
   SKILL_WALL_HINT_Z,
   SKILL_WALL_HINT_MIN_X
 } from '~/utils/three/tickDecisions'
@@ -62,5 +63,56 @@ describe('tick decisions', () => {
     // Stepping into the window-gallery branch (x < -1.9) hides it.
     expect(shouldShowPaperFirstHint(SKILL_WALL_HINT_MIN_X, -8.5, false)).toBe(true)
     expect(shouldShowPaperFirstHint(SKILL_WALL_HINT_MIN_X - 0.2, -8.5, false)).toBe(false)
+  })
+})
+
+describe('nearby-item zone label', () => {
+  const base = {
+    paperX: 0,
+    paperZ: 6.58,
+    roomXWest: -29.022,
+    roomXEast: -22.022,
+    windowZoneStartX: -9.756,
+    windowZoneEndX: -18.556
+  }
+
+  it('shows the desk/About label near the paper on the desk', () => {
+    expect(resolveZoneHint({ ...base, playerX: 0, playerZ: 8.2 })).toBe('about')
+    expect(resolveZoneHint({ ...base, playerX: 1.4, playerZ: 6.6 })).toBe('about')
+    expect(resolveZoneHint({ ...base, playerX: 0, playerZ: 3.0 })).toBeNull()
+  })
+
+  it('shows the skills label from farther down the main corridor', () => {
+    expect(resolveZoneHint({ ...base, playerX: 0.2, playerZ: -4.1 })).toBe('skills')
+    expect(resolveZoneHint({ ...base, playerX: 0.2, playerZ: -5.6 })).toBe('skills')
+    expect(resolveZoneHint({ ...base, playerX: 0.2, playerZ: -8.5 })).toBe('skills')
+    // Stepping into hall 2 clears the skills label.
+    expect(resolveZoneHint({ ...base, playerX: -2.2, playerZ: -7.0 })).toBeNull()
+  })
+
+  it('shows the work-experience label from well before the window gallery', () => {
+    expect(resolveZoneHint({ ...base, playerX: -7.5, playerZ: -7.3 })).toBe('career')
+    expect(resolveZoneHint({ ...base, playerX: -9.2, playerZ: -7.3 })).toBe('career')
+    expect(resolveZoneHint({ ...base, playerX: -17.456, playerZ: -7.3 })).toBe('career')
+    expect(resolveZoneHint({ ...base, playerX: -20.5, playerZ: -7.3 })).toBe('career')
+    // Before the window zone starts: no label yet.
+    expect(resolveZoneHint({ ...base, playerX: -7.0, playerZ: -7.3 })).toBeNull()
+  })
+
+  it('shows the projects label from the doorway approach through the archive room', () => {
+    expect(resolveZoneHint({ ...base, playerX: -20.9, playerZ: -7.3 })).toBe('projects')
+    expect(resolveZoneHint({ ...base, playerX: -22.5, playerZ: -7.3 })).toBe('projects')
+    expect(resolveZoneHint({ ...base, playerX: -25.0, playerZ: -7.3 })).toBe('projects')
+    expect(resolveZoneHint({ ...base, playerX: -28.0, playerZ: -7.3 })).toBe('projects')
+  })
+
+  it('keeps the correct label while interacting even from outside the proximity zone', () => {
+    // e.g. a crate aimed at with the laser while the player is still near the door
+    expect(resolveZoneHint({ ...base, playerX: -10, playerZ: -7.3 }, 'projects')).toBe(
+      'projects'
+    )
+    // Paper picked up or a window TV active wins over position too.
+    expect(resolveZoneHint({ ...base, playerX: 0, playerZ: 8.2 }, 'career')).toBe('career')
+    expect(resolveZoneHint({ ...base, playerX: -17, playerZ: -7.3 }, 'about')).toBe('about')
   })
 })

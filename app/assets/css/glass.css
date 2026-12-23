@@ -134,3 +134,37 @@ html[lang='fa'] .rotate-overlay p {
   line-height: 1.85 !important;
   font-size: 1.02rem !important;
 }
+
+/* Nearby-item zone label (ZoneHint): keep Persian copy roomy and readable. */
+html[lang='fa'] .zone-hint {
+  line-height: 1.7 !important;
+  max-width: min(34rem, calc(100vw - 18rem));
+}
+html[lang='fa'] .zone-title {
+  font-size: 0.98rem !important;
+  line-height: 1.55 !important;
+}
+html[lang='fa'] .zone-kicker {
+  font-size: 0.72rem !important;
+}
+html[lang='fa'] .zone-desc {
+  font-size: 0.83rem !important;
+  line-height: 1.75 !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[lang='fa'] .zone-hint {
+    max-width: min(25rem, calc(50vw - 6rem));
+  }
+}
+@media (pointer: coarse) and (max-height: 430px) {
+  html[lang='fa'] .zone-hint {
+    max-width: calc(100vw - 13.5rem);
+  }
+  html[lang='fa'] .zone-title {
+    font-size: 0.82rem !important;
+  }
+  html[lang='fa'] .zone-desc {
+    font-size: 0.7rem !important;
+    line-height: 1.5 !important;
+  }
+}

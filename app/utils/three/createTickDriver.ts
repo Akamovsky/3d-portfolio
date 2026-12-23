@@ -5,7 +5,8 @@ import {
   isInWindowZone,
   shouldActivateGallery,
   shouldPlaySwapClick,
-  shouldShowPaperFirstHint
+  shouldShowPaperFirstHint,
+  resolveZoneHint
 } from '~/utils/three/tickDecisions'
 import {
   setWindowZoneLock,
@@ -18,10 +19,11 @@ import {
   setPaperFirstHint
 } from '~/stores/interactionState'
 import { setLaserEquipped } from '~/stores/deviceState'
-import { setActiveWindow } from '~/stores/tvState'
+import { setActiveWindow, useTvState } from '~/stores/tvState'
+import { setZoneHint, type ZoneHintId } from '~/stores/zoneHintState'
 import { useNeonState, activateGalleryPhase } from '~/stores/neonState'
-import { setBoxHovered } from '~/stores/boxReader'
-import { setSocialLinkHovered } from '~/stores/socialLinkState'
+import { setBoxHovered, useBoxReader } from '~/stores/boxReader'
+import { setSocialLinkHovered, useSocialLinkState } from '~/stores/socialLinkState'
 import { playFlashlightClick } from '~/utils/audio/sfx'
 import { moveCommand } from '~/utils/input/moveInput'
 import { environmentConfig } from '~/config/three/environment.config'
@@ -46,8 +48,15 @@ export function createTickDriver(): TickDriver {
   const flashlightStore = useFlashlightState()
   const neonStore = useNeonState()
   const qualityStore = useQualityState()
+  const tvState = useTvState()
+  const boxReader = useBoxReader()
+  const socialState = useSocialLinkState()
 
   let lastBrightness = -1
+  let zoneProbeX = Number.NaN
+  let zoneProbeZ = Number.NaN
+  let zoneInteraction: ZoneHintId | null = null
+  let zoneResult: ZoneHintId | null = null
   const shadowCamPos = new THREE.Vector3()
   const shadowCamQuat = new THREE.Quaternion()
   let shadowCamInit = false
@@ -197,6 +206,46 @@ export function createTickDriver(): TickDriver {
     // Same for the wall plaques above the crates (glow only, no lift/shadow).
     ctx.environment.socialSigns.setHovered(aim?.socialIndex ?? null)
     ctx.environment.socialSigns.update(dt)
+    // Nearby-item label: interaction state wins over position so items aimable
+    // from afar (e.g. a crate with the laser from the doorway) still explain
+    // themselves; otherwise expand the proximity zones generously.
+    const interactionZone: ZoneHintId | null =
+      paperStore.paper.value === 'held' || paperStore.interactable.value
+        ? 'about'
+        : tvState.activeWindow.value !== null
+          ? 'career'
+          : boxReader.hovered.value !== null ||
+              boxReader.open.value !== null ||
+              socialState.hovered.value !== null
+            ? 'projects'
+            : null
+    // Recompute only when the player moved enough to cross a zone edge or the
+    // interaction state changed (avoids per-frame allocations while idle).
+    const px = ctx.player.body.x
+    const pz = ctx.player.body.z
+    if (
+      interactionZone !== zoneInteraction ||
+      Math.abs(px - zoneProbeX) > 0.01 ||
+      Math.abs(pz - zoneProbeZ) > 0.01
+    ) {
+      zoneProbeX = px
+      zoneProbeZ = pz
+      zoneInteraction = interactionZone
+      zoneResult = resolveZoneHint(
+        {
+          playerX: px,
+          playerZ: pz,
+          paperX: environmentConfig.paper.position.x,
+          paperZ: environmentConfig.paper.position.z,
+          roomXWest: ctx.environment.room.bounds.xWest,
+          roomXEast: ctx.environment.room.bounds.xEast,
+          windowZoneStartX: ctx.environment.windows.layout.zoneStartX,
+          windowZoneEndX: ctx.environment.windows.layout.zoneEndX
+        },
+        interactionZone
+      )
+      setZoneHint(zoneResult)
+    }
     // Track moving casters for the flashlight shadow-settle gate (the room
     // lamp's cube shadow maps are pre-baked for both door states at load).
     doorSwingPrev = ctx.environment.hallDoor.swingAnimating

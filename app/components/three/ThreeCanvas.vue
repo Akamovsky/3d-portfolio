@@ -6,6 +6,7 @@ import { initAudio } from '~/utils/audio/sfx'
 import { useOnboardingState } from '~/stores/onboardingState'
 import InteractionPrompt from '~/components/three/hud/hints/InteractionPrompt.vue'
 import PaperFirstHint from '~/components/three/hud/hints/PaperFirstHint.vue'
+import ZoneHint from '~/components/three/hud/ZoneHint.vue'
 import SceneStatus from '~/components/three/overlays/SceneStatus.vue'
 import HudHelp from '~/components/three/hud/HudHelp.vue'
 import HudSettings from '~/components/three/hud/HudSettings.vue'
@@ -53,6 +54,7 @@ onBeforeUnmount(dispose)
     <BoxReader />
     <InteractionPrompt />
     <PaperFirstHint />
+    <ZoneHint />
     <SceneStatus />
     <HudFullscreen />
     <HudHelp />

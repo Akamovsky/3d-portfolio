@@ -67,3 +67,63 @@ export function shouldShowPaperFirstHint(
     playerX >= SKILL_WALL_HINT_MIN_X
   )
 }
+
+// ---------------------------------------------------------------------------
+// Nearby-item HUD zone: tells the visitor what the items around them are
+// (desk sheet = About, poster wall = skills, windows = work experience,
+// archive crates = projects). Pure so the proximity rules are unit-tested.
+// ---------------------------------------------------------------------------
+
+export type ZoneHintId = 'about' | 'skills' | 'career' | 'projects'
+
+export interface ZoneHintProbe {
+  playerX: number
+  playerZ: number
+  paperX: number
+  paperZ: number
+  roomXWest: number
+  roomXEast: number
+  windowZoneStartX: number
+  windowZoneEndX: number
+}
+
+/** Within this XZ distance of the desk sheet the About zone label shows. */
+export const PAPER_ZONE_RANGE = 3.2
+/** Skills label starts this far down the main corridor before the poster wall. */
+export const SKILLS_ZONE_Z = -4.0
+/** How far before the window row the work-experience label turns on/off. */
+export const WINDOW_ZONE_MARGIN_START = 2.4
+export const WINDOW_ZONE_MARGIN_END = 2.0
+/** Archive-room approach zone: boxes are visible/interactable from the door. */
+export const ROOM_ZONE_MARGIN = 2.2
+
+export function resolveZoneHint(
+  p: ZoneHintProbe,
+  interactionZone: ZoneHintId | null = null
+): ZoneHintId | null {
+  // Interaction wins: if the visitor is hovering/reading/using an item, its
+  // label stays correct even when they interact with it from a distance.
+  if (interactionZone) return interactionZone
+
+  // Desk sheet (About) — around the paper on the desk.
+  const dx = p.playerX - p.paperX
+  const dz = p.playerZ - p.paperZ
+  if (dx * dx + dz * dz <= PAPER_ZONE_RANGE * PAPER_ZONE_RANGE) return 'about'
+
+  // Window gallery (work experience) — turns on well before the first window.
+  if (
+    p.playerX <= p.windowZoneStartX + WINDOW_ZONE_MARGIN_START &&
+    p.playerX >= p.windowZoneEndX - WINDOW_ZONE_MARGIN_END
+  ) {
+    return 'career'
+  }
+
+  // Archive crates (projects) — from the doorway approach through the room,
+  // so the label is already up when a crate is aimed at with the laser.
+  if (p.playerX <= p.roomXEast + ROOM_ZONE_MARGIN) return 'projects'
+
+  // Skills poster wall — main corridor's far end, staying on the corridor side.
+  if (p.playerX >= SKILL_WALL_HINT_MIN_X && p.playerZ <= SKILLS_ZONE_Z) return 'skills'
+
+  return null
+}
