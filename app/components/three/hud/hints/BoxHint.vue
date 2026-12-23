@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useBoxReader, useBoxHintVisible } from '~/stores/boxReader'
-import { projectsConfig } from '~~/content/projects'
+import { getProjects } from '~~/content/localized'
 import { useTouchMode } from '~/composables/useTouchMode'
 import { useActLabel } from '~/composables/useActLabel'
+import { useI18n } from '~/composables/useI18n'
 import HudTag from '~/components/three/hud/HudTag.vue'
 
 /**
@@ -15,19 +16,20 @@ const { hovered } = useBoxReader()
 const { open } = useBoxHintVisible()
 const { touchOnly } = useTouchMode()
 const actLabel = useActLabel()
+const { t, locale } = useI18n()
 
 const project = computed(() => {
   const i = hovered.value
   if (i === null || open.value !== null) return null
-  return projectsConfig[i] ?? null
+  return getProjects(locale.value)[i] ?? null
 })
 </script>
 
 <template>
   <HudTag v-if="project" class="box-hint">
     <template #key>
-      {{ touchOnly ? `Tap ${actLabel}` : 'LEFT CLICK' }}
+      {{ touchOnly ? t('common.tapAction', { action: actLabel }) : t('common.leftClick') }}
     </template>
-    {{ touchOnly ? project.title : `VIEW — ${project.title}` }}
+    {{ touchOnly ? project.title : t('hints.boxTitleView', { title: project.title }) }}
   </HudTag>
 </template>

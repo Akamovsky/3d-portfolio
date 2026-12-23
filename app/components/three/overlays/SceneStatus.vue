@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRendererState } from '~/stores/rendererState'
+import { useI18n } from '~/composables/useI18n'
 import LoadingScreen from '~/components/three/overlays/LoadingScreen.vue'
 import SceneError from '~/components/three/overlays/SceneError.vue'
 import FpsReadout from '~/components/three/overlays/FpsReadout.vue'
@@ -10,6 +11,7 @@ import FpsReadout from '~/components/three/overlays/FpsReadout.vue'
  * LoadingScreen.vue, error state in SceneError.vue) and the live FPS pill.
  */
 const { status, errorMessage, loading } = useRendererState()
+const { t } = useI18n()
 
 const visible = computed(() => status.value !== 'ready')
 const isError = computed(() => status.value === 'error')
@@ -18,9 +20,9 @@ const errorDetail = computed(() => {
   const raw = errorMessage.value ?? ''
   // WebGL context creation is the overwhelmingly common failure; name it plainly.
   if (/webgl|context/i.test(raw)) {
-    return 'This experience needs WebGL 2. Your browser or graphics driver did not provide it.'
+    return t('error.webgl')
   }
-  return raw || 'The 3D scene could not start.'
+  return raw || t('error.generic')
 })
 </script>
 

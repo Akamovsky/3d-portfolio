@@ -32,3 +32,105 @@
     --hud-btn-gap: 0.5rem;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Persian UI locale: Vazirmatn font + RTL-friendly readability overrides.
+ * Vazirmatn is bundled locally (public/fonts) so the Persian UI never depends
+ * on a web font network request.
+ * ------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/fonts/Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+html[lang='fa'] body,
+html[lang='fa'] body * {
+  font-family: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+html[lang='fa'] body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Persian script needs a little more line-height and breathing room to stay
+   comfortably legible in the compact HUD tags / panels. */
+html[lang='fa'] .hud-tag {
+  font-size: 0.92rem !important;
+  line-height: 1.75 !important;
+  padding: 0.45rem 0.95rem !important;
+}
+html[lang='fa'] .hud-tag-key {
+  font-size: 0.86rem !important;
+}
+html[lang='fa'] .glass-panel {
+  line-height: 1.85 !important;
+  font-size: 1rem;
+}
+html[lang='fa'] .help-list {
+  padding-left: 0 !important;
+  padding-right: 1.2rem !important;
+  font-size: 0.98rem !important;
+  line-height: 1.85 !important;
+}
+html[lang='fa'] .help-list li,
+html[lang='fa'] .onboarding-list li {
+  margin: 0.45rem 0 !important;
+}
+html[lang='fa'] .settings-note,
+html[lang='fa'] .help-note {
+  font-size: 0.86rem !important;
+  line-height: 1.7 !important;
+}
+html[lang='fa'] .quality-btn,
+html[lang='fa'] .sound-toggle,
+html[lang='fa'] .lang-btn {
+  font-size: 0.95rem !important;
+  line-height: 1.5 !important;
+  min-height: 2.4rem !important;
+}
+html[lang='fa'] .setting-label {
+  font-size: 1rem !important;
+}
+html[lang='fa'] .setting-hint,
+html[lang='fa'] .setting-current {
+  font-size: 0.88rem !important;
+  line-height: 1.7 !important;
+}
+html[lang='fa'] .loader-step {
+  font-size: 1rem !important;
+  text-align: right;
+}
+html[lang='fa'] .loader-meta {
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+}
+html[lang='fa'] .rotate-overlay p {
+  line-height: 1.85 !important;
+  font-size: 1.02rem !important;
+}

@@ -19,7 +19,7 @@ export const aboutConfig: AboutContentConfig = {
   heading: 'FOLANY',
   paragraphs: [
     "I'm Folany — a product engineer who turns ambitious ideas into fast, considered web software.",
-    'Nine years across fintech, cloud platforms and design studios — from PostgreSQL schemas to GLSL shaders.',
+    'Nine years across search, cloud, developer tools and consumer products — from PostgreSQL schemas to GLSL shaders.',
     'I care about the last ten percent: latency you can feel, interfaces that explain themselves, details that hold up.'
   ],
   disclaimer: ['Folany — all content here is fictional.', 'Sample copy; not real projects or claims.'],

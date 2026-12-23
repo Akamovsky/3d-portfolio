@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { resumeAudio } from '~/utils/audio/sfx'
+import { useI18n } from '~/composables/useI18n'
 
 /** Bottom-right touch cluster: RUN toggle (sprint) + contextual ACT button. */
 defineProps<{
@@ -8,6 +9,7 @@ defineProps<{
   actionActive: boolean
 }>()
 const emit = defineEmits<{ toggleRun: []; action: [] }>()
+const { t } = useI18n()
 
 function onRunPress(event: PointerEvent): void {
   event.preventDefault()
@@ -30,10 +32,10 @@ function onActionPress(event: PointerEvent): void {
       :class="{ 'is-on': runOn }"
       data-testid="touch-run"
       :aria-pressed="runOn"
-      aria-label="Toggle sprint"
+      :aria-label="t('touch.runAria')"
       @pointerdown="onRunPress"
     >
-      RUN
+      {{ t('touch.run') }}
     </button>
 
     <button

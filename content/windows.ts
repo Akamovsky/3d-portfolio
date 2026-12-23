@@ -1,5 +1,5 @@
 /**
- * Window Series Configuration (fictional sample content for Folany)
+ * Window Series Configuration (sample career chapters for Folany)
  *
  * The second corridor's window gallery is fully data-driven:
  * - One `WindowItem` entry per window — the corridor physically extends
@@ -81,58 +81,58 @@ export const windowsLayoutConfig: WindowSeriesConfig = {
 export const windowItems: WindowItem[] = [
   {
     id: 'window-1',
-    title: 'COPPERLEAF',
+    title: 'GOOGLE',
     content: {
-      heading: 'FOUNDATIONS, SHIPPED DAILY',
+      heading: 'SEARCH THAT FEELS INSTANT',
       paragraphs: [
-        'Copperleaf was a ten-person product studio where I started as its first junior developer, building marketing sites and booking tools for local businesses. In a team that small nobody scoped the work down for me, so I learned to ask questions early, estimate honestly and finish what I had started.',
-        'I worked in React, TypeScript and plain CSS, and owned the unglamorous parts too: DNS cutovers, analytics, weekly client demos and the release checklist. Two years and twenty-eight launches later I was leading the frontend on the studio’s largest project — a multi-branch booking platform that is still running today.',
-        'The lesson that stayed with me: craft is a habit, not a special occasion. Clean markup, fast pages and clear handover notes were part of the job every single day.'
+        'Google was where I learned how much craft hides behind a simple search box. I joined the Search web team as a junior engineer, shipping small improvements to the results page and seeing up close how a few milliseconds of latency or one confusing label changes the experience for real people.',
+        'I worked in TypeScript and web components, wrote A/B experiments with clear guardrails, and spent hours in performance traces learning why a paint that looked instant on my machine still felt slow on a mid-range phone. My first launch was a tiny refinement to result snippets; the review culture around it taught me to bring measurements before arguments.',
+        'Two years later I was owning part of the Search page rendering path and mentoring new hires through their first launches. The habit that stayed with me: respect the person on the other side of the screen, and make every millisecond earn its place.'
       ],
       accentColor: '#e0a458'
     },
-    link: 'https://example.com/copperleaf'
+    link: 'https://about.google/'
   },
   {
     id: 'window-2',
-    title: 'LEDGERWORKS',
+    title: 'MICROSOFT',
     content: {
-      heading: 'MONEY THAT MOVES EXACTLY ONCE',
+      heading: 'TOOLS THAT SHIP ON EVERY DESK',
       paragraphs: [
-        'Ledgerworks builds the ledger and payout rails behind online marketplaces. I joined as its fourth engineer and spent three years on the Node.js and PostgreSQL services that move money between buyers, sellers and banks — code where correctness is the feature.',
-        'I designed the idempotency layer that every money-moving endpoint still uses, led the migration from nightly batch reconciliation to event-driven clearing, and pushed double-entry invariants down into the database itself. Webhook delivery moved to Redis-backed workers with dead-letter replay, so a downstream outage became a delay, never a lost payment.',
-        'Earning trust on that team meant writing runbooks as carefully as code. Within two years I was leading the payments squad of six, mentoring two junior engineers into confident owners of production services, and holding reconciliation errors below one part in ten million, quarter after quarter.'
+        'At Microsoft I moved into cloud and developer tooling: teams building the Azure portal and the editors millions of engineers open every morning. The bar felt different from a consumer page — one vague error message could cost a whole team an afternoon.',
+        'I wrote TypeScript services and reusable web components for cloud dashboards, built accessibility checks into our release pipeline, and helped move a legacy settings screen to a faster, keyboard-first interface. Telemetry and error reporting had to be designed with the same care as the interface itself.',
+        'I also ran design reviews with engineers across time zones, kept a written record of every decision, and learned why documentation is part of the product. The dashboard’s median load time dropped by more than half while support tickets about the old screen quietly disappeared.'
       ],
       accentColor: '#3b82f6'
     },
-    link: 'https://example.com/ledgerworks'
+    link: 'https://www.microsoft.com/'
   },
   {
     id: 'window-3',
-    title: 'HARBORLIGHT',
+    title: 'META',
     content: {
-      heading: 'OBSERVABILITY, MADE CALM',
+      heading: 'INTERFACES FOR BILLIONS OF HANDS',
       paragraphs: [
-        'Harborlight is a log, metric and trace platform for teams running Kubernetes. I led a product squad of seven through three major releases, owning the path from ingestion pipeline to the query workbench where engineers actually ask their questions.',
-        'The work was full-stack under real pressure: Nuxt dashboards rendering million-point queries, Node.js APIs streaming results over WebSocket, and a query planner in front of a columnar store on PostgreSQL. I introduced query cancellation, cursor pagination and per-tenant rate limits, which brought median dashboard loads from 6.2 seconds down to 900 milliseconds.',
-        'I also ran the on-call rotation and the post-incident review ritual: blameless write-ups, action items with named owners, dashboards updated before an incident closes. Those small habits carried availability from 99.6% to 99.95% across four consecutive quarters.'
+        'At Meta I worked on the web surfaces behind social apps people open dozens of times a day. Every decision was measured at enormous scale: a component that re-rendered once too often, a transition that landed a frame late, or a screen-reader label that failed to announce the right thing.',
+        'I built features in React and TypeScript, profiled long tasks with the performance team, and helped replace a heavy timeline view with a lighter component that kept scroll positions stable. Behind it, GraphQL queries were split and cached so the first screen could paint before the rest settled.',
+        'Shipping there meant learning to disagree clearly, test on real devices in low-bandwidth markets, and roll out behind feature flags. I left with a durable respect for accessibility and for performance budgets that are tracked every single day.'
       ],
       accentColor: '#38bdf8'
     },
-    link: 'https://example.com/harborlight'
+    link: 'https://about.meta.com/'
   },
   {
     id: 'window-4',
-    title: 'ORRERY LABS',
+    title: 'AMAZON',
     content: {
-      heading: 'INTERFACES YOU CAN WALK THROUGH',
+      heading: 'SYSTEMS THAT KEEP THEIR PROMISES',
       paragraphs: [
-        'Orrery Labs is the independent design-engineering studio I now run as technical director, partnering with product teams who want something more memorable than another dashboard. We take on the whole arc: product strategy, interaction design, engineering and launch.',
-        'Recent work spans a WebGL configurator for a furniture maker, a real-time collaborative floor-plan editor, and the walkable portfolio you are standing in. I lead the architecture and stay hands-on — TypeScript and Vue on the surface, Node.js and PostgreSQL underneath, Three.js and custom shaders wherever pixels need to carry meaning.',
-        'We keep the studio deliberately small: three engineers, a designer and a producer, two clients at a time. That constraint is the point — senior attention on every commit, measurable performance budgets written into every engagement, and work we are proud to sign.'
+        'Amazon is where I learned what operational ownership really means. I joined an AWS web console team and worked on the dashboards customers use to launch and watch their cloud resources, where a slow page or a vague error can interrupt someone’s production day.',
+        'I built front-end features in TypeScript, connected them to resilient APIs, and sat in on incident reviews where every fix included a test and a runbook update. My team replaced a legacy queue view with a streaming table that stayed responsive with thousands of rows.',
+        'The culture pushed me to write simple, boring designs I could explain at three in the morning, and to measure every change against customer impact. Working beside operations and support taught me that reliability is a product feature, not just a backend concern.'
       ],
       accentColor: '#f59f00'
     },
-    link: 'https://example.com/orrery-labs'
+    link: 'https://www.amazon.com/'
   }
 ]

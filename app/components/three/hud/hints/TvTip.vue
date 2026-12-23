@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import HudTag from '~/components/three/hud/HudTag.vue'
 import { useTvState } from '~/stores/tvState'
 import { useTouchMode } from '~/composables/useTouchMode'
-import { windowItems } from '~~/content/windows'
+import { getWindowItems } from '~~/content/localized'
+import { useI18n } from '~/composables/useI18n'
 
 /**
  * TV controls while standing in front of a window.
@@ -19,11 +20,12 @@ const emit = defineEmits<{
 
 const { activeWindow } = useTvState()
 const { touchOnly } = useTouchMode()
+const { t, locale } = useI18n()
 
 const visible = computed(() => activeWindow.value !== null)
 const hasLink = computed(() => {
   const i = activeWindow.value
-  return i === null ? false : Boolean(windowItems[i]?.link)
+  return i === null ? false : Boolean(getWindowItems(locale.value)[i]?.link)
 })
 </script>
 
@@ -33,14 +35,14 @@ const hasLink = computed(() => {
       v-if="touchOnly"
       class="tv-touch-controls"
       data-testid="tv-touch-controls"
-      aria-label="TV controls"
+      :aria-label="t('hints.tvControlsAria')"
     >
-      <span class="tv-touch-label">TV</span>
+      <span class="tv-touch-label">{{ t('hints.tvLabel') }}</span>
       <button
         type="button"
         class="tv-touch-btn"
         data-testid="tv-scroll-up"
-        aria-label="Scroll TV text up"
+        :aria-label="t('hints.tvScrollUpAria')"
         @click="emit('scroll', -1)"
       >
         ↑
@@ -49,7 +51,7 @@ const hasLink = computed(() => {
         type="button"
         class="tv-touch-btn"
         data-testid="tv-scroll-down"
-        aria-label="Scroll TV text down"
+        :aria-label="t('hints.tvScrollDownAria')"
         @click="emit('scroll', 1)"
       >
         ↓
@@ -59,15 +61,15 @@ const hasLink = computed(() => {
         type="button"
         class="tv-touch-btn tv-touch-link"
         data-testid="tv-open-link"
-        aria-label="Open company link"
+        :aria-label="t('hints.tvOpenLinkAria')"
         @click="emit('open')"
       >
-        Visit ↗
+        {{ t('hints.tvVisit') }}
       </button>
     </div>
     <HudTag v-else class="tv-tip">
-      <template #key>TV</template>
-      ↑ ↓ scroll · Enter opens the link
+      <template #key>{{ t('hints.tvLabel') }}</template>
+      {{ t('hints.tvBodyDesktop') }}
     </HudTag>
   </template>
 </template>

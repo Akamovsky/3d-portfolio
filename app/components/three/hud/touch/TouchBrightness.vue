@@ -2,7 +2,9 @@
 import { useDeviceState } from '~/stores/deviceState'
 import { useFlashlightState, setFlashlightBrightness } from '~/stores/flashlightState'
 import { flashlightConfig } from '~/config/three/flashlight.config'
+
 import { resumeAudio } from '~/utils/audio/sfx'
+import { useI18n } from '~/composables/useI18n'
 
 /**
  * Tiny brightness pill (top-left) while the flashlight is in hand: the wheel's
@@ -15,6 +17,7 @@ function onInput(event: Event): void {
   resumeAudio()
   setFlashlightBrightness(Number((event.target as HTMLInputElement).value))
 }
+const { t } = useI18n()
 </script>
 
 <template>
@@ -43,7 +46,7 @@ function onInput(event: Event): void {
       :max="flashlightConfig.brightness.max"
       step="0.05"
       :value="brightness"
-      aria-label="Flashlight brightness"
+      :aria-label="t('touch.brightnessAria')"
       @input="onInput"
     />
   </div>

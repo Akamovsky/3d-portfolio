@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { LOADING_STAGES } from '~/stores/rendererState'
+import { useI18n } from '~/composables/useI18n'
+import type { MessageKey } from '~/i18n/messages'
 
 /**
  * Full-page loading content: logo, title, step-by-step stage list driven by
  * the staged async scene init, progress bar and remaining percentage.
  */
 const props = defineProps<{ stage: number; percent: number }>()
+const { t } = useI18n()
+
+function stageLabel(index: number): string {
+  return t(`loading.stage${index}` as MessageKey)
+}
 
 function stepState(index: number): 'done' | 'active' | 'pending' {
   if (index < props.stage) return 'done'
@@ -18,8 +25,8 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
   <div class="loader-logo" aria-hidden="true">
     <span class="loader-logo-core" />
   </div>
-  <h1 class="loader-title">3D Portfolio</h1>
-  <p class="loader-sub">Walking in…</p>
+  <h1 class="loader-title">{{ t('loading.title') }}</h1>
+  <p class="loader-sub">{{ t('loading.subtitle') }}</p>
 
   <div class="loader-steps">
     <div
@@ -31,7 +38,7 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
       <span class="step-icon" aria-hidden="true">
         <span v-if="stepState(i) === 'done'">✓</span>
       </span>
-      <span>{{ label }}</span>
+      <span>{{ stageLabel(i) }}</span>
     </div>
   </div>
 
@@ -39,8 +46,8 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
     <div class="loader-fill" :style="{ width: `${percent}%` }" />
   </div>
   <div class="loader-meta">
-    <span>{{ percent }}% loaded</span>
-    <span>{{ 100 - percent }}% remaining</span>
+    <span>{{ t('loading.loaded', { percent }) }}</span>
+    <span>{{ t('loading.remaining', { remaining: 100 - percent }) }}</span>
   </div>
 </template>
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { closeBoxReader, useBoxReader } from '~/stores/boxReader'
-import { projectsConfig } from '~~/content/projects'
+import { getProjects } from '~~/content/localized'
 import { useTouchMode } from '~/composables/useTouchMode'
+import { useI18n } from '~/composables/useI18n'
 import GlassPanel from '~/components/three/overlays/GlassPanel.vue'
 
 /**
@@ -15,10 +16,11 @@ import GlassPanel from '~/components/three/overlays/GlassPanel.vue'
  */
 const { open } = useBoxReader()
 const { touchOnly } = useTouchMode()
+const { t, locale } = useI18n()
 
 const content = computed(() => {
   if (open.value === null) return null
-  return projectsConfig[open.value] ?? null
+  return getProjects(locale.value)[open.value] ?? null
 })
 </script>
 
@@ -29,7 +31,7 @@ const content = computed(() => {
     wide
     class="box-reader-panel"
     :accent="content.accentColor"
-    aria-label="Archive crate contents"
+    :aria-label="t('reader.aria')"
   >
     <header class="reader-head">
       <h2>{{ content.title }}</h2>
@@ -37,8 +39,8 @@ const content = computed(() => {
         type="button"
         class="reader-close"
         data-testid="reader-close"
-        aria-label="Close reader"
-        title="Close"
+        :aria-label="t('reader.closeAria')"
+        :title="t('common.close')"
         @click="closeBoxReader()"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
@@ -52,7 +54,7 @@ const content = computed(() => {
         {{ paragraph }}
       </p>
 
-      <p class="tech-label">Stack</p>
+      <p class="tech-label">{{ t('reader.stack') }}</p>
       <div class="tech-row">
         <span v-for="tech in content.tech" :key="tech" class="tech-chip">{{ tech }}</span>
       </div>
@@ -60,7 +62,7 @@ const content = computed(() => {
 
     <footer class="reader-foot">
       <p class="hint">
-        {{ touchOnly ? 'Tap ✕ or CLOSE to put it back' : 'Press E or ✕ to close' }}
+        {{ touchOnly ? t('reader.hintTouch') : t('reader.hintDesktop') }}
       </p>
       <a
         v-if="content.link"
@@ -70,7 +72,7 @@ const content = computed(() => {
         target="_blank"
         rel="noopener noreferrer"
       >
-        Visit project ↗
+        {{ t('reader.visitProject') }}
       </a>
     </footer>
   </GlassPanel>

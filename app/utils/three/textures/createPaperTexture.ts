@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { graphicsAnisotropy } from '~/utils/three/materialQuality'
-import { aboutConfig } from '~~/content/about'
+import { getAboutContent, type ContentLocale } from '~~/content/localized'
+import { activeContentLocale } from '~/utils/contentLocale'
 import { aboutPhotoMoodAt, type AboutPhotoMood } from './aboutPhotoGlitch'
 import {
   drawPaperSheet,
@@ -23,7 +24,10 @@ export interface PaperTextureRig {
   dispose: () => void
 }
 
-export function createPaperTexture(): PaperTextureRig | null {
+export function createPaperTexture(
+  locale: ContentLocale = activeContentLocale()
+): PaperTextureRig | null {
+  const aboutContent = getAboutContent(locale)
   const canvas = document.createElement('canvas')
   canvas.width = PAPER_TEXTURE_WIDTH
   canvas.height = PAPER_TEXTURE_HEIGHT
@@ -33,7 +37,7 @@ export function createPaperTexture(): PaperTextureRig | null {
   if (!ctx) return null
   const context: CanvasRenderingContext2D = ctx
 
-  drawPaperSheet(context, null)
+  drawPaperSheet(context, null, aboutContent, locale)
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -57,8 +61,8 @@ export function createPaperTexture(): PaperTextureRig | null {
     }
   }
 
-  const normalImage = aboutConfig.photoSrc ? new Image() : null
-  const creepyImage = aboutConfig.photoCreepySrc ? new Image() : null
+  const normalImage = aboutContent.photoSrc ? new Image() : null
+  const creepyImage = aboutContent.photoCreepySrc ? new Image() : null
 
   function photoFor(mood: AboutPhotoMood): HTMLImageElement | null {
     if (mood === 'creepy' && creepyReady && creepyImage) return creepyImage
@@ -68,11 +72,11 @@ export function createPaperTexture(): PaperTextureRig | null {
 
   function redraw(mood: AboutPhotoMood): void {
     if (disposed) return
-    drawPaperSheet(context, photoFor(mood))
+    drawPaperSheet(context, photoFor(mood), aboutContent, locale)
     texture.needsUpdate = true
   }
 
-  if (normalImage && aboutConfig.photoSrc) {
+  if (normalImage && aboutContent.photoSrc) {
     pendingImages++
     normalImage.onload = () => {
       normalReady = true
@@ -85,10 +89,10 @@ export function createPaperTexture(): PaperTextureRig | null {
       redraw(currentMood)
       settleImage()
     }
-    normalImage.src = aboutConfig.photoSrc
+    normalImage.src = aboutContent.photoSrc
   }
 
-  if (creepyImage && aboutConfig.photoCreepySrc) {
+  if (creepyImage && aboutContent.photoCreepySrc) {
     pendingImages++
     creepyImage.onload = () => {
       creepyReady = true
@@ -100,7 +104,7 @@ export function createPaperTexture(): PaperTextureRig | null {
       creepyReady = false
       settleImage()
     }
-    creepyImage.src = aboutConfig.photoCreepySrc
+    creepyImage.src = aboutContent.photoCreepySrc
   }
   if (pendingImages === 0) {
     readyDone = true

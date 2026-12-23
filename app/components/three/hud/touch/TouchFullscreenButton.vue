@@ -2,9 +2,11 @@
 import { resumeAudio } from '~/utils/audio/sfx'
 import { useFullscreen } from '~/composables/useFullscreen'
 import FullscreenIcon from '~/components/three/hud/FullscreenIcon.vue'
+import { useI18n } from '~/composables/useI18n'
 
 /** Touch-corner fullscreen disc (same round glass chrome as the desktop one). */
 const { isFullscreen, toggleFullscreen } = useFullscreen()
+const { t } = useI18n()
 
 function onPress(event: PointerEvent): void {
   event.preventDefault()
@@ -19,7 +21,7 @@ function onPress(event: PointerEvent): void {
     class="touch-btn fullscreen-btn"
     data-testid="touch-fullscreen"
     :aria-pressed="isFullscreen"
-    :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
+    :aria-label="isFullscreen ? t('fullscreen.exitAria') : t('fullscreen.enterAria')"
     @pointerdown="onPress"
   >
     <FullscreenIcon :active="isFullscreen" />

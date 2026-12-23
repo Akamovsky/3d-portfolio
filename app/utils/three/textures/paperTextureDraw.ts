@@ -1,4 +1,11 @@
-import { aboutConfig } from '~~/content/about'
+import { getAboutContent, type ContentLocale } from '~~/content/localized'
+import type { AboutContentConfig } from '~~/content/about'
+import {
+  canvasFontFamily,
+  isRtlLocale,
+  setCanvasTextDirection,
+  wrapTextLines
+} from './canvasText'
 
 export const PAPER_TEXTURE_WIDTH = 768
 export const PAPER_TEXTURE_HEIGHT = 1024
@@ -19,37 +26,26 @@ interface WrappedParagraph {
   lines: string[]
 }
 
-/** Word-wrap one paragraph to the sheet's text column. */
-function wrapParagraph(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const lines: string[] = []
-  let line = ''
-  for (const word of text.split(' ')) {
-    const test = line ? `${line} ${word}` : word
-    if (line && ctx.measureText(test).width > maxWidth) {
-      lines.push(line)
-      line = word
-    } else {
-      line = test
-    }
-  }
-  if (line) lines.push(line)
-  return lines
-}
-
 /** Pick the largest body size whose wrapped bio ends above the footer rule. */
-function layoutBody(ctx: CanvasRenderingContext2D): {
+function layoutBody(
+  ctx: CanvasRenderingContext2D,
+  content: AboutContentConfig,
+  locale: ContentLocale
+): {
   size: number
   lineHeight: number
   paragraphGap: number
   paragraphs: WrappedParagraph[]
   lastBaseline: number
 } {
+  const family = canvasFontFamily(locale, 'Georgia, serif')
+  const persian = isRtlLocale(locale)
   for (const size of BODY_FONT_SIZES) {
-    ctx.font = `bold ${size}px Georgia, serif`
-    const lineHeight = Math.round(size * 1.42)
-    const paragraphGap = Math.round(size * 0.56)
-    const paragraphs = aboutConfig.paragraphs.map((p) => ({
-      lines: wrapParagraph(ctx, p, BODY_MAX_WIDTH)
+    ctx.font = `bold ${size}px ${family}`
+    const lineHeight = Math.round(size * (persian ? 1.55 : 1.42))
+    const paragraphGap = Math.round(size * (persian ? 0.7 : 0.56))
+    const paragraphs = content.paragraphs.map((p) => ({
+      lines: wrapTextLines(ctx, p, BODY_MAX_WIDTH)
     }))
     let y = BODY_TOP_Y
     let lastBaseline = BODY_TOP_Y
@@ -100,7 +96,9 @@ function drawMonogramPortrait(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  size: number
+  size: number,
+  content: AboutContentConfig,
+  locale: ContentLocale
 ): void {
   const cx = x + size / 2
   const cy = y + size / 2
@@ -124,8 +122,10 @@ function drawMonogramPortrait(
   ctx.fillStyle = 'rgba(23, 19, 15, 0.86)'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = `bold ${Math.round(size * 0.54)}px Georgia, serif`
-  const initial = (aboutConfig.heading.trim()[0] ?? 'F').toUpperCase()
+  const family = canvasFontFamily(locale, 'Georgia, serif')
+  ctx.font = `bold ${Math.round(size * 0.54)}px ${family}`
+  const initial = (content.heading.trim()[0] ?? 'F').toUpperCase()
+  setCanvasTextDirection(ctx, false)
   ctx.fillText(initial, cx, cy - 14)
 
   // Short accent rule + caption.
@@ -133,14 +133,16 @@ function drawMonogramPortrait(
   ctx.fillRect(cx - 24, y + size - 64, 48, 3)
 
   ctx.fillStyle = MUTED_INK
-  ctx.font = 'bold 19px Georgia, serif'
+  ctx.font = `bold ${isRtlLocale(locale) ? 20 : 19}px ${family}`
   ctx.textBaseline = 'alphabetic'
   try {
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '5px'
+    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing =
+      isRtlLocale(locale) ? '0px' : '5px'
   } catch {
     /* letterSpacing unsupported — plain spacing still reads fine */
   }
-  ctx.fillText('PORTRAIT', cx, y + size - 34)
+  setCanvasTextDirection(ctx, isRtlLocale(locale))
+  ctx.fillText(isRtlLocale(locale) ? 'تصویر' : 'PORTRAIT', cx, y + size - 34)
   try {
     ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px'
   } catch {
@@ -148,8 +150,15 @@ function drawMonogramPortrait(
   }
 }
 
-export function drawPaperSheet(ctx: CanvasRenderingContext2D, photo: HTMLImageElement | null): void {
+export function drawPaperSheet(
+  ctx: CanvasRenderingContext2D,
+  photo: HTMLImageElement | null,
+  content: AboutContentConfig = getAboutContent('en'),
+  locale: ContentLocale = 'en'
+): void {
   const { width, height } = ctx.canvas
+  const persian = isRtlLocale(locale)
+  const bodyFamily = canvasFontFamily(locale, 'Georgia, serif')
 
   // Warm, clean document stock.
   const stock = ctx.createLinearGradient(0, 0, 0, height)
@@ -189,7 +198,7 @@ export function drawPaperSheet(ctx: CanvasRenderingContext2D, photo: HTMLImageEl
     // hairline stays inside the frame on both the normal and creepy images.
     drawCoverImage(ctx, photo, photoX, photoY, PHOTO_SIZE, 0.3)
   } else {
-    drawMonogramPortrait(ctx, photoX, photoY, PHOTO_SIZE)
+    drawMonogramPortrait(ctx, photoX, photoY, PHOTO_SIZE, content, locale)
   }
 
   ctx.strokeStyle = 'rgba(30, 25, 20, 0.78)'
@@ -200,13 +209,16 @@ export function drawPaperSheet(ctx: CanvasRenderingContext2D, photo: HTMLImageEl
   ctx.fillStyle = INK
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-  ctx.font = 'bold 48px Georgia, serif'
+  ctx.font = `bold ${persian ? 50 : 48}px ${bodyFamily}`
+  setCanvasTextDirection(ctx, persian)
   try {
-    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '6px'
+    ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = persian
+      ? '0px'
+      : '6px'
   } catch {
     /* letterSpacing unsupported */
   }
-  ctx.fillText(aboutConfig.heading, width / 2, photoY + PHOTO_SIZE + 72)
+  ctx.fillText(content.heading, width / 2, photoY + PHOTO_SIZE + 72)
   try {
     ;(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px'
   } catch {
@@ -218,15 +230,17 @@ export function drawPaperSheet(ctx: CanvasRenderingContext2D, photo: HTMLImageEl
   ctx.fillRect(width / 2 - 28, photoY + PHOTO_SIZE + 90, 56, 3)
 
   // Bio: auto-fitted so it always clears the footer rule.
-  const layout = layoutBody(ctx)
+  const layout = layoutBody(ctx, content, locale)
   ctx.fillStyle = INK
-  ctx.textAlign = 'left'
-  ctx.font = `bold ${layout.size}px Georgia, serif`
+  ctx.textAlign = persian ? 'right' : 'left'
+  setCanvasTextDirection(ctx, persian)
+  ctx.font = `bold ${layout.size}px ${bodyFamily}`
+  const bodyX = persian ? width - BODY_X : BODY_X
   let y = BODY_TOP_Y
   layout.paragraphs.forEach((paragraph, pi) => {
     paragraph.lines.forEach((line, li) => {
       if (pi > 0 && li === 0) y += layout.paragraphGap
-      ctx.fillText(line, BODY_X, y)
+      ctx.fillText(line, bodyX, y)
       if (li < paragraph.lines.length - 1) y += layout.lineHeight
     })
     if (pi < layout.paragraphs.length - 1) y += layout.lineHeight
@@ -241,12 +255,13 @@ export function drawPaperSheet(ctx: CanvasRenderingContext2D, photo: HTMLImageEl
   ctx.stroke()
 
   ctx.fillStyle = ACCENT_INK
-  ctx.font = 'bold 23px Georgia, serif'
-  ctx.textAlign = 'left'
+  ctx.font = `bold ${persian ? 22 : 23}px ${bodyFamily}`
+  ctx.textAlign = persian ? 'right' : 'left'
+  setCanvasTextDirection(ctx, persian)
   ctx.textBaseline = 'alphabetic'
-  const disclaimerLines = aboutConfig.disclaimer.slice(0, 2)
+  const disclaimerLines = content.disclaimer.slice(0, 2)
   disclaimerLines.forEach((line, i) => {
-    ctx.fillText(line, BODY_X, FOOTER_RULE_Y + 40 + i * 32)
+    ctx.fillText(line, bodyX, FOOTER_RULE_Y + 40 + i * 32)
   })
 }
 

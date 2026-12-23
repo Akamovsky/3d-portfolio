@@ -5,6 +5,7 @@ import { useBoxReader } from '~/stores/boxReader'
 import { enabledSocialLinks, socialLinkUrl } from '~~/content/social'
 import { useTouchMode } from '~/composables/useTouchMode'
 import { useActLabel } from '~/composables/useActLabel'
+import { useI18n } from '~/composables/useI18n'
 import HudTag from '~/components/three/hud/HudTag.vue'
 
 /**
@@ -18,6 +19,7 @@ const { hovered } = useSocialLinkState()
 const { open } = useBoxReader()
 const { touchOnly } = useTouchMode()
 const actLabel = useActLabel()
+const { t } = useI18n()
 
 const link = computed(() => {
   const i = hovered.value
@@ -35,11 +37,11 @@ const available = computed(() => socialLinkUrl(link.value) !== null)
     :class="{ 'is-unavailable': !available }"
   >
     <template #key>
-      <template v-if="available">{{ touchOnly ? `Tap ${actLabel}` : 'LEFT CLICK' }}</template>
-      <template v-else>NO DATA</template>
+      <template v-if="available">{{ touchOnly ? t('common.tapAction', { action: actLabel }) : t('common.leftClick') }}</template>
+      <template v-else>{{ t('actions.NO DATA') }}</template>
     </template>
-    <template v-if="available">{{ touchOnly ? link.label : `VISIT — ${link.label}` }}</template>
-    <template v-else>{{ link.label }} — no link added yet</template>
+    <template v-if="available">{{ touchOnly ? link.label : `${t('common.visit')} — ${link.label}` }}</template>
+    <template v-else>{{ t('hints.socialNoLink', { label: link.label }) }}</template>
   </HudTag>
 </template>
 

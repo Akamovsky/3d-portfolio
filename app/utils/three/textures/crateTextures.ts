@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { graphicsAnisotropy } from '~/utils/three/materialQuality'
+import type { ContentLocale } from '~~/content/localized'
+import { canvasFontFamily, isRtlLocale, setCanvasTextDirection } from './canvasText'
 
 /** Texture anisotropy: keeps label text sharp at grazing angles. */
 const TEX_ANISOTROPY = 8
@@ -96,7 +98,10 @@ export function makeCrateWoodTexture(low = false): THREE.CanvasTexture {
  * sans-serif — shrink-to-fit, centered, generous padding. No accent bar,
  * no archive number, no footer: the paper label is the quiet element.
  */
-export function makeCrateLabelTexture(title: string): THREE.CanvasTexture {
+export function makeCrateLabelTexture(
+  title: string,
+  locale: ContentLocale = 'en'
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 160
@@ -108,13 +113,18 @@ export function makeCrateLabelTexture(title: string): THREE.CanvasTexture {
     ctx.fillStyle = '#2b241b'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const FONT_STACK = '"Segoe UI", "SF Pro Text", "Helvetica Neue", Arial, sans-serif'
+    const persian = isRtlLocale(locale)
+    const FONT_STACK = canvasFontFamily(
+      locale,
+      '"Segoe UI", "SF Pro Text", "Helvetica Neue", Arial, sans-serif'
+    )
     let size = 62
     ctx.font = `600 ${size}px ${FONT_STACK}`
-    while (ctx.measureText(title).width > canvas.width - 64 && size > 28) {
+    while (ctx.measureText(title).width > canvas.width - 64 && size > (persian ? 26 : 28)) {
       size -= 2
       ctx.font = `600 ${size}px ${FONT_STACK}`
     }
+    setCanvasTextDirection(ctx, persian)
     ctx.fillText(title, canvas.width / 2, canvas.height / 2 + 1)
   }
   const tex = new THREE.CanvasTexture(canvas)

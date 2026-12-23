@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { projectsConfig } from '~~/content/projects'
+import { getProjects, type ContentLocale } from '~~/content/localized'
+import { activeContentLocale } from '~/utils/contentLocale'
 import { makeCrateLabelTexture, makeCrateWoodTexture } from '../../textures/crateTextures'
 import { isLowGraphics } from '~/utils/three/materialQuality'
 
@@ -50,8 +51,12 @@ const HOVER_LIFT = 0.06
  * gap; each compact label plate carries ONLY the project title. Hover
  * feedback = label glow + lift (the body never takes a color).
  */
-export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
+export function createRoomBoxes(
+  bounds: RoomBoxBounds,
+  locale: ContentLocale = activeContentLocale()
+): RoomBoxesRig {
   const group = new THREE.Group()
+  const projects = getProjects(locale)
   group.name = 'room-boxes'
 
   const geometries: THREE.BufferGeometry[] = []
@@ -60,7 +65,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
   const boxes: RoomBoxCrate[] = []
   const pickTargets: THREE.Mesh[] = []
 
-  const count = projectsConfig.length
+  const count = projects.length
   const zMid = (bounds.zMin + bounds.zMax) / 2
   const rowX = bounds.xWest + 0.62 // along the west wall
   // Side-by-side: centered run with a tight, even gap between crates.
@@ -103,15 +108,17 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
       })
   // Dark mounting plate behind each label — the paper plate reads as a
   // physical object fixed to the crate, not a floating decal.
-  const plateMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2a2620,
-    roughness: 0.6,
-    metalness: 0.45
-  })
+  const plateMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x2a2620 })
+    : new THREE.MeshStandardMaterial({
+        color: 0x2a2620,
+        roughness: 0.6,
+        metalness: 0.45
+      })
   materials.push(lidMaterial, postMaterial, plateMaterial)
 
   for (let i = 0; i < count; i++) {
-    const project = projectsConfig[i]
+    const project = projects[i]
     if (!project) continue
     const z = runStart + i * pitch
 
@@ -130,7 +137,7 @@ export function createRoomBoxes(bounds: RoomBoxBounds): RoomBoxesRig {
           metalness: 0.04,
           emissiveIntensity: 0
         })
-    const labelTexture = makeCrateLabelTexture(project.title)
+    const labelTexture = makeCrateLabelTexture(project.title, locale)
     textures.push(labelTexture)
     const labelMaterial = low
       ? new THREE.MeshLambertMaterial({

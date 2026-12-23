@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import GlassPanel from '~/components/three/overlays/GlassPanel.vue'
 import { useTouchMode } from '~/composables/useTouchMode'
+import { useI18n } from '~/composables/useI18n'
 
 /**
  * The one general help affordance (top-right, desktop + touch): a glass
@@ -10,6 +11,7 @@ import { useTouchMode } from '~/composables/useTouchMode'
  * popup (gear disc immediately left of this one).
  */
 const { touchOnly } = useTouchMode()
+const { t } = useI18n()
 const open = ref(false)
 
 onMounted(() => {
@@ -31,36 +33,23 @@ function onKeyDown(event: KeyboardEvent): void {
     class="help-btn"
     data-testid="help-button"
     :aria-expanded="open"
-    :aria-label="open ? 'Close help' : 'Open help'"
+    :aria-label="open ? t('common.close') : t('common.helpButton')"
     @click="open = !open"
   >
     ?
   </button>
 
   <GlassPanel v-if="open" backdrop class="help-panel">
-    <h2 class="help-title">How to play</h2>
+    <h2 class="help-title">{{ t('help.title') }}</h2>
 
-    <ul v-if="touchOnly" class="help-list">
-      <li>Left stick — move (walk). Push to the edge for full speed.</li>
-      <li>RUN — toggle sprint on/off.</li>
-      <li>Drag anywhere — look around.</li>
-      <li>ACT button — its label is the action (pick up, open, visit…).</li>
-      <li>Small slider (top-left) — flashlight brightness.</li>
-      <li>Gear button (top-right) — graphics quality and sound.</li>
-      <li>Rotate the phone to landscape to play.</li>
-    </ul>
-    <ul v-else class="help-list">
-      <li>W A S D — move. Shift — sprint.</li>
-      <li>Mouse — look (click the scene to capture the cursor).</li>
-      <li>E or left click — interact. The prompt names the exact action.</li>
-      <li>F — flashlight on/off. Mouse wheel — flashlight brightness.</li>
-      <li>Fullscreen — the corner disc beside ? (or F11).</li>
-      <li>Gear button — graphics quality and sound.</li>
-      <li>Esc — release the cursor. Press Esc again to leave fullscreen.</li>
+    <ul class="help-list">
+      <li v-for="n in 7" :key="n">
+        {{ t((touchOnly ? `help.touch.${n}` : `help.desktop.${n}`) as never) }}
+      </li>
     </ul>
 
     <p class="help-note">
-      {{ touchOnly ? 'Tap ? again to close.' : 'Press Esc or ? again to close.' }}
+      {{ touchOnly ? t('help.noteTouch') : t('help.noteDesktop') }}
     </p>
   </GlassPanel>
 </template>

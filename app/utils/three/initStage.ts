@@ -74,6 +74,26 @@ export async function initializeStage(
   if (isCancelled()) return null
   setLoadingProgress(1, 15)
 
+  // Make sure the bundled Vazirmatn faces are decoded before the in-world
+  // canvas textures are painted (paper sheet, TV chapters, title decals,
+  // posters, crate labels and social plaques may carry Persian copy).
+  if (typeof document !== 'undefined' && document.fonts?.load) {
+    try {
+      await Promise.race([
+        Promise.all([
+          document.fonts.load('400 32px Vazirmatn'),
+          document.fonts.load('500 30px Vazirmatn'),
+          document.fonts.load('600 36px Vazirmatn'),
+          document.fonts.load('700 82px Vazirmatn')
+        ]),
+        new Promise<void>((resolve) => setTimeout(resolve, 900))
+      ])
+    } catch {
+      // Fall back to system fonts on the sign canvas if font loading fails.
+    }
+    if (isCancelled()) return null
+  }
+
   const environment = createStageEnvironment(camera)
   scene.add(environment.root)
 

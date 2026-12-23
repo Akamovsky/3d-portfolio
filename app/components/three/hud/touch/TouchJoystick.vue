@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { joystickVector } from '~/utils/input/touchControls'
 import { resumeAudio } from '~/utils/audio/sfx'
+import { useI18n } from '~/composables/useI18n'
 
 /**
  * Virtual move stick: fixed base, walk-speed magnitude only (sprint is the
@@ -9,6 +10,7 @@ import { resumeAudio } from '~/utils/audio/sfx'
  * the current sprint state via setMoveAxes.
  */
 defineProps<{ sprinting: boolean }>()
+const { t } = useI18n()
 const emit = defineEmits<{
   vector: [axisX: number, axisY: number, active: boolean]
 }>()
@@ -80,7 +82,7 @@ defineExpose({ reset })
     :class="{ 'is-sprinting': sprinting }"
     data-testid="touch-joystick"
     role="application"
-    aria-label="Move joystick. Walking speed; use RUN to sprint."
+    :aria-label="t('touch.joystickAria')"
     @pointerdown="onDown"
     @pointermove="onMove"
     @pointerup="onEnd"

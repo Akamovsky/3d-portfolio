@@ -1,18 +1,18 @@
 <script setup lang="ts">
+import { useI18n } from '~/composables/useI18n'
+
 /** Full-page WebGL/init error state: names the common WebGL cause plainly. */
 defineProps<{ message: string }>()
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="loader-logo is-error" aria-hidden="true">
     <span class="loader-logo-core" />
   </div>
-  <h1 class="loader-title">Can't render the scene</h1>
+  <h1 class="loader-title">{{ t('error.title') }}</h1>
   <p class="loader-text">{{ message }}</p>
-  <p class="loader-text loader-hint">
-    Try a current version of Chrome, Edge, Firefox or Safari, and make sure
-    hardware acceleration is enabled in your browser settings.
-  </p>
+  <p class="loader-text loader-hint">{{ t('error.hint') }}</p>
 </template>
 
 <style scoped>

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import {
-  windowItems,
   windowsLayoutConfig,
   type WindowItem
 } from '~~/content/windows'
+import { getWindowItems, type ContentLocale } from '~~/content/localized'
+import { activeContentLocale } from '~/utils/contentLocale'
 import { computeWindowLayout, type WindowLayout } from '~/utils/three/layout/windowLayout'
 import { createBroadcastCart, CART_WHEEL_RADIUS } from './createBroadcastCart'
 import { createCartRail, CART_Z_OFF } from './cartRail'
@@ -60,7 +61,10 @@ const ACTIVATION_RADIUS = 1.05 // |playerX - window center| trigger distance
  * - `tvScreenState.ts` static → transition → content state machine
  * - `cartRail.ts` rail + ties; `createBroadcastCart.ts` cart/CRT geometry
  */
-export function createWindowSeries(items: WindowItem[] = windowItems): WindowSeriesRig {
+export function createWindowSeries(
+  items: WindowItem[] = getWindowItems(activeContentLocale()),
+  locale: ContentLocale = activeContentLocale()
+): WindowSeriesRig {
   const layout = computeWindowLayout(items, windowsLayoutConfig)
   const group = new THREE.Group()
   group.name = 'windows'
@@ -103,8 +107,10 @@ export function createWindowSeries(items: WindowItem[] = windowItems): WindowSer
   // headless/jsdom test environments.
   // -------------------------------------------------------------------------
   const staticFrames = createStaticFrames()
-  const screens = items.map((item, i) => createTvContentScreen(item.content, i))
-  const titleTextures = items.map((item) => createTitleTexture(item.title, item.content.accentColor))
+  const screens = items.map((item, i) => createTvContentScreen(item.content, i, locale))
+  const titleTextures = items.map((item) =>
+    createTitleTexture(item.title, item.content.accentColor, locale)
+  )
 
   const screenController = createTvScreenController({
     staticFrames,
@@ -168,7 +174,7 @@ export function createWindowSeries(items: WindowItem[] = windowItems): WindowSer
   // monitor on casters. Marked dynamic so the stage's static matrix bake
   // leaves it transform-animated.
   // -------------------------------------------------------------------------
-  const cartRig = createBroadcastCart(screenMaterial)
+  const cartRig = createBroadcastCart(screenMaterial, locale)
   const cartRoot = cartRig.root
   group.add(cartRoot)
   disposables.push(cartRig)

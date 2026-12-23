@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { makeCartBadgeTexture, makeCartWoodTexture } from '../../textures/cartTextures'
+import type { ContentLocale } from '~~/content/localized'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 /**
  * Broadcast cart + CRT television that rides the rail in the void behind the
@@ -110,7 +112,8 @@ function extrudeRounded(
 }
 
 export function createBroadcastCart(
-  screenMaterial: THREE.MeshBasicMaterial
+  screenMaterial: THREE.MeshBasicMaterial,
+  locale: ContentLocale = 'en'
 ): BroadcastCartRig {
   const root = new THREE.Group()
   root.name = 'tv-cart'
@@ -125,51 +128,70 @@ export function createBroadcastCart(
   // stays low (<= 0.25) or the parts have no diffuse term and render black.
   // -------------------------------------------------------------------------
   const woodTexture = makeCartWoodTexture()
-  const badgeTexture = makeCartBadgeTexture('ORRERY')
+  const badgeTexture = makeCartBadgeTexture(locale === 'fa' ? 'اوری' : 'ORRERY', locale)
   if (woodTexture) disposables.push(woodTexture)
   if (badgeTexture) disposables.push(badgeTexture)
 
-  const woodMaterial = new THREE.MeshStandardMaterial({
-    color: 0x7d5738,
-    map: woodTexture,
-    roughness: 0.58,
-    metalness: 0.04
-  })
-  const bezelMaterial = new THREE.MeshStandardMaterial({
-    // Charcoal faceplate: a dark frame around the self-lit screen, with just
-    // enough sheen to catch the window glow along its rounded bevel.
-    color: 0x282c33,
-    roughness: 0.4,
-    metalness: 0.18
-  })
-  const steelMaterial = new THREE.MeshStandardMaterial({
-    // Cart legs, handle and swivel pedestal — readable warm steel.
-    color: 0x59606b,
-    roughness: 0.45,
-    metalness: 0.22
-  })
-  const trimMaterial = new THREE.MeshStandardMaterial({
-    // Small brushed accents: knob faces, wheel hubs.
-    color: 0xb8bdc4,
-    roughness: 0.34,
-    metalness: 0.2
-  })
-  const rubberMaterial = new THREE.MeshStandardMaterial({
-    color: 0x131417,
-    roughness: 0.86,
-    metalness: 0.02
-  })
-  const slotMaterial = new THREE.MeshStandardMaterial({
-    // Speaker grille slots — matte black holes.
-    color: 0x090a0c,
-    roughness: 0.9,
-    metalness: 0
-  })
-  const ledMaterial = new THREE.MeshStandardMaterial({
-    color: 0x1a0505,
-    emissive: 0xff3020,
-    emissiveIntensity: 1.1
-  })
+  const low = isLowGraphics()
+  const woodMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x7d5738, map: woodTexture })
+    : new THREE.MeshStandardMaterial({
+        color: 0x7d5738,
+        map: woodTexture,
+        roughness: 0.58,
+        metalness: 0.04
+      })
+  const bezelMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x282c33 })
+    : new THREE.MeshStandardMaterial({
+        // Charcoal faceplate: a dark frame around the self-lit screen, with just
+        // enough sheen to catch the window glow along its rounded bevel.
+        color: 0x282c33,
+        roughness: 0.4,
+        metalness: 0.18
+      })
+  const steelMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x59606b })
+    : new THREE.MeshStandardMaterial({
+        // Cart legs, handle and swivel pedestal — readable warm steel.
+        color: 0x59606b,
+        roughness: 0.45,
+        metalness: 0.22
+      })
+  const trimMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0xb8bdc4 })
+    : new THREE.MeshStandardMaterial({
+        // Small brushed accents: knob faces, wheel hubs.
+        color: 0xb8bdc4,
+        roughness: 0.34,
+        metalness: 0.2
+      })
+  const rubberMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x131417 })
+    : new THREE.MeshStandardMaterial({
+        color: 0x131417,
+        roughness: 0.86,
+        metalness: 0.02
+      })
+  const slotMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x090a0c })
+    : new THREE.MeshStandardMaterial({
+        // Speaker grille slots — matte black holes.
+        color: 0x090a0c,
+        roughness: 0.9,
+        metalness: 0
+      })
+  const ledMaterial = low
+    ? new THREE.MeshLambertMaterial({
+        color: 0x1a0505,
+        emissive: 0xff3020,
+        emissiveIntensity: 1.1
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x1a0505,
+        emissive: 0xff3020,
+        emissiveIntensity: 1.1
+      })
   const badgeMaterial = new THREE.MeshBasicMaterial({
     map: badgeTexture,
     transparent: true,

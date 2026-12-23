@@ -1,6 +1,13 @@
 import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 import * as THREE from 'three'
 import type { WindowContent } from '~~/content/windows'
+import type { ContentLocale } from '~~/content/localized'
+import {
+  canvasFontFamily,
+  isRtlLocale,
+  setCanvasTextDirection,
+  wrapTextLines
+} from '~/utils/three/textures/canvasText'
 
 export const CONTENT_W = 1024
 export const CONTENT_H = 576
@@ -21,27 +28,24 @@ function drawScanlines(ctx: CanvasRenderingContext2D, w: number, h: number): voi
 }
 
 
+function bodyFont(locale: ContentLocale, size: number): string {
+  return locale === 'fa'
+    ? `500 ${size}px ${canvasFontFamily(locale, 'Georgia, serif')}`
+    : `${size}px ${canvasFontFamily(locale, 'Georgia, serif')}`
+}
+
 /** Word-wrap the explanation paragraphs to the panel width ('' = gap). */
 function wrappedContentLines(
   ctx: CanvasRenderingContext2D,
-  content: WindowContent
+  content: WindowContent,
+  locale: ContentLocale
 ): string[] {
-  ctx.font = '30px Georgia, serif'
+  ctx.font = bodyFont(locale, 30)
   const maxWidth = CONTENT_W - 170
   const out: string[] = []
   content.paragraphs.forEach((paragraph, pi) => {
     if (pi > 0) out.push('')
-    let line = ''
-    for (const word of paragraph.split(' ')) {
-      const test = line ? `${line} ${word}` : word
-      if (line && ctx.measureText(test).width > maxWidth) {
-        out.push(line)
-        line = word
-      } else {
-        line = test
-      }
-    }
-    if (line) out.push(line)
+    out.push(...wrapTextLines(ctx, paragraph, maxWidth))
   })
   return out
 }
@@ -55,8 +59,11 @@ function drawContent(
   ctx: CanvasRenderingContext2D,
   content: WindowContent,
   index: number,
-  scrollLines: number
+  scrollLines: number,
+  locale: ContentLocale
 ): void {
+  const persian = isRtlLocale(locale)
+  const family = canvasFontFamily(locale, 'Georgia, serif')
   // A powered LCD is never pure black — the panel reads as dark gray, but
   // FLAT: no center lift. A radial bias glow here blooms into a hotspot that
   // washes out the body text; legibility needs the even dark panel.
@@ -64,32 +71,35 @@ function drawContent(
   ctx.fillRect(0, 0, CONTENT_W, CONTENT_H)
 
   const accent = content.accentColor ?? '#c9c4b8'
-  // Accent corner tick
+  // Accent corner tick (mirrored to the right side for RTL Persian copy).
   ctx.fillStyle = accent
-  ctx.fillRect(64, 64, 14, 44)
+  ctx.fillRect(persian ? CONTENT_W - 64 - 14 : 64, 64, 14, 44)
 
-  ctx.textAlign = 'left'
+  const textX = persian ? CONTENT_W - 110 : 110
+  ctx.textAlign = persian ? 'right' : 'left'
+  setCanvasTextDirection(ctx, persian)
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = accent
   // Auto-fit the heading: long company taglines shrink to fit one line
   // instead of spilling off the panel.
-  let headingSize = 72
-  ctx.font = `bold ${headingSize}px Georgia, serif`
+  let headingSize = persian ? 68 : 72
+  ctx.font = `bold ${headingSize}px ${family}`
   const headingWidth = ctx.measureText(content.heading).width
   const maxHeadingWidth = CONTENT_W - 220
   if (headingWidth > maxHeadingWidth) {
-    headingSize = Math.max(40, Math.floor(72 * (maxHeadingWidth / headingWidth)))
-    ctx.font = `bold ${headingSize}px Georgia, serif`
+    headingSize = Math.max(40, Math.floor(headingSize * (maxHeadingWidth / headingWidth)))
+    ctx.font = `bold ${headingSize}px ${family}`
   }
-  ctx.fillText(content.heading, 110, 116)
+  ctx.fillText(content.heading, textX, 116)
 
   ctx.fillStyle = '#c9c4b8'
-  ctx.font = '30px Georgia, serif'
-  const wrappedLines = wrappedContentLines(ctx, content)
+  ctx.font = bodyFont(locale, 30)
+  setCanvasTextDirection(ctx, persian)
+  const wrappedLines = wrappedContentLines(ctx, content, locale)
   wrappedLines
     .slice(scrollLines, scrollLines + CONTENT_VISIBLE_LINES)
     .forEach((line, i) => {
-      ctx.fillText(line, 110, 196 + i * 40)
+      ctx.fillText(line, textX, 196 + i * 40)
     })
 
   // Soft edge fades say "more text this way": shadowed bottom edge =
@@ -146,10 +156,11 @@ function drawContent(
     }
   }
 
-  // Channel tag
+  // Channel tag (Latin code stays LTR even in the Persian layout)
   ctx.fillStyle = 'rgba(255, 255, 255, 0.38)'
   ctx.font = 'bold 24px "Courier New", monospace'
   ctx.textAlign = 'right'
+  setCanvasTextDirection(ctx, false)
   ctx.fillText(`CH-0${index + 1}`, CONTENT_W - 48, CONTENT_H - 36)
 
   drawScanlines(ctx, CONTENT_W, CONTENT_H)
@@ -176,7 +187,11 @@ function drawContent(
  * The screen shows CONTENT_VISIBLE_LINES wrapped lines at a time; the
  * ↑/↓ keys (or a vertical touch drag) scroll the rest.
  */
-export function createTvContentScreen(content: WindowContent, index: number): TvContentScreen {
+export function createTvContentScreen(
+  content: WindowContent,
+  index: number,
+  locale: ContentLocale = 'en'
+): TvContentScreen {
   const empty: TvContentScreen = {
     texture: null,
     totalLines: () => 0,
@@ -188,15 +203,15 @@ export function createTvContentScreen(content: WindowContent, index: number): Tv
   canvas.height = CONTENT_H
   const ctx = canvas.getContext('2d')
   if (!ctx) return empty
-  drawContent(ctx, content, index, 0)
+  drawContent(ctx, content, index, 0, locale)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = graphicsAnisotropy(1, 16)
   return {
     texture,
-    totalLines: () => wrappedContentLines(ctx, content).length,
+    totalLines: () => wrappedContentLines(ctx, content, locale).length,
     redraw: (scrollLines: number) => {
-      drawContent(ctx, content, index, scrollLines)
+      drawContent(ctx, content, index, scrollLines, locale)
       texture.needsUpdate = true
     }
   }

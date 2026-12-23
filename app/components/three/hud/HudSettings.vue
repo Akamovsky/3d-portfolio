@@ -9,6 +9,8 @@ import {
   type QualitySetting
 } from '~/config/three/quality.config'
 import { setQualitySetting, useQualityState } from '~/stores/qualityState'
+import { setLocale, type Locale } from '~/stores/localeState'
+import { useI18n } from '~/composables/useI18n'
 
 /**
  * Settings popup (top-right gear disc, left of help): two graphics quality
@@ -18,14 +20,28 @@ import { setQualitySetting, useQualityState } from '~/stores/qualityState'
  * quality reloads the scene so materials are rebuilt for the selected tier.
  */
 const { touchOnly } = useTouchMode()
+const { t, locale } = useI18n()
 const { setting, effective } = useQualityState()
 const open = ref(false)
 const muted = ref(false)
 
-const description = computed(() => QUALITY_PRESETS[effective.value].description)
+const description = computed(() =>
+  effective.value === 'high' ? t('quality.high.desc') : t('quality.low.desc')
+)
 
 function optionLabel(option: QualitySetting): string {
-  return QUALITY_PRESETS[option].label
+  return option === 'high' ? t('quality.high.label') : t('quality.low.label')
+}
+
+function chooseLanguage(next: Locale): void {
+  if (next === locale.value) return
+  // In-world canvas textures (paper, TV chapters, posters, crate labels)
+  // are painted at scene build time, so changing the language reloads the
+  // scene just like switching graphics quality does.
+  setLocale(next)
+  if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+    window.location.reload()
+  }
 }
 
 function onSelectQuality(option: QualitySetting): void {
@@ -59,7 +75,7 @@ function onToggleSound(): void {
     class="settings-btn"
     data-testid="settings-button"
     :aria-expanded="open"
-    :aria-label="open ? 'Close settings' : 'Open settings'"
+    :aria-label="open ? t('common.close') : t('common.settingsButton')"
     @click="open = !open"
   >
     <svg
@@ -77,16 +93,16 @@ function onToggleSound(): void {
   </button>
 
   <GlassPanel v-if="open" backdrop class="settings-panel">
-    <h2 class="settings-title">Settings</h2>
+    <h2 class="settings-title">{{ t('settings.title') }}</h2>
 
     <section class="setting-section">
       <div class="setting-row-head">
-        <span class="setting-label">Graphics quality</span>
+        <span class="setting-label">{{ t('settings.graphicsQuality') }}</span>
         <span class="setting-current" data-testid="quality-current">
-          {{ QUALITY_PRESETS[effective].label }}
+          {{ optionLabel(effective) }}
         </span>
       </div>
-      <div class="quality-options" role="radiogroup" aria-label="Graphics quality">
+      <div class="quality-options" role="radiogroup" :aria-label="t('settings.graphicsQuality')">
         <button
           v-for="option in QUALITY_SETTINGS"
           :key="option"
@@ -102,10 +118,11 @@ function onToggleSound(): void {
         </button>
       </div>
       <p class="setting-hint" data-testid="quality-hint">{{ description }}</p>
+      <p class="setting-hint setting-hint-soft">{{ t('settings.reloadNote') }}</p>
     </section>
 
     <section class="setting-section setting-section-row">
-      <span class="setting-label">Sound effects</span>
+      <span class="setting-label">{{ t('settings.sound') }}</span>
       <button
         type="button"
         class="sound-toggle"
@@ -113,12 +130,43 @@ function onToggleSound(): void {
         :aria-pressed="muted"
         @click="onToggleSound"
       >
-        {{ muted ? 'Off' : 'On' }}
+        {{ muted ? t('common.off') : t('common.on') }}
       </button>
     </section>
 
+    <section class="setting-section">
+      <div class="setting-row-head">
+        <span class="setting-label">{{ t('settings.language') }}</span>
+      </div>
+      <div class="quality-options" role="radiogroup" :aria-label="t('settings.language')">
+        <button
+          type="button"
+          class="quality-btn"
+          :class="{ 'is-active': locale === 'en' }"
+          role="radio"
+          :aria-checked="locale === 'en'"
+          data-testid="settings-lang-en"
+          @click="chooseLanguage('en')"
+        >
+          {{ t('settings.languageEn') }}
+        </button>
+        <button
+          type="button"
+          class="quality-btn"
+          :class="{ 'is-active': locale === 'fa' }"
+          role="radio"
+          :aria-checked="locale === 'fa'"
+          data-testid="settings-lang-fa"
+          @click="chooseLanguage('fa')"
+        >
+          {{ t('settings.languageFa') }}
+        </button>
+      </div>
+      <p class="setting-hint">{{ t('settings.languageHint') }}</p>
+    </section>
+
     <p class="settings-note">
-      {{ touchOnly ? 'Tap the gear again to close.' : 'Press Esc or the gear again to close.' }}
+      {{ touchOnly ? t('settings.noteTouch') : t('settings.noteDesktop') }}
     </p>
   </GlassPanel>
 </template>
@@ -274,6 +322,12 @@ function onToggleSound(): void {
   color: #c9c4b8;
 }
 
+.setting-hint-soft {
+  margin-top: 0.15rem;
+  opacity: 0.65;
+  font-size: 0.72rem;
+}
+
 .settings-note {
   margin: 0.6rem 0 0;
   font-size: 0.78rem;
@@ -303,7 +357,13 @@ function onToggleSound(): void {
     margin-top: 0.35rem;
     font-size: 0.71rem;
   }
-  .settings-note {
+  .setting-hint-soft {
+  margin-top: 0.15rem;
+  opacity: 0.65;
+  font-size: 0.72rem;
+}
+
+.settings-note {
     margin-top: 0.4rem;
     font-size: 0.7rem;
   }

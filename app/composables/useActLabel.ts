@@ -6,6 +6,8 @@ import { useInteractionState } from '~/stores/interactionState'
 import { useDeviceState } from '~/stores/deviceState'
 import { useTvState } from '~/stores/tvState'
 import { enabledSocialLinks, socialLinkUrl } from '~~/content/social'
+import { useI18n } from '~/composables/useI18n'
+import type { MessageKey } from '~/i18n/messages'
 
 /**
  * The touch ACT button's current label, shared by the button itself and
@@ -14,6 +16,7 @@ import { enabledSocialLinks, socialLinkUrl } from '~~/content/social'
  * "Tap PICK UP", "Tap VIEW", … with this exact value).
  */
 export function useActLabel(): ComputedRef<string> {
+  const { t } = useI18n()
   const { open, hovered: boxHovered } = useBoxReader()
   const { hovered: socialHovered } = useSocialLinkState()
   const { paper, interactable } = useInteractionState()
@@ -24,7 +27,7 @@ export function useActLabel(): ComputedRef<string> {
     const hovered = socialHovered.value
     const socialAvailable =
       hovered === null ? true : socialLinkUrl(enabledSocialLinks()[hovered]) !== null
-    return touchActionLabel({
+    const code = touchActionLabel({
       readerOpen: open.value !== null,
       paperHeld: paper.value === 'held',
       paperInteractable: interactable.value,
@@ -34,5 +37,6 @@ export function useActLabel(): ComputedRef<string> {
       socialAvailable,
       laserEquipped: laserEquipped.value
     })
+    return t(`actions.${code}` as MessageKey)
   })
 }

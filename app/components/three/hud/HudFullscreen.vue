@@ -2,6 +2,7 @@
 import { useTouchMode } from '~/composables/useTouchMode'
 import { useFullscreen } from '~/composables/useFullscreen'
 import FullscreenIcon from '~/components/three/hud/FullscreenIcon.vue'
+import { useI18n } from '~/composables/useI18n'
 
 /**
  * Desktop-only fullscreen toggle: the same round glass disc as the help
@@ -11,6 +12,7 @@ import FullscreenIcon from '~/components/three/hud/FullscreenIcon.vue'
  */
 const { touchOnly } = useTouchMode()
 const { isFullscreen, toggleFullscreen } = useFullscreen()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -20,8 +22,8 @@ const { isFullscreen, toggleFullscreen } = useFullscreen()
     class="hud-fs-btn"
     data-testid="desktop-fullscreen"
     :aria-pressed="isFullscreen"
-    :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
-    :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+    :aria-label="isFullscreen ? t('fullscreen.exitAria') : t('fullscreen.enterAria')"
+    :title="isFullscreen ? t('fullscreen.exitTitle') : t('fullscreen.enterTitle')"
     @click="toggleFullscreen"
   >
     <FullscreenIcon :active="isFullscreen" />

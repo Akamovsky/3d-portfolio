@@ -13,8 +13,15 @@ import {
   validateContentData,
   type ContentData
 } from '~~/content/validate'
+import {
+  getAboutContent,
+  getProjects,
+  getSkills,
+  getWindowItems
+} from '~~/content/localized'
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
+const PERSIAN_TEXT = /[\u0600-\u06FF]/
 
 describe('portfolio content contract (fictional sample data)', () => {
   it('passes structural validation with no errors or soft warnings', () => {
@@ -145,5 +152,111 @@ describe('portfolio content contract (fictional sample data)', () => {
     expect(result.errors.some((e) => e.path === 'projects[0].accentColor')).toBe(true)
     expect(result.errors.some((e) => e.path === 'projects[1].id')).toBe(true)
     expect(result.errors.some((e) => e.path === 'socialLinks[0].url')).toBe(true)
+  })
+})
+
+
+describe('Persian in-world content (separate original copy)', () => {
+  it('provides fluent Persian datasets that pass the same content validation', () => {
+    const data: ContentData = {
+      about: getAboutContent('fa'),
+      projects: getProjects('fa'),
+      skills: getSkills('fa'),
+      windows: getWindowItems('fa'),
+      socialLinks: socialLinksConfig
+    }
+    const result = validateContentData(data)
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toEqual([])
+    expect(result.errors).toEqual(validateContent().errors)
+  })
+
+  it('keeps the About sheet portrait assets while localizing its copy', () => {
+    const en = getAboutContent('en')
+    const fa = getAboutContent('fa')
+    expect(fa.photoSrc).toBe(en.photoSrc)
+    expect(fa.photoCreepySrc).toBe(en.photoCreepySrc)
+    expect(fa.heading).not.toBe(en.heading)
+    expect(PERSIAN_TEXT.test(fa.heading)).toBe(true)
+    expect(fa.paragraphs.join(' ')).toMatch(PERSIAN_TEXT)
+    expect(fa.paragraphs.join(' ')).not.toBe(en.paragraphs.join(' '))
+    expect(fa.disclaimer.join(' ')).toMatch(PERSIAN_TEXT)
+  })
+
+  it('mirrors project ids, links, colors and stack chips with Persian copy', () => {
+    const en = getProjects('en')
+    const fa = getProjects('fa')
+    expect(fa).toHaveLength(en.length)
+    fa.forEach((item, i) => {
+      const base = en[i]!
+      expect(item.id).toBe(base.id)
+      expect(item.link).toBe(base.link)
+      expect(item.accentColor).toBe(base.accentColor)
+      expect(item.tech).toEqual(base.tech)
+      expect(item.title).not.toBe(base.title)
+      expect(item.title).toMatch(PERSIAN_TEXT)
+      expect(item.description.join(' ')).toMatch(PERSIAN_TEXT)
+      expect(item.description.join(' ')).not.toBe(base.description.join(' '))
+    })
+  })
+
+  it('mirrors window ids, links and accents with original Persian chapters', () => {
+    const en = getWindowItems('en')
+    const fa = getWindowItems('fa')
+    expect(fa).toHaveLength(en.length)
+    fa.forEach((item, i) => {
+      const base = en[i]!
+      expect(item.id).toBe(base.id)
+      expect(item.link).toBe(base.link)
+      expect(item.content.accentColor).toBe(base.content.accentColor)
+      expect(item.title).not.toBe(base.title)
+      expect(item.title).toMatch(PERSIAN_TEXT)
+      expect(item.content.heading).toMatch(PERSIAN_TEXT)
+      expect(item.content.heading).not.toBe(base.content.heading)
+      expect(item.content.paragraphs.join(' ')).toMatch(PERSIAN_TEXT)
+      expect(item.content.paragraphs.join(' ')).not.toBe(base.content.paragraphs.join(' '))
+    })
+  })
+
+  it('names four well-known companies consistently in both editions', () => {
+    expect(getWindowItems('en').map((w) => w.title)).toEqual([
+      'GOOGLE',
+      'MICROSOFT',
+      'META',
+      'AMAZON'
+    ])
+    expect(getWindowItems('fa').map((w) => w.title)).toEqual([
+      'گوگل',
+      'مایکروسافت',
+      'متا',
+      'آمازون'
+    ])
+    const hosts = getWindowItems('en').map((w) => new URL(w.link ?? '').hostname)
+    expect(hosts).toEqual(['about.google', 'www.microsoft.com', 'about.meta.com', 'www.amazon.com'])
+  })
+
+  it('keeps skill keywords in English while defining each technology simply in Persian', () => {
+    const en = getSkills('en')
+    const fa = getSkills('fa')
+    expect(fa).toHaveLength(en.length)
+    fa.forEach((item, i) => {
+      const base = en[i]!
+      expect(item.id).toBe(base.id)
+      expect(item.name).toBe(base.name)
+      expect(item.color).toBe(base.color)
+      expect(item.accentColor).toBe(base.accentColor)
+      // Category keywords stay untranslated (LANGUAGE, FRONTEND, BACKEND, …).
+      expect(item.category).toBe(base.category)
+      expect(item.category).toMatch(/^[A-Z0-9 ]+$/)
+      expect(item.description).not.toBe(base.description)
+      expect(item.description).toMatch(PERSIAN_TEXT)
+    })
+  })
+
+  it('defaults localized accessors to English', () => {
+    expect(getAboutContent('en')).toBe(aboutConfig)
+    expect(getProjects('en')).toBe(projectsConfig)
+    expect(getSkills('en')).toBe(skillsConfig)
+    expect(getWindowItems('en')).toBe(windowItems)
   })
 })

@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { graphicsAnisotropy } from '~/utils/three/materialQuality'
+import type { ContentLocale } from '~~/content/localized'
+import { canvasFontFamily, isRtlLocale, setCanvasTextDirection } from './canvasText'
 
 /** Subtle horizontal walnut grain, tinted by the material color. */
 export function makeCartWoodTexture(): THREE.CanvasTexture | null {
@@ -43,7 +45,10 @@ export function makeCartWoodTexture(): THREE.CanvasTexture | null {
   return tex
 }
 
-export function makeCartBadgeTexture(text: string): THREE.CanvasTexture | null {
+export function makeCartBadgeTexture(
+  text: string,
+  locale: ContentLocale = 'en'
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
   canvas.width = 512
@@ -52,13 +57,15 @@ export function makeCartBadgeTexture(text: string): THREE.CanvasTexture | null {
   if (!ctx) return null
 
   ctx.clearRect(0, 0, 512, 96)
+  const persian = isRtlLocale(locale)
   ctx.fillStyle = '#e6decd'
-  ctx.font = '600 62px Georgia, serif'
+  ctx.font = `600 ${persian ? 54 : 62}px ${canvasFontFamily(locale, 'Georgia, serif')}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+  setCanvasTextDirection(ctx, persian)
   const spacing = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
   try {
-    spacing.letterSpacing = '14px'
+    spacing.letterSpacing = persian ? '0px' : '14px'
   } catch {
     /* letterSpacing unsupported — plain kerning still reads fine */
   }

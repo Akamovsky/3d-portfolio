@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
 import { isLowGraphics } from '~/utils/three/materialQuality'
-import { skillsConfig, type SkillItem } from '~~/content/skills'
+import type { SkillItem } from '~~/content/skills'
+import { getSkills, type ContentLocale } from '~~/content/localized'
+import { activeContentLocale } from '~/utils/contentLocale'
 import { createTechPosterTexture } from '../../textures/createTechPosterTexture'
 import { createFluorescentFixture, type FluorescentRig } from './createFluorescentFixture'
 
@@ -29,7 +31,10 @@ export interface PictureFramesRig {
   dispose: () => void
 }
 
-export function createPictureFrames(items: SkillItem[] = skillsConfig): PictureFramesRig {
+export function createPictureFrames(
+  items: SkillItem[] = getSkills(activeContentLocale()),
+  locale: ContentLocale = activeContentLocale()
+): PictureFramesRig {
   const group = new THREE.Group()
   const frameInstances: FrameInstance[] = []
 
@@ -162,7 +167,7 @@ export function createPictureFrames(items: SkillItem[] = skillsConfig): PictureF
     // (C) Poster Artwork:
     // Purely diffuse Lambertian material. Receives real, natural light from the
     // overhead fluorescent lamp and player flashlight with zero specular glare.
-    const posterTexture = createTechPosterTexture(item)
+    const posterTexture = createTechPosterTexture(item, locale)
     if (posterTexture) disposables.push(posterTexture)
 
     const posterMaterial = new THREE.MeshLambertMaterial({

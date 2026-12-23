@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import { useI18n } from '~/composables/useI18n'
+
+const { t } = useI18n()
+</script>
+
 <template>
   <!-- Sibling of the fixed touch root, not a child: a fixed element forms a
        stacking context, which would trap this gate's z-60 UNDER the HUD
@@ -5,8 +11,8 @@
        globally and truly covers everything while portrait. -->
   <div class="rotate-overlay" data-testid="rotate-overlay">
     <div class="rotate-phone" aria-hidden="true"><span class="rotate-notch" /></div>
-    <h1>Rotate your device</h1>
-    <p>This walkthrough runs in landscape — turn your phone sideways to step into the room.</p>
+    <h1>{{ t('rotate.title') }}</h1>
+    <p>{{ t('rotate.body') }}</p>
   </div>
 </template>
 
