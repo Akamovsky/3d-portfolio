@@ -38,6 +38,7 @@ import {
   useQualityState
 } from '~/stores/qualityState'
 import { isLowGraphics } from '~/utils/three/materialQuality'
+import { resolveLowOrConfiguredShadowMapType } from '~/utils/three/math'
 import { applyQualityPreset } from '~/utils/three/quality'
 import { createRoom } from '~/utils/three/objects/room/createRoom'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
@@ -47,8 +48,8 @@ describe('two graphics quality modes (Low optimized / High maximum fidelity)', (
     expect(DEFAULT_QUALITY_SETTING).toBe('high')
     expect(QUALITY_SETTINGS).toEqual(['low', 'high'])
     expect(Object.keys(QUALITY_PRESETS).sort()).toEqual(['high', 'low'])
-    // Low: 1x cap + adaptive downscale, no bloom composer, 512/256 shadows.
-    expect(QUALITY_PRESETS.low.maxPixelRatio).toEqual({ desktop: 1, touch: 1 })
+    // Low: crisp up to 2x (no adaptive downscale), no bloom composer, 512/256 shadows.
+    expect(QUALITY_PRESETS.low.maxPixelRatio).toEqual({ desktop: 2, touch: 2 })
     expect(QUALITY_PRESETS.low.bloom).toEqual({ enabled: false, maxWidth: 640, maxHeight: 360 })
     expect(QUALITY_PRESETS.low.flashlightShadowSize).toBe(512)
     expect(QUALITY_PRESETS.low.roomLampShadowSize).toBe(256)
@@ -71,22 +72,30 @@ describe('two graphics quality modes (Low optimized / High maximum fidelity)', (
     )
   })
 
-  it('resolves pixel ratios against each mode cap (Low 1x, High 3x)', () => {
+  it('resolves pixel ratios against each mode cap (Low 2x, High 3x)', () => {
     // High keeps device DPR up to its 3x cap.
     expect(resolveQualityPixelRatio(1.5, true, 'high')).toBe(1.5)
     expect(resolveQualityPixelRatio(0.3, false, 'high')).toBe(0.5)
     expect(resolveQualityPixelRatio(1, false, 'high')).toBe(1)
     expect(resolveQualityPixelRatio(Number.NaN, false, 'high')).toBe(1)
-    // Low starts at 1x max (adaptive scaling can lower it further at runtime).
-    expect(resolveQualityPixelRatio(1.5, true, 'low')).toBe(1)
+    // Low is never downscaled below the cap: crisp up to 2x on phones/desktops.
+    expect(resolveQualityPixelRatio(1.5, true, 'low')).toBe(1.5)
     expect(resolveQualityPixelRatio(0.3, false, 'low')).toBe(0.5)
     expect(resolveQualityPixelRatio(1, false, 'low')).toBe(1)
     expect(resolveQualityPixelRatio(Number.NaN, false, 'low')).toBe(1)
-    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(1)
-    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(1)
+    expect(resolveQualityPixelRatio(2, false, 'low')).toBe(2)
+    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(2)
+    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(2)
     expect(resolveQualityPixelRatio(3, false, 'high')).toBe(3)
     expect(resolveQualityPixelRatio(3, true, 'high')).toBe(3)
     expect(resolveQualityPixelRatio(2, false, 'high')).toBe(2)
+  })
+
+  it('uses single-tap Basic shadows in Low and keeps configured shadows in High', () => {
+    expect(resolveLowOrConfiguredShadowMapType('PCFShadowMap', false)).toBe(THREE.PCFShadowMap)
+    expect(resolveLowOrConfiguredShadowMapType('PCFShadowMap', true)).toBe(
+      THREE.BasicShadowMap
+    )
   })
 
   it('validates stored settings (old Auto/Medium values are rejected)', () => {

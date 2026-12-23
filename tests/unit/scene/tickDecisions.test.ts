@@ -2,10 +2,14 @@ import { describe, it, expect } from 'vitest'
 import {
   flashlightShadowRebake,
   isInWindowZone,
+  isWindowGlowInRange,
   shouldActivateGallery,
+  shouldCullCorridorLights,
   shouldPlaySwapClick,
   shouldShowPaperFirstHint,
   resolveZoneHint,
+  WINDOW_GLOW_END_MARGIN,
+  WINDOW_GLOW_START_MARGIN,
   SKILL_WALL_HINT_Z,
   SKILL_WALL_HINT_MIN_X
 } from '~/utils/three/tickDecisions'
@@ -29,6 +33,39 @@ describe('tick decisions', () => {
     expect(isInWindowZone(-5, 0, -10)).toBe(true)
     expect(isInWindowZone(0.5, 0, -10)).toBe(false)
     expect(isInWindowZone(-10.5, 0, -10)).toBe(false)
+  })
+
+  it('window glow range extends past the gallery with margins and is inclusive on both ends', () => {
+    // Generic bounds: start > end (corridor runs toward -x).
+    const start = 0
+    const end = -10
+    expect(isWindowGlowInRange(start + WINDOW_GLOW_START_MARGIN, start, end)).toBe(true)
+    expect(isWindowGlowInRange(start + WINDOW_GLOW_START_MARGIN + 0.01, start, end)).toBe(false)
+    expect(isWindowGlowInRange(end - WINDOW_GLOW_END_MARGIN, start, end)).toBe(true)
+    expect(isWindowGlowInRange(end - WINDOW_GLOW_END_MARGIN - 0.01, start, end)).toBe(false)
+    expect(isWindowGlowInRange(-5, start, end)).toBe(true)
+
+    // Actual layout: hidden at the archive doorway (x ≈ -20.385), so the glow
+    // light never overlaps the room lamp's light set.
+    const zoneStartX = -9.755
+    const zoneEndX = -18.555
+    expect(isWindowGlowInRange(-20.385, zoneStartX, zoneEndX)).toBe(false)
+    expect(isWindowGlowInRange(-19.5, zoneStartX, zoneEndX)).toBe(true)
+    expect(isWindowGlowInRange(-7.5, zoneStartX, zoneEndX)).toBe(false)
+    expect(isWindowGlowInRange(-7.9, zoneStartX, zoneEndX)).toBe(true)
+  })
+
+  it('culls corridor lights when sealed away, and in Low the moment the player enters the room', () => {
+    // Corridor visible & player outside: lights stay on in both tiers.
+    expect(shouldCullCorridorLights(true, false, false)).toBe(false)
+    expect(shouldCullCorridorLights(true, false, true)).toBe(false)
+    // Corridor streamed out (sealed room): lights culled in both tiers.
+    expect(shouldCullCorridorLights(false, true, false)).toBe(true)
+    expect(shouldCullCorridorLights(false, true, true)).toBe(true)
+    // Corridor still visible while reaching the doorway: High keeps lights,
+    // Low already culls them as soon as the player is inside the room.
+    expect(shouldCullCorridorLights(true, true, false)).toBe(false)
+    expect(shouldCullCorridorLights(true, true, true)).toBe(true)
   })
 
   it('re-bakes the flashlight shadow while the paper moves and on its settle frame', () => {

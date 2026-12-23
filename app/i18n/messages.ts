@@ -79,7 +79,7 @@ export const en = {
 
   'quality.low.label': 'Low',
   'quality.low.desc':
-    'Optimized — no bloom, lighter materials, throttled shadows and adaptive resolution tuned for 60 FPS.',
+    'Optimized — crisp up to 2× rendering, no bloom, lighter materials, culled lights, basic shadows and throttled updates tuned for 60 FPS.',
   'quality.high.label': 'High',
   'quality.high.desc':
     'Maximum — full PBR materials, full textures, full-res bloom, up to 3× DPR and sharp 2048/1024 shadows.',
@@ -226,7 +226,7 @@ export const fa: Record<MessageKey, string> = {
 
   'quality.low.label': 'بهینه',
   'quality.low.desc':
-    'بهینه — بدون بلوم، متریال‌های سبک‌تر، سایه‌های کم‌هزینه و رزولوشن تطبیقی برای رسیدن به ۶۰ فریم.',
+    'بهینه — رندر شارپ تا ۲ برابر، بدون بلوم، متریال‌های سبک‌تر، نورپردازی بهینه، سایه‌های ساده و به‌روزرسانی‌های کم‌هزینه برای رسیدن به ۶۰ فریم.',
   'quality.high.label': 'حداکثر',
   'quality.high.desc':
     'کامل‌ترین حالت نمایش؛ متریال‌های PBR، بافت‌های اصلی، بلوم با کیفیت کامل، وضوح تا ۳ برابر و سایه‌های تیز ۲۰۴۸/۱۰۲۴.',

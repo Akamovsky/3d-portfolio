@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
 import {
   useFlashlightState,
@@ -12,6 +12,17 @@ import { createPaper } from '~/utils/three/objects/props/createPaper'
 import { createInspectionLight } from '~/utils/three/objects/props/createInspectionLight'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { environmentConfig } from '~/config/three/environment.config'
+import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
+import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+  } catch {
+    // jsdom storage may be unavailable
+  }
+  resetQualityState()
+})
 
 describe('flashlight suspend/restore during inspection', () => {
   beforeEach(() => {
@@ -88,6 +99,23 @@ describe('inspection light', () => {
     update(true)
     expect(light.intensity).toBeCloseTo(environmentConfig.paper.inspectionLight.intensity)
     update(false)
+    expect(light.intensity).toBe(0)
+  })
+
+  it('Low tier culls the inspection light from the fragment loop while the sheet is on the desk', () => {
+    setQualitySetting('low')
+    const camera = new THREE.PerspectiveCamera()
+    const { light, update } = createInspectionLight(
+      environmentConfig.paper.inspectionLight,
+      camera
+    )
+    expect(light.visible).toBe(false)
+    expect(light.intensity).toBe(0)
+    update(true)
+    expect(light.visible).toBe(true)
+    expect(light.intensity).toBeCloseTo(environmentConfig.paper.inspectionLight.intensity)
+    update(false)
+    expect(light.visible).toBe(false)
     expect(light.intensity).toBe(0)
   })
 

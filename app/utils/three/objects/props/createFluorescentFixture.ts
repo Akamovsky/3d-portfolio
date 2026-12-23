@@ -6,7 +6,7 @@ import { isLowGraphics } from '~/utils/three/materialQuality'
 export interface FluorescentRig {
   fixtureGroup: THREE.Group
   casingMesh: THREE.Mesh
-  casingMaterial: THREE.MeshStandardMaterial
+  casingMaterial: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
   tubeMesh: THREE.Mesh
   tubeMaterial: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
   segmentLights: THREE.PointLight[]
@@ -45,12 +45,15 @@ export function createFluorescentFixture(wallZ: number): {
   fluorescentGroup.position.set(0, fixtureMountY, fixtureMountZ)
 
   // 1. Industrial Fixture Housing / Chassis
+  const low = isLowGraphics()
   const casingGeometry = new THREE.BoxGeometry(fixtureLength, 0.065, 0.09)
-  const casingMaterial = new THREE.MeshStandardMaterial({
-    color: 0x181a1d,
-    roughness: 0.45,
-    metalness: 0.8
-  })
+  const casingMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x181a1d })
+    : new THREE.MeshStandardMaterial({
+        color: 0x181a1d,
+        roughness: 0.45,
+        metalness: 0.8
+      })
   const casingMesh = new THREE.Mesh(casingGeometry, casingMaterial)
   casingMesh.position.set(0, 0, 0)
   casingMesh.castShadow = false
@@ -86,7 +89,7 @@ export function createFluorescentFixture(wallZ: number): {
   const offColor = 0x565149 // warm-gray unlit tube
   const glowColor = 0xffc873 // vintage incandescent — warm amber-yellow
 
-  const tubeMaterial = isLowGraphics()
+  const tubeMaterial = low
     ? new THREE.MeshLambertMaterial({
         color: offColor,
         emissive: new THREE.Color(0x000000),
@@ -111,11 +114,9 @@ export function createFluorescentFixture(wallZ: number): {
   // casts real, natural light evenly across the wall, frames, and floor.
   // Lights always remain in the shader's light list (intensity 0 when off) to prevent
   // mid-frame shader recompilations.
-  // Four segment lights across the fixture. (Briefly reduced to two for the
-  // light budget; reverted — the four-point spread reads noticeably more even
-  // across the 3.6m fixture, and TOTAL_INTENSITY is divided by the count, so
-  // brightness is unchanged either way.)
-  const segmentXs = [-1.35, -0.45, 0.45, 1.35]
+  // Four segment lights across the fixture on High; Low runs two centered
+  // lights (same total intensity, half the per-fragment light slots).
+  const segmentXs = low ? [-0.95, 0.95] : [-1.35, -0.45, 0.45, 1.35]
   const segmentLights: THREE.PointLight[] = []
 
   // Toned down brightness: 10.0 total intensity, split evenly across the

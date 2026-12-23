@@ -1,10 +1,21 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { createFlashlight } from '~/utils/three/player/flashlight'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { postprocessingConfig } from '~/config/three/postprocessing.config'
 import { environmentConfig } from '~/config/three/environment.config'
+import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
 import { createRoom } from '~/utils/three/objects/room/createRoom'
+import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+  } catch {
+    // jsdom storage may be unavailable
+  }
+  resetQualityState()
+})
 
 describe('flashlight (emissive lens + bloom + physical beam)', () => {
   const rig = createFlashlight()
@@ -135,6 +146,50 @@ describe('flashlight (emissive lens + bloom + physical beam)', () => {
     expect(flashlightConfig.handOffset.z).toBeLessThan(0)
     expect(Math.abs(flashlightConfig.handOffset.x)).toBeLessThan(0.5)
     expect(flashlightConfig.startsOn).toBe(true)
+  })
+})
+
+describe('flashlight (Low tier)', () => {
+  it('uses a Lambert body and culls the spotlight while off, holstered or fading', () => {
+    setQualitySetting('low')
+    const rig = createFlashlight()
+    expect(rig.light.visible).toBe(false)
+
+    const lowRig = createFlashlight()
+    let t = 0
+    for (let i = 0; i < 120; i++) {
+      t += 1 / 60
+      lowRig.update('on', t, 1 / 60)
+    }
+    expect(lowRig.light.visible).toBe(true)
+    expect(lowRig.light.intensity).toBeGreaterThan(0)
+
+    const meshes: THREE.Mesh[] = []
+    lowRig.group.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) meshes.push(c as THREE.Mesh)
+    })
+    const bodyMat = meshes[0]?.material as THREE.Material
+    expect(bodyMat).toBeInstanceOf(THREE.MeshLambertMaterial)
+    expect((bodyMat as THREE.MeshLambertMaterial).color.getHex()).toBe(0x2a2d31)
+
+    // Holstering (laser swap inside the archive room) removes the light slot.
+    lowRig.setHolstered(true)
+    for (let i = 0; i < 120; i++) lowRig.update('on', t + i / 60, 1 / 60)
+    expect(lowRig.light.visible).toBe(false)
+    expect(lowRig.light.intensity).toBe(0)
+
+    // Raising it again restores the light once the drop animation clears.
+    lowRig.setHolstered(false)
+    for (let i = 0; i < 240; i++) lowRig.update('on', t + 2 + i / 60, 1 / 60)
+    expect(lowRig.light.visible).toBe(true)
+
+    // Switching off fades the beam and culls the spotlight.
+    for (let i = 0; i < 120; i++) lowRig.update('off', t + 6 + i / 60, 1 / 60)
+    expect(lowRig.light.visible).toBe(false)
+    expect(lowRig.light.intensity).toBe(0)
+
+    rig.dispose()
+    lowRig.dispose()
   })
 })
 

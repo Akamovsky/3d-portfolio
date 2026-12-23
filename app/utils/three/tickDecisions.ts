@@ -40,6 +40,40 @@ export function isInWindowZone(
   return playerX <= zoneStartX && playerX >= zoneEndX
 }
 
+/**
+ * Low mode: the pooled window glow light only joins the fragment light loop
+ * while the player is near/in the window gallery. Margins extend the lit range
+ * so the light is still on during the approach and fades off before the
+ * archive-room lamp turns on at the doorway (no five-light overlap).
+ */
+export const WINDOW_GLOW_START_MARGIN = 2.0
+export const WINDOW_GLOW_END_MARGIN = 1.0
+
+export function isWindowGlowInRange(
+  playerX: number,
+  zoneStartX: number,
+  zoneEndX: number
+): boolean {
+  return (
+    playerX <= zoneStartX + WINDOW_GLOW_START_MARGIN &&
+    playerX >= zoneEndX - WINDOW_GLOW_END_MARGIN
+  )
+}
+
+/**
+ * Corridor neon/fluorescent lights are culled when their receiving sections
+ * are hidden (High + Low) and, in Low additionally the moment the player is
+ * inside the archive room — even while the doorway is still open — so the
+ * room's fragment loop drops those corridor point lights immediately.
+ */
+export function shouldCullCorridorLights(
+  corridorVisible: boolean,
+  insideRoom: boolean,
+  lowGraphics: boolean
+): boolean {
+  return lowGraphics ? insideRoom || !corridorVisible : !corridorVisible
+}
+
 /** Gallery phase fires once arrow 1 is active/on and the player reaches the bend. */
 export function shouldActivateGallery(arrow1State: string, playerZ: number): boolean {
   return (arrow1State === 'on' || arrow1State === 'activating') && playerZ <= -0.4

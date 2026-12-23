@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { flashlightConfig } from '~/config/three/flashlight.config'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 import { setupLaserDeviceModel } from './laserModel'
 
 interface LaserAimResult {
@@ -92,18 +93,27 @@ export function createLaserPointer(): LaserPointerRig {
     return g
   }
 
-  const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: 0x2e261e, // matches the door's dark wood family
-    roughness: 0.6,
-    metalness: 0.2
-  })
-  const tipMaterial = new THREE.MeshStandardMaterial({
-    color: 0x330808,
-    emissive: 0xff2a2a,
-    emissiveIntensity: 1.6, // bloom catches the tip
-    roughness: 0.4,
-    metalness: 0
-  })
+  const low = isLowGraphics()
+  const bodyMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x2e261e })
+    : new THREE.MeshStandardMaterial({
+        color: 0x2e261e, // matches the door's dark wood family
+        roughness: 0.6,
+        metalness: 0.2
+      })
+  const tipMaterial = low
+    ? new THREE.MeshLambertMaterial({
+        color: 0x330808,
+        emissive: 0xff2a2a,
+        emissiveIntensity: 1.6
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x330808,
+        emissive: 0xff2a2a,
+        emissiveIntensity: 1.6, // bloom catches the tip
+        roughness: 0.4,
+        metalness: 0
+      })
   const beamMaterial = new THREE.MeshBasicMaterial({
     color: 0xff2a20,
     transparent: true,
@@ -136,7 +146,13 @@ export function createLaserPointer(): LaserPointerRig {
   // Device model: the user-supplied GLB (see laserModel.ts), loaded
   // asynchronously and oriented so the measured barrel follows the beam.
   // -------------------------------------------------------------------------
-  const ready = setupLaserDeviceModel({ group, tipAnchor, bodyMaterial, geometries })
+  const ready = setupLaserDeviceModel({
+    group,
+    tipAnchor,
+    bodyMaterial,
+    geometries,
+    materials
+  })
 
   // -------------------------------------------------------------------------
   // Beam + dot: WORLD-space objects in their own scene-attached group. They
@@ -201,15 +217,21 @@ export function createLaserPointer(): LaserPointerRig {
 
   // RED LIGHT EMISSION: real point lights ride the beam — a strong one at the
   // impact point and a softer fill along the barrel — so the laser paints its
-  // surroundings red. They stay in the graph permanently with intensity 0 when
-  // idle: toggling visibility would recompile every shader on first equip.
+  // surroundings red. High carries both; Low runs only the impact light to
+  // save a per-fragment point-light slot. They stay in the graph permanently
+  // with intensity 0 when idle (visibility toggled only to precompiled
+  // variants).
   const impactLight = new THREE.PointLight(0xff2a24, 0, 1.15, 2)
   impactLight.name = 'laser-impact-light'
   impactLight.visible = false
-  const beamLight = new THREE.PointLight(0xff2a24, 0, 2.0, 2)
-  beamLight.name = 'laser-beam-light'
-  beamLight.visible = false
-  beamGroup.add(impactLight, beamLight)
+  const beamLight = low ? null : new THREE.PointLight(0xff2a24, 0, 2.0, 2)
+  if (beamLight) {
+    beamLight.name = 'laser-beam-light'
+    beamLight.visible = false
+    beamGroup.add(impactLight, beamLight)
+  } else {
+    beamGroup.add(impactLight)
+  }
 
   const raycaster = new THREE.Raycaster()
   raycaster.far = BEAM_RANGE
@@ -272,12 +294,14 @@ export function createLaserPointer(): LaserPointerRig {
     group.position.y = flashlightConfig.handOffset.y - EQUIP_DROP * (1 - equipped01)
     group.visible = equipped01 > 0.01
 
-    // Red point lights only join the fragment light loop while the beam is
-    // actually on screen — outside the room they would otherwise sit in the
-    // loop at intensity 0 for the whole walkthrough.
+    // Red point lights only join the fragment light loop while the pointer is
+    // actually on screen. Low uses a single light that cuts out the instant
+    // the pointer is unequipped (so leaving the archive room doesn't briefly
+    // overlap the corridor/gallery light sets while the lower animation runs).
     const beamActive = equipped01 >= 0.6
-    impactLight.visible = beamActive
-    beamLight.visible = beamActive
+    const lightVisible = low ? equipped && equipped01 >= 0.2 : beamActive
+    impactLight.visible = lightVisible
+    if (beamLight) beamLight.visible = lightVisible
 
     if (equipped01 < 0.6) {
       group.rotation.set(-0.7 * (1 - equipped01), 0, 0)
@@ -286,7 +310,7 @@ export function createLaserPointer(): LaserPointerRig {
       dotSprite.visible = false
       hoveredBoxIndex = null
       impactLight.intensity = 0
-      beamLight.intensity = 0
+      if (beamLight) beamLight.intensity = 0
       return null
     }
 
@@ -334,8 +358,10 @@ export function createLaserPointer(): LaserPointerRig {
       // Red spill onto the surface: bright at the impact, softer along the beam.
       impactLight.position.copy(hit.point).addScaledVector(normal, 0.05)
       impactLight.intensity = 1.15
-      beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
-      beamLight.intensity = 0.4
+      if (beamLight) {
+        beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
+        beamLight.intensity = 0.4
+      }
       const onBox = typeof hit.object.userData.boxIndex === 'number'
       const rawSocial = hit.object.userData.socialIndex
       const socialIndex = typeof rawSocial === 'number' ? rawSocial : null
@@ -348,8 +374,10 @@ export function createLaserPointer(): LaserPointerRig {
     hoveredBoxIndex = null
     // Aiming into the void: the beam itself still glows, the impact does not.
     impactLight.intensity = 0
-    beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
-    beamLight.intensity = 0.18
+    if (beamLight) {
+      beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
+      beamLight.intensity = 0.18
+    }
     return null
   }
 

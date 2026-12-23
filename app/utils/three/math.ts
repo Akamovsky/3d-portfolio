@@ -35,6 +35,14 @@ export function resolveShadowMapType(name: ShadowMapName): THREE.ShadowMapType {
   return SHADOW_MAP_MAP[name]
 }
 
+/** Low mode uses single-tap Basic shadows; High keeps the configured type. */
+export function resolveLowOrConfiguredShadowMapType(
+  configured: ShadowMapName,
+  lowGraphics: boolean
+): THREE.ShadowMapType {
+  return lowGraphics ? THREE.BasicShadowMap : resolveShadowMapType(configured)
+}
+
 export function clampPixelRatio(ratio: number, max: number): number {
   return Math.min(Math.max(ratio, 1), max)
 }

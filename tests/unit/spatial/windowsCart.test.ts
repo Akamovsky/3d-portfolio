@@ -1,8 +1,19 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { windowItems } from '~~/content/windows'
 import { environmentConfig } from '~/config/three/environment.config'
+import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
 import { createWindowSeries } from '~/utils/three/objects/windows/createWindows'
+import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+  } catch {
+    // jsdom storage may be unavailable
+  }
+  resetQualityState()
+})
 
 describe('broadcast cart & rail behind the windows', () => {
   const rig = createWindowSeries()
@@ -321,5 +332,39 @@ describe('broadcast cart & rail behind the windows', () => {
 
   it('disposes cleanly without errors', () => {
     expect(() => rig.dispose()).not.toThrow()
+  })
+})
+
+describe('window gallery (Low tier)', () => {
+  it('uses a Lambert rail and culls the pooled glow light outside the gallery range', () => {
+    setQualitySetting('low')
+    const localRig = createWindowSeries()
+    const railGroup = localRig.group.children.find((c) => c.name === 'rail') as THREE.Group
+    const railMesh = railGroup.children.find(
+      (c) =>
+        (c as THREE.Mesh).isMesh &&
+        (c as THREE.Mesh).geometry instanceof THREE.BoxGeometry &&
+        ((c as THREE.Mesh).geometry as THREE.BoxGeometry).parameters.width > 1
+    ) as THREE.Mesh
+    expect(railMesh).toBeDefined()
+    expect(railMesh.material instanceof THREE.MeshLambertMaterial).toBe(true)
+    // Low hides the pooled light until the player approaches the gallery.
+    expect(localRig.glowLight.visible).toBe(false)
+
+    let frame = 0
+    const update = (playerX: number) =>
+      localRig.update(playerX, frame++ * 0.016, 0.016)
+    update(2) // main corridor / spawn
+    expect(localRig.glowLight.visible).toBe(false)
+
+    update(localRig.layout.windowCentersX[0]!) // standing at the first window
+    expect(localRig.glowLight.visible).toBe(true)
+
+    update(localRig.layout.zoneEndX - 3) // deep in the archive room
+    expect(localRig.glowLight.visible).toBe(false)
+
+    update(localRig.layout.windowCentersX[0]!)
+    expect(localRig.glowLight.visible).toBe(true)
+    localRig.dispose()
   })
 })

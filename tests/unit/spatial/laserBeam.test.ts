@@ -1,6 +1,17 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { createLaserPointer } from '~/utils/three/player/createLaserPointer'
+import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
+import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+  } catch {
+    // jsdom storage may be unavailable
+  }
+  resetQualityState()
+})
 
 /**
  * World-space beam + dot contract. The beam/dot live in a SCENE-attached
@@ -172,6 +183,64 @@ describe('laser beam + dot (world space)', () => {
     const angleDeg =
       (Math.acos(Math.min(1, Math.max(-1, deviceForward.dot(beamDir)))) * 180) / Math.PI
     expect(angleDeg).toBeLessThan(2)
+    rig.dispose()
+  })
+})
+
+describe('laser pointer (Low tier)', () => {
+  it('runs a single impact light, Lambert viewmodel and cuts the light the instant it is unequipped', () => {
+    setQualitySetting('low')
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.set(0, 1.55, 0)
+    scene.add(camera)
+    const rig = createLaserPointer()
+    rig.mount(camera)
+    scene.add(rig.beamGroup)
+    const crate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.5, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x3d382f })
+    )
+    crate.position.set(0, 1.55, -2)
+    crate.userData.boxIndex = 3
+    scene.add(crate)
+    scene.updateMatrixWorld(true)
+
+    const lights = rig.beamGroup.children.filter(
+      (c): c is THREE.PointLight => (c as THREE.Light).isLight
+    )
+    expect(lights).toHaveLength(1)
+    expect(lights[0]!.visible).toBe(false)
+    expect(lights[0]!.intensity).toBe(0)
+
+    const deviceMeshes: THREE.Mesh[] = []
+    rig.group.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) deviceMeshes.push(c as THREE.Mesh)
+    })
+    expect(deviceMeshes.length).toBeGreaterThan(0)
+    for (const mesh of deviceMeshes) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const mat of mats) expect(mat).toBeInstanceOf(THREE.MeshLambertMaterial)
+    }
+
+    rig.setEquipped(true)
+    for (let i = 0; i < 90; i++) rig.update(0.016, camera, [crate])
+    expect(rig.equipped01).toBe(1)
+    rig.update(0.016, camera, [crate])
+    expect(lights[0]!.visible).toBe(true)
+    expect(lights[0]!.intensity).toBeGreaterThan(0)
+
+    // Unequipping cuts the light immediately, even while the pointer is still
+    // visibly lowering (equipped01 remains high for many frames).
+    rig.setEquipped(false)
+    rig.update(0.016, camera, [crate])
+    expect(rig.equipped01).toBeGreaterThan(0.5)
+    expect(lights[0]!.visible).toBe(false)
+    for (let i = 0; i < 120; i++) rig.update(0.016, camera, [crate])
+    expect(rig.equipped01).toBe(0)
+    expect(lights[0]!.visible).toBe(false)
+    expect(lights[0]!.intensity).toBe(0)
+
     rig.dispose()
   })
 })

@@ -2,6 +2,10 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { isTestEnv } from '~/utils/three/math'
+import {
+  downgradeObjectMaterialsToLambert,
+  isLowGraphics
+} from '~/utils/three/materialQuality'
 
 /** Handheld pointer length the GLB normalizes to. */
 export const DEVICE_LENGTH = 0.17
@@ -31,8 +35,10 @@ export function setupLaserDeviceModel(options: {
   tipAnchor: THREE.Object3D
   bodyMaterial: THREE.Material
   geometries: THREE.BufferGeometry[]
+  materials?: THREE.Material[]
 }): Promise<void> {
-  const { group, tipAnchor, bodyMaterial, geometries } = options
+  const { group, tipAnchor, bodyMaterial, geometries, materials } = options
+  const low = isLowGraphics()
   const isTest = isTestEnv
 
   if (!isTest && typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -77,6 +83,10 @@ export function setupLaserDeviceModel(options: {
           .multiplyScalar(scale)
           .applyQuaternion(oriented.quaternion)
 
+        // Low: swap the loaded PBR materials for diffuse Lambert ones so the
+        // viewmodel does not pay PBR per-fragment cost.
+        if (low) downgradeObjectMaterialsToLambert(model, materials)
+
         // This scene has no environment map: clamp metalness so the body
         // never reads near-black.
         oriented.traverse((obj) => {
@@ -86,6 +96,7 @@ export function setupLaserDeviceModel(options: {
           mesh.receiveShadow = false
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
           for (const mat of mats as THREE.MeshStandardMaterial[]) {
+            if (!mat.isMeshStandardMaterial) continue
             mat.metalness = Math.min(mat.metalness, 0.25)
             mat.envMapIntensity = 0
           }

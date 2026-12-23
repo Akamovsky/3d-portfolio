@@ -21,6 +21,10 @@ import {
 } from '~/config/three/quality.config'
 import { initializeQuality } from '~/stores/qualityState'
 import { applyQualityPreset } from '~/utils/three/quality'
+import {
+  LOW_LIGHT_WARMUP_VARIANTS,
+  type LowLightVariant
+} from '~/utils/three/lowLightLadder'
 
 /** Yields to the next paint so the full-page loader shows each init stage. */
 function yieldFrame(): Promise<void> {
@@ -33,17 +37,12 @@ function yieldFrame(): Promise<void> {
 export function applySceneSize(
   instance: ThreeSceneInstance,
   container: HTMLElement,
-  quality: QualityPresetName,
-  resolutionScale = 1
+  quality: QualityPresetName
 ): void {
   const width = container.clientWidth || 1
   const height = container.clientHeight || 1
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
-  const basePixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
-  const pixelRatio =
-    quality === 'low'
-      ? Math.max(0.5, basePixelRatio * Math.min(1, Math.max(0.5, resolutionScale)))
-      : basePixelRatio
+  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
   setPixelRatio(pixelRatio)
   setViewport({ width, height })
   instance.renderer.setPixelRatio(pixelRatio)
@@ -66,14 +65,15 @@ export async function initializeStage(
 ): Promise<ThreeSceneInstance | null> {
   setLoadingProgress(0, 0)
 
+  // Two persisted modes (Low optimized / High original). Resolve the tier
+  // before creating the renderer and scene materials so renderer shadow type,
+  // lighting and materials are all built from one consistent setting.
+  const effectiveQuality = initializeQuality()
+
   const scene = createScene()
   const camera = createPerspectiveCamera(container.clientWidth || 1, container.clientHeight || 1)
   const renderer = createRenderer(canvas)
   const post = createComposer(renderer, scene, camera)
-
-  // Two persisted modes (Low optimized / High original); scene materials
-  // were already chosen from the same setting during construction.
-  const effectiveQuality = initializeQuality()
 
   await yieldFrame()
   if (isCancelled()) return null
@@ -219,6 +219,37 @@ export async function initializeStage(
     [false, false, true, true] // paper skipped → inside the room with the laser
   ]
 
+  // Low mode uses a larger, explicit visibility ladder (spot × point count ×
+  // room-lamp shadow presence) because it culls optional lights individually:
+  // inspection light off the desk, window glow outside the gallery, laser
+  // after unequip, corridor lights inside the room, etc.
+  const lowGraphics = effectiveQuality === 'low'
+  const inspectionLight = environment.paper.inspectionLight.light
+  const glowLight = environment.windows.glowLight
+  const openLamp = environment.room.roomOpenLamp
+  const lowFillers: THREE.Light[] = [
+    inspectionLight,
+    ...arrow1Lights,
+    ...environment.neon2.segmentLights,
+    ...environment.frames.fluorescent.segmentLights,
+    glowLight,
+    ...laserLights
+  ]
+  function applyLowLightVariant(variant: LowLightVariant): void {
+    for (const l of lowFillers) l.visible = false
+    for (const l of roomLights) l.visible = false
+    openLamp.visible = false
+    flashlight.light.visible = variant.spotOn
+    let remaining = variant.pointCount
+    if (variant.roomLampShadow) {
+      roomLights[0]!.visible = true
+      remaining -= 1
+    }
+    for (let i = 0; i < remaining; i++) {
+      lowFillers[i]!.visible = true
+    }
+  }
+
   const spawn = environmentConfig.spawn
   const b = environment.room.bounds
   const roomMidX = (b.xWest + b.xEast) / 2
@@ -264,44 +295,59 @@ export async function initializeStage(
   renderer.setSize(64, 36, false)
   post.setPixelRatio(1)
   post.setSize(64, 36)
-  // Every light-count variant is compiled AND drawn through the real composer
-  // HDR target (so program keys use the working color space / NoToneMapping)
+  // Every light-count variant is compiled AND drawn through the active output
+  // path (composer HDR target when bloom is on in High, direct canvas in Low)
   // for all four poses. This creates both shader programs and GPU pipeline
   // objects on first use behind the loader — a later doorway light-config
   // switch never pays a compile/pipeline hitch.
-  for (let vi = 0; vi < lightVariants.length; vi++) {
-    const [arrow1, gallery, room, laserOn] = lightVariants[vi]!
-    setOptionalLights(arrow1, gallery, room, laserOn)
-    // Populate the program cache for EVERY material (even off-camera ones)
-    // under this light variant, against the active output path: composer HDR
-    // target when bloom is on (High), or the direct canvas target in Low
-    // (tone-mapped output), so the first Low frame needs no shader compile.
-    if (post.isBloomEnabled()) {
+  if (lowGraphics) {
+    for (let vi = 0; vi < LOW_LIGHT_WARMUP_VARIANTS.length; vi++) {
+      applyLowLightVariant(LOW_LIGHT_WARMUP_VARIANTS[vi]!)
+      renderer.setRenderTarget(null)
+      renderer.compile(scene, camera)
+      for (const pose of poses) {
+        pose()
+        camera.updateMatrixWorld(true)
+        // First Low variant has the spotlight visible: bake its depth map.
+        flashlight.light.shadow.needsUpdate = vi === 0
+        post.render(0)
+      }
+      await yieldFrame()
+      if (isCancelled()) return null
+    }
+  } else {
+    for (let vi = 0; vi < lightVariants.length; vi++) {
+      const [arrow1, gallery, room, laserOn] = lightVariants[vi]!
+      setOptionalLights(arrow1, gallery, room, laserOn)
+      // Populate the program cache for EVERY material (even off-camera ones)
+      // under this light variant, against the composer HDR target.
       renderer.setRenderTarget(post.composer.renderTarget1)
       renderer.compile(scene, camera)
       renderer.setRenderTarget(null)
-    } else {
-      renderer.setRenderTarget(null)
-      renderer.compile(scene, camera)
+      for (const pose of poses) {
+        pose()
+        camera.updateMatrixWorld(true)
+        // Flashlight depth programs/pipelines are light-count independent:
+        // bake them across the four views on the first variant only.
+        flashlight.light.shadow.needsUpdate = vi === 0
+        post.render(0)
+      }
+      await yieldFrame()
+      if (isCancelled()) return null
     }
-    for (const pose of poses) {
-      pose()
-      camera.updateMatrixWorld(true)
-      // Flashlight depth programs/pipelines are light-count independent:
-      // bake them across the four views on the first variant only.
-      flashlight.light.shadow.needsUpdate = vi === 0
-      post.render(0)
-    }
-    await yieldFrame()
-    if (isCancelled()) return null
   }
 
   // Pre-bake the room lamp's OPEN-door cube shadow map: temporarily place the
   // sliding leaves open and render with roomOpenLamp active. The closed-door
   // map was already baked by the lit-room variants above (leaves closed).
-  const openLamp = environment.room.roomOpenLamp
+  // Low's open-lamp key (no spotlight, one point light with shadow) matches
+  // the precompiled (spotOn:false, pointCount:1, roomLampShadow:true) variant.
   environment.hallDoor.setPreviewOpen(1)
-  setOptionalLights(false, false, false, false)
+  if (lowGraphics) {
+    applyLowLightVariant({ spotOn: false, pointCount: 0, roomLampShadow: false })
+  } else {
+    setOptionalLights(false, false, false, false)
+  }
   openLamp.intensity = 34
   openLamp.visible = true
   openLamp.shadow.needsUpdate = true
@@ -313,7 +359,11 @@ export async function initializeStage(
   openLamp.intensity = 0
   openLamp.visible = false
   environment.hallDoor.setPreviewOpen(0)
-  setOptionalLights(false, false, false, false)
+  if (lowGraphics) {
+    applyLowLightVariant({ spotOn: false, pointCount: 0, roomLampShadow: false })
+  } else {
+    setOptionalLights(false, false, false, false)
+  }
 
   // Restore the real canvas size / pixel ratio / camera aspect after the tiny
   // warm-up draws.

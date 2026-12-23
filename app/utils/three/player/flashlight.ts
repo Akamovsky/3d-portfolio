@@ -3,6 +3,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { degToRad, isTestEnv } from '~/utils/three/math'
+import {
+  downgradeObjectMaterialsToLambert,
+  isLowGraphics
+} from '~/utils/three/materialQuality'
 
 export interface FlashlightRig {
   /** The device meshes — mount/unmount this on the swap. */
@@ -50,11 +54,12 @@ const MODEL_CENTER_Z = -0.02
  */
 export function createFlashlight(): FlashlightRig {
   const cfg = flashlightConfig
+  const low = isLowGraphics()
   const group = new THREE.Group()
   group.rotation.order = 'YXZ'
 
   const geometries: THREE.BufferGeometry[] = []
-  const materials: THREE.MeshStandardMaterial[] = []
+  const materials: THREE.Material[] = []
   let resolveReady: () => void = () => {}
   let readyDone = false
   const ready = new Promise<void>((resolve) => {
@@ -75,11 +80,13 @@ export function createFlashlight(): FlashlightRig {
   if (isTest) {
     const proxyGeometry = new THREE.BoxGeometry(0.064, 0.064, DEVICE_LENGTH)
     geometries.push(proxyGeometry)
-    const proxyMaterial = new THREE.MeshStandardMaterial({
-      color: 0x2a2d31, // stage-tested body tone
-      roughness: 0.42,
-      metalness: 0.6
-    })
+    const proxyMaterial = low
+      ? new THREE.MeshLambertMaterial({ color: 0x2a2d31 })
+      : new THREE.MeshStandardMaterial({
+          color: 0x2a2d31, // stage-tested body tone
+          roughness: 0.42,
+          metalness: 0.6
+        })
     materials.push(proxyMaterial)
     const proxy = new THREE.Mesh(proxyGeometry, proxyMaterial)
     proxy.position.z = MODEL_CENTER_Z
@@ -122,6 +129,9 @@ export function createFlashlight(): FlashlightRig {
             mesh.receiveShadow = false
           }
         })
+
+        // Low: replace the loaded PBR materials with diffuse Lambert ones.
+        if (low) downgradeObjectMaterialsToLambert(oriented, materials)
 
         group.add(oriented)
         markReady()
@@ -210,10 +220,10 @@ export function createFlashlight(): FlashlightRig {
   let reEquipDelay = 0
 
   function applyLevel() {
-    // Constant light count: the spotlight stays visible (intensity 0 when off)
-    // so toggling F / holstering never changes the scene's light count and
-    // therefore never triggers a full-scene shader recompile.
-    light.visible = true
+    // High keeps the spotlight mounted at intensity 0 so toggling F/holstering
+    // never changes the scene's light count. Low culls the spotlight from the
+    // fragment loop while it is off or holstered (precompiled light ladder).
+    light.visible = low ? level > 0.005 && holstered01 < 0.9 : true
     // Holstered: the beam fades out with the device's drop animation.
     light.intensity = cfg.intensity * level * brightness * (1 - holstered01)
     // Lens glow scales gently with brightness — enough feedback at the

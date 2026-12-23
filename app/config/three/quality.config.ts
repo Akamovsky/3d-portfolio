@@ -2,12 +2,12 @@
  * Two graphics quality modes:
  * - High (default): the original full-fidelity renderer — PBR/Physical
  *   materials, full-resolution decorative textures, every-frame flashlight
- *   shadows and full shadow range at native device resolution (up to 2×).
+ *   shadows and full shadow range at native device resolution (up to 3×).
  * - Low: the 60 FPS-oriented pipeline — direct forward rendering (no bloom
- *   composer), matte/diffuse materials (incl. the desk GLB), half-resolution
- *   wood/contact textures, 1× pixel ratio with adaptive resolution scaling
- *   if FPS drops below target, and sharply throttled flashlight shadows.
- *   Light layout, streaming and in-world text textures are unchanged.
+ *   composer), matte/diffuse materials (incl. desk/device GLBs), lighter
+ *   decorative textures, basic single-tap shadows, environment/light culling
+ *   and sharply throttled flashlight shadows. Rendering stays crisp at up to
+ *   2× DPR (never downscaled below the device DPR cap).
  */
 
 export type QualityPresetName = 'low' | 'high'
@@ -33,8 +33,9 @@ export interface QualityPreset {
 export const QUALITY_PRESETS: Record<QualityPresetName, QualityPreset> = {
   low: {
     label: 'Low',
-    description: 'Optimized — no bloom, lighter materials, throttled shadows and adaptive resolution tuned for 60 FPS.',
-    maxPixelRatio: { desktop: 1, touch: 1 },
+    description:
+      'Optimized — crisp up to 2× rendering, no bloom, lighter materials, culled lights, basic shadows and throttled updates tuned for 60 FPS.',
+    maxPixelRatio: { desktop: 2, touch: 2 },
     // Low bypasses the HDR composer (RenderPass + bloom mips + OutputPass)
     // and renders straight to the canvas; bloom was the heaviest pass.
     bloom: { enabled: false, maxWidth: 640, maxHeight: 360 },
@@ -89,20 +90,3 @@ export function resolveQualityPixelRatio(
   const cap = qualityPixelRatioCap(preset, touchOnly)
   return Math.min(Math.max(dpr, 0.5), cap)
 }
-
-
-/**
- * Low-mode adaptive resolution: when the frame rate dips the renderer lowers
- * its internal pixel ratio (HUD/DOM text stays crisp), and recovers slowly
- * once the frame rate is healthy again. Keeps Low at 60 FPS on weaker GPUs.
- */
-export const LOW_RENDER_SCALE = {
-  min: 0.6,
-  max: 1,
-  dropBelowFps: 55,
-  raiseAboveFps: 59,
-  stepDown: 0.12,
-  stepUp: 0.05,
-  samplesToDrop: 2,
-  samplesToRaise: 6
-} as const

@@ -4,6 +4,7 @@ import {
   flashlightShadowRebake,
   isInWindowZone,
   shouldActivateGallery,
+  shouldCullCorridorLights,
   shouldPlaySwapClick,
   shouldShowPaperFirstHint,
   resolveZoneHint
@@ -164,13 +165,14 @@ export function createTickDriver(): TickDriver {
     )
     ctx.environment.updateSections(ctx.player.body.x, paperStore.paper.value === 'onDesk')
     // Cull the corridor's neon/fluorescent lights while both corridor sections
-    // are streamed out (sealed inside the archive room). Their receivers are
-    // hidden and they are far beyond their light range, so lighting is
-    // unchanged, but the room's fragment loop drops five point lights. The
-    // variant is precompiled with the rest of the light ladder.
+    // are streamed out (sealed inside the archive room). In Low they are also
+    // culled the moment the player is inside the room even if the door is
+    // still open, dropping those point lights from the room's fragment loop.
+    // Every visibility combination is precompiled in the loader light ladder.
     const corridorVisible =
       ctx.environment.sections.hall1Vista.shown || ctx.environment.sections.hall2.shown
-    if (!corridorVisible) {
+    const lowGraphics = qualityStore.effective.value === 'low'
+    if (shouldCullCorridorLights(corridorVisible, insideRoom, lowGraphics)) {
       for (const l of ctx.environment.neon.segmentLights) l.visible = false
       for (const l of ctx.environment.neon2.segmentLights) l.visible = false
       for (const l of ctx.environment.frames.fluorescent.segmentLights) l.visible = false

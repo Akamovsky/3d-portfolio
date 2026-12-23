@@ -1,8 +1,19 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { createPictureFrames } from '~/utils/three/objects/props/createPictureFrames'
 import { skillsConfig, type SkillItem } from '~~/content/skills'
 import { environmentConfig } from '~/config/three/environment.config'
+import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
+import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+  } catch {
+    // jsdom storage may be unavailable
+  }
+  resetQualityState()
+})
 
 describe('picture frames & overhead fluorescent light (opposite wall)', () => {
   it('dynamically matches the count of configured tech stacks', () => {
@@ -214,5 +225,27 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
   it('disposes all segment lights and resources cleanly without errors', () => {
     const rig = createPictureFrames()
     expect(() => rig.dispose()).not.toThrow()
+  })
+
+  it('Low tier trims the fixture to two centered lights with Lambert casing and the same total output', () => {
+    setQualitySetting('low')
+    const rig = createPictureFrames()
+    const fluo = rig.fluorescent
+
+    expect(fluo.segmentLights).toHaveLength(2)
+    expect(fluo.casingMaterial.isMeshLambertMaterial).toBe(true)
+    expect(fluo.tubeMaterial.isMeshLambertMaterial).toBe(true)
+
+    const xs = fluo.segmentLights.map((l) => l.position.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(1.5)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(1.0)
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(-1.0)
+
+    for (let t = 0; t < 2; t += 0.016) rig.update('on', t, 0.016)
+    const total = fluo.segmentLights.reduce((sum, l) => sum + l.intensity, 0)
+    expect(total).toBeGreaterThan(9)
+    expect(total).toBeLessThan(11)
+    for (const light of fluo.segmentLights) expect(light.visible).toBe(true)
+    rig.dispose()
   })
 })

@@ -1,6 +1,10 @@
 import * as THREE from 'three'
 import { rendererConfig } from '~/config/three/renderer.config'
-import { resolveToneMapping, resolveShadowMapType } from './math'
+import {
+  resolveLowOrConfiguredShadowMapType,
+  resolveToneMapping
+} from './math'
+import { isLowGraphics } from './materialQuality'
 
 // -----------------------------------------------------------------------------
 // Global HDR reflection compression (one-time shader-chunk patch).
@@ -59,7 +63,10 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   renderer.info.autoReset = false
 
   renderer.shadowMap.enabled = rendererConfig.shadowsEnabled
-  renderer.shadowMap.type = resolveShadowMapType(rendererConfig.shadowMapType)
+  renderer.shadowMap.type = resolveLowOrConfiguredShadowMapType(
+    rendererConfig.shadowMapType,
+    isLowGraphics()
+  )
 
   renderer.toneMapping = resolveToneMapping(rendererConfig.toneMapping)
   renderer.toneMappingExposure = rendererConfig.toneMappingExposure

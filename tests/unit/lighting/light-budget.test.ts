@@ -1,6 +1,17 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { createStageEnvironment } from '~/utils/three/objects/stage/createStageEnvironment'
+import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
+import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
+
+afterEach(() => {
+  try {
+    window.localStorage.removeItem(QUALITY_STORAGE_KEY)
+  } catch {
+    // jsdom storage may be unavailable
+  }
+  resetQualityState()
+})
 
 /**
  * Light budget guard.
@@ -64,6 +75,40 @@ describe('scene light budget', () => {
     const lights = new Set(env.windows.windows.map((w) => w.glowLight))
     expect(lights.size).toBe(1)
     expect(env.windows.windows.length).toBeGreaterThan(1)
+
+    env.dispose()
+  })
+
+  it('Low tier stays under budget and starts with optional fill lights culled', () => {
+    setQualitySetting('low')
+    const camera = new THREE.PerspectiveCamera()
+    const env = createStageEnvironment(camera)
+
+    const counts = { ambient: 0, spot: 0, point: 0, other: 0 }
+    env.root.traverse((obj) => {
+      const light = obj as THREE.Light
+      if (!light.isLight || !light.visible) return
+      if ((obj as THREE.AmbientLight).isAmbientLight) counts.ambient++
+      else if ((obj as THREE.SpotLight).isSpotLight) counts.spot++
+      else if ((obj as THREE.PointLight).isPointLight) counts.point++
+      else counts.other++
+    })
+    // Inspection light lives on the camera; it is culled while on the desk.
+    camera.traverse((obj) => {
+      const light = obj as THREE.Light
+      if (!light.isLight || !light.visible) return
+      if ((obj as THREE.PointLight).isPointLight) counts.point++
+      else if ((obj as THREE.SpotLight).isSpotLight) counts.spot++
+      else counts.other++
+    })
+    const total = counts.ambient + counts.spot + counts.point + counts.other
+    expect(total).toBeLessThanOrEqual(MAX_TOTAL_LIGHTS)
+    expect(counts.point).toBeLessThanOrEqual(MAX_POINT_LIGHTS)
+
+    // Low fixture: two segment lights, not four.
+    expect(env.frames.fluorescent.segmentLights).toHaveLength(2)
+    expect(env.windows.glowLight.visible).toBe(false)
+    expect(env.paper.inspectionLight.light.visible).toBe(false)
 
     env.dispose()
   })

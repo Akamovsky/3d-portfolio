@@ -21,6 +21,8 @@ import { createTitleTexture } from './titleTexture'
 import { createTvContentScreen } from './tvContentTexture'
 import { createTvScreenController, type ScreenState } from './tvScreenState'
 import { createWindowFrames, type WindowInstance } from './windowFrames'
+import { isLowGraphics } from '~/utils/three/materialQuality'
+import { isWindowGlowInRange } from '~/utils/three/tickDecisions'
 
 export interface WindowSeriesRig {
   group: THREE.Group
@@ -76,12 +78,15 @@ export function createWindowSeries(
   // Frames use the exact matte plaster tone of the baseboard/crown family so
   // they read as part of the wall architecture instead of dropped-in metal.
   // -------------------------------------------------------------------------
+  const low = isLowGraphics()
   const frameMaterial = new THREE.MeshLambertMaterial({ color: 0x242426 })
-  const railMaterial = new THREE.MeshStandardMaterial({
-    color: 0x111318,
-    roughness: 0.55,
-    metalness: 0.65
-  })
+  const railMaterial = low
+    ? new THREE.MeshLambertMaterial({ color: 0x111318 })
+    : new THREE.MeshStandardMaterial({
+        color: 0x111318,
+        roughness: 0.55,
+        metalness: 0.65
+      })
   const tieMaterial = new THREE.MeshLambertMaterial({ color: 0x141519 })
   const screenMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
   const glassMaterial = new THREE.MeshBasicMaterial({
@@ -157,6 +162,9 @@ export function createWindowSeries(
     face + GLOW_LIGHT_Z_OFF
   )
   glowLight.castShadow = false
+  // Low hides the glow outside the gallery range (see update) to keep its
+  // point-light slot out of the corridor/room fragment loops.
+  glowLight.visible = !low
   // Moves every frame (rides the cart) — must be flagged dynamic so the
   // stage's static matrix bake leaves matrixAutoUpdate enabled. Without this
   // flag its matrixWorld freezes at the bake pose and every per-frame position
@@ -255,6 +263,9 @@ export function createWindowSeries(
     }
     glowLight.position.x = cartX
     glowLight.intensity = GLOW_LIGHT_INTENSITY * Math.max(GLOW_LIGHT_IDLE_FLOOR, brightestGlow)
+    if (low) {
+      glowLight.visible = isWindowGlowInRange(playerX, layout.zoneStartX, layout.zoneEndX)
+    }
   }
 
   function activeTvLink(): string | null {
