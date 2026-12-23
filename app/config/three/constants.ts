@@ -1,6 +1,8 @@
 export const THREE_COLORS = {
-  background: 0x0b0d12,
-  fog: 0x0b0d12,
+  // Pure black sky/void: matches the starfield's black backdrop and removes
+  // the blue-grey haze that showed as an opaque layer at corridor ends/sky.
+  background: 0x000000,
+  fog: 0x000000,
   // Vintage incandescent tint — pure-white ambient read clinical against
   // the warm-yellow practicals.
   ambient: 0xffe2c0,
