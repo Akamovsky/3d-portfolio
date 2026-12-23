@@ -16,6 +16,8 @@ export interface PostProcessingRig {
     maxWidth: number
     maxHeight: number
   }) => void
+  /** True while frames flow through the HDR composer (bloom on). */
+  isBloomEnabled: () => boolean
   /**
    * Render one frame: the full composer chain when bloom is enabled, or a
    * direct forward render to the canvas when bloom is off (Low preset) —
@@ -115,5 +117,14 @@ export function createComposer(
     composer.dispose()
   }
 
-  return { composer, bloomPass, setSize, setPixelRatio, setBloomQuality, render, dispose }
+  return {
+    composer,
+    bloomPass,
+    setSize,
+    setPixelRatio,
+    setBloomQuality,
+    isBloomEnabled: () => bloomEnabled,
+    render,
+    dispose
+  }
 }

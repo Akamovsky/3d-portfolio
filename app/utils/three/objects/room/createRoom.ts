@@ -102,11 +102,13 @@ export function createRoom(): RoomBuild {
 
   // Architectural Floor Transition Sill (Expansion Joint at the Hallway T-junction)
   // — spans the full (widened) mouth
-  const floorSillMat = new THREE.MeshStandardMaterial({
-    color: 0x181a1d,
-    roughness: 0.45,
-    metalness: 0.85
-  })
+  const floorSillMat = low
+    ? new THREE.MeshLambertMaterial({ color: 0x181a1d })
+    : new THREE.MeshStandardMaterial({
+        color: 0x181a1d,
+        roughness: 0.45,
+        metalness: 0.85
+      })
   const floorSill = new THREE.Mesh(new THREE.PlaneGeometry(0.08, hall2WidthZ), floorSillMat)
   floorSill.rotation.x = -Math.PI / 2
   floorSill.position.set(-cfg.width / 2, 0.001, hall2MidZ)
@@ -152,11 +154,13 @@ export function createRoom(): RoomBuild {
 
   // Architectural Ceiling Structural Beam at the Hallway T-junction — spans
   // the full (widened) mouth
-  const ceilingBeamMat = new THREE.MeshStandardMaterial({
-    color: 0x16181b,
-    roughness: 0.5,
-    metalness: 0.8
-  })
+  const ceilingBeamMat = low
+    ? new THREE.MeshLambertMaterial({ color: 0x16181b })
+    : new THREE.MeshStandardMaterial({
+        color: 0x16181b,
+        roughness: 0.5,
+        metalness: 0.8
+      })
   const ceilingBeam = new THREE.Mesh(new THREE.PlaneGeometry(0.12, hall2WidthZ), ceilingBeamMat)
   ceilingBeam.rotation.x = Math.PI / 2
   ceilingBeam.position.set(-cfg.width / 2, cfg.height - 0.001, hall2MidZ)

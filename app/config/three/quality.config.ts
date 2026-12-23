@@ -3,11 +3,11 @@
  * - High (default): the original full-fidelity renderer — PBR/Physical
  *   materials, full-resolution decorative textures, every-frame flashlight
  *   shadows and full shadow range at native device resolution (up to 2×).
- * - Low: the optimized pipeline — matte surfaces use lighter diffuse
- *   materials, decorative wood/contact textures are half-resolution with
- *   scale-corrected strokes, and flashlight shadows update on a throttle
- *   with a tighter far plane. Native 2× crispness, bloom, terrain/room light
- *   layout and in-world text textures are unchanged.
+ * - Low: the 60 FPS-oriented pipeline — direct forward rendering (no bloom
+ *   composer), matte/diffuse materials (incl. the desk GLB), half-resolution
+ *   wood/contact textures, 1× pixel ratio with adaptive resolution scaling
+ *   if FPS drops below target, and sharply throttled flashlight shadows.
+ *   Light layout, streaming and in-world text textures are unchanged.
  */
 
 export type QualityPresetName = 'low' | 'high'
@@ -33,13 +33,15 @@ export interface QualityPreset {
 export const QUALITY_PRESETS: Record<QualityPresetName, QualityPreset> = {
   low: {
     label: 'Low',
-    description: 'Optimized — lighter materials/textures and lighter shadow updates, still full native crispness.',
-    maxPixelRatio: { desktop: 2, touch: 2 },
-    bloom: { enabled: true, maxWidth: 640, maxHeight: 360 },
-    flashlightShadowSize: 1024,
-    flashlightShadowIntervalMs: 28,
-    flashlightShadowFar: 22,
-    roomLampShadowSize: 512
+    description: 'Optimized — no bloom, lighter materials, throttled shadows and adaptive resolution tuned for 60 FPS.',
+    maxPixelRatio: { desktop: 1, touch: 1 },
+    // Low bypasses the HDR composer (RenderPass + bloom mips + OutputPass)
+    // and renders straight to the canvas; bloom was the heaviest pass.
+    bloom: { enabled: false, maxWidth: 640, maxHeight: 360 },
+    flashlightShadowSize: 512,
+    flashlightShadowIntervalMs: 110,
+    flashlightShadowFar: 14,
+    roomLampShadowSize: 256
   },
   high: {
     label: 'High',
@@ -87,3 +89,20 @@ export function resolveQualityPixelRatio(
   const cap = qualityPixelRatioCap(preset, touchOnly)
   return Math.min(Math.max(dpr, 0.5), cap)
 }
+
+
+/**
+ * Low-mode adaptive resolution: when the frame rate dips the renderer lowers
+ * its internal pixel ratio (HUD/DOM text stays crisp), and recovers slowly
+ * once the frame rate is healthy again. Keeps Low at 60 FPS on weaker GPUs.
+ */
+export const LOW_RENDER_SCALE = {
+  min: 0.6,
+  max: 1,
+  dropBelowFps: 55,
+  raiseAboveFps: 59,
+  stepDown: 0.12,
+  stepUp: 0.05,
+  samplesToDrop: 2,
+  samplesToRaise: 6
+} as const

@@ -3,12 +3,19 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface DoorMaterials {
-  glassMat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
-  backingMat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
-  frameMat: THREE.MeshStandardMaterial
-  trackMat: THREE.MeshStandardMaterial
-  sensorBodyMat: THREE.MeshStandardMaterial
-  ledMat: THREE.MeshStandardMaterial
+  glassMat:
+    | THREE.MeshPhysicalMaterial
+    | THREE.MeshStandardMaterial
+    | THREE.MeshPhongMaterial
+  backingMat:
+    | THREE.MeshPhysicalMaterial
+    | THREE.MeshStandardMaterial
+    | THREE.MeshPhongMaterial
+    | THREE.MeshLambertMaterial
+  frameMat: THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshLambertMaterial
+  trackMat: THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshLambertMaterial
+  sensorBodyMat: THREE.MeshStandardMaterial | THREE.MeshPhongMaterial | THREE.MeshLambertMaterial
+  ledMat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
 }
 
 export interface DoorKit {
@@ -90,14 +97,14 @@ function createDoorMaterials(textures: THREE.Texture[]): DoorMaterials {
   const env = makeReflectionEnv(textures)
   const low = isLowGraphics()
   const glassMat = low
-    ? new THREE.MeshStandardMaterial({
+    ? new THREE.MeshPhongMaterial({
         color: 0x1a222a,
-        metalness: 0,
-        roughness: 0.05,
+        specular: 0x8fa7bb,
+        shininess: 120,
         transparent: true,
         opacity: 0.82,
         envMap: env,
-        envMapIntensity: 2.2
+        reflectivity: 0.65
       })
     : new THREE.MeshPhysicalMaterial({
         color: 0x1a222a,
@@ -111,15 +118,12 @@ function createDoorMaterials(textures: THREE.Texture[]): DoorMaterials {
         envMapIntensity: 2.2
       })
   const backingMat = low
-    ? new THREE.MeshStandardMaterial({
-        // Opaque smoked backing: kills the void view when the neighbouring
-        // streaming section unloads, while its own env reflection keeps the
-        // glassy read from whichever side faces the player.
+    ? new THREE.MeshPhongMaterial({
         color: 0x10161c,
-        metalness: 0.1,
-        roughness: 0.08,
+        specular: 0x26323d,
+        shininess: 40,
         envMap: env,
-        envMapIntensity: 1.8
+        reflectivity: 0.35
       })
     : new THREE.MeshPhysicalMaterial({
         color: 0x10161c,
@@ -130,33 +134,61 @@ function createDoorMaterials(textures: THREE.Texture[]): DoorMaterials {
         envMap: env,
         envMapIntensity: 1.8
       })
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: 0x4e5863,
-    roughness: 0.26,
-    metalness: 0.9,
-    envMap: env,
-    envMapIntensity: 1.5
-  })
-  const trackMat = new THREE.MeshStandardMaterial({
-    color: 0x2a3037,
-    roughness: 0.46,
-    metalness: 0.55,
-    envMap: env,
-    envMapIntensity: 0.8
-  })
-  const sensorBodyMat = new THREE.MeshStandardMaterial({
-    color: 0x343b43,
-    roughness: 0.3,
-    metalness: 0.6,
-    envMap: env,
-    envMapIntensity: 1.2
-  })
-  const ledMat = new THREE.MeshStandardMaterial({
-    color: 0x180b0b,
-    emissive: 0xff2a1e,
-    emissiveIntensity: 0.45,
-    roughness: 0.4
-  })
+  const frameMat = low
+    ? new THREE.MeshPhongMaterial({
+        color: 0x4e5863,
+        specular: 0x7f8e9c,
+        shininess: 52,
+        envMap: env,
+        reflectivity: 0.45
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x4e5863,
+        roughness: 0.26,
+        metalness: 0.9,
+        envMap: env,
+        envMapIntensity: 1.5
+      })
+  const trackMat = low
+    ? new THREE.MeshPhongMaterial({
+        color: 0x2a3037,
+        specular: 0x454f58,
+        shininess: 30,
+        envMap: env,
+        reflectivity: 0.25
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x2a3037,
+        roughness: 0.46,
+        metalness: 0.55,
+        envMap: env,
+        envMapIntensity: 0.8
+      })
+  const sensorBodyMat = low
+    ? new THREE.MeshPhongMaterial({
+        color: 0x343b43,
+        specular: 0x505a64,
+        shininess: 34
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x343b43,
+        roughness: 0.3,
+        metalness: 0.6,
+        envMap: env,
+        envMapIntensity: 1.2
+      })
+  const ledMat = low
+    ? new THREE.MeshLambertMaterial({
+        color: 0x180b0b,
+        emissive: 0xff2a1e,
+        emissiveIntensity: 0.45
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x180b0b,
+        emissive: 0xff2a1e,
+        emissiveIntensity: 0.45,
+        roughness: 0.4
+      })
   return { glassMat, backingMat, frameMat, trackMat, sensorBodyMat, ledMat }
 }
 

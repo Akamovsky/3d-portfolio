@@ -4,6 +4,7 @@ import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { environmentConfig } from '~/config/three/environment.config'
 import type { CollisionBox } from '~/utils/three/collision'
 import { isTestEnv } from '~/utils/three/math'
+import { isLowGraphics } from '~/utils/three/materialQuality'
 
 export interface DeskBuild {
   group: THREE.Group
@@ -29,6 +30,7 @@ export function createDesk(): DeskBuild {
 
   // 1. In test environments (Vitest/Node), provide a synchronous proxy mesh for spatial grounding tests
   const isTest = isTestEnv
+  const low = isLowGraphics()
 
   if (isTest) {
     const testMat = new THREE.MeshStandardMaterial({ color: 0x3d3126 })
@@ -88,6 +90,29 @@ export function createDesk(): DeskBuild {
         model.position.set(-centerX * scaleX, -bbox.min.y * scaleY, -centerZ * scaleZ)
 
         // Configure shadows & darken wood material slightly to blend with dark room aesthetic
+        const lowMaterials = new Map<THREE.Material, THREE.Material>()
+        const downgrade = (mat: THREE.Material): THREE.Material => {
+          if (!low || !(mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) return mat
+          const cached = lowMaterials.get(mat)
+          if (cached) return cached
+          const std = mat as THREE.MeshStandardMaterial
+          // Low: the desk is the scene's heaviest mesh (36.5k tris) — swap its
+          // PBR material for cheap diffuse shading with the same diffuse map.
+          const lambert = new THREE.MeshLambertMaterial({
+            name: std.name,
+            color: std.color.clone(),
+            map: std.map ?? null,
+            emissive: std.emissive ? std.emissive.clone() : new THREE.Color(0x000000),
+            emissiveMap: std.emissiveMap ?? null,
+            alphaMap: std.alphaMap ?? null,
+            transparent: std.transparent,
+            opacity: std.opacity,
+            alphaTest: std.alphaTest,
+            side: THREE.FrontSide
+          })
+          lowMaterials.set(mat, lambert)
+          return lambert
+        }
         model.traverse((child) => {
           const mesh = child as THREE.Mesh
           if (mesh.isMesh) {
@@ -96,19 +121,26 @@ export function createDesk(): DeskBuild {
             mesh.castShadow = true
             mesh.receiveShadow = true
             if (mesh.material) {
-              const mat = mesh.material as THREE.MeshStandardMaterial
-              mat.color.setRGB(0.82, 0.78, 0.74)
-              mat.roughness = 0.88
-              mat.metalness = 0.02
-              // The GLB declares doubleSided, but this is a closed solid desk —
-              // backfaces are never visible. FrontSide halves both the fragment
-              // work and the shadow-pass geometry for the scene's heaviest mesh
-              // (36.5k triangles), which is what made walking up to it cost ~20fps.
-              mat.side = THREE.FrontSide
-              mat.needsUpdate = true
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+              for (const raw of mats) {
+                const mat = raw as THREE.MeshStandardMaterial
+                mat.color.setRGB(0.82, 0.78, 0.74)
+                if (mat.roughness !== undefined) mat.roughness = 0.88
+                if (mat.metalness !== undefined) mat.metalness = 0.02
+                // The GLB declares doubleSided, but this is a closed solid desk —
+                // backfaces are never visible. FrontSide halves both the fragment
+                // work and the shadow-pass geometry for the scene's heaviest mesh
+                // (36.5k triangles), which is what made walking up to it cost ~20fps.
+                mat.side = THREE.FrontSide
+                mat.needsUpdate = true
+              }
+              const mapped = mats.map(downgrade)
+              mesh.material = Array.isArray(mesh.material) ? mapped : mapped[0]!
             }
           }
         })
+        // The original PBR materials are no longer referenced by the model.
+        for (const [src] of lowMaterials) src.dispose()
 
         group.add(model)
         model.updateMatrixWorld(true)
@@ -122,10 +154,12 @@ export function createDesk(): DeskBuild {
         // invisible one.
         console.warn('Failed to load wood_table.glb, using fallback desk:', err)
         loaded = true
-        const fallbackMat = new THREE.MeshStandardMaterial({
-          color: cfg.woodColor,
-          roughness: 0.88
-        })
+        const fallbackMat = low
+          ? new THREE.MeshLambertMaterial({ color: cfg.woodColor })
+          : new THREE.MeshStandardMaterial({
+              color: cfg.woodColor,
+              roughness: 0.88
+            })
         const fallback = new THREE.Mesh(
           new THREE.BoxGeometry(cfg.width, cfg.height, cfg.depth),
           fallbackMat

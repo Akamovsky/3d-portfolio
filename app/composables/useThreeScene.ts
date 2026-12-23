@@ -18,6 +18,10 @@ import { playerConfig } from '~/config/three/player.config'
 import type { QualityPresetName } from '~/config/three/quality.config'
 import { useQualityState } from '~/stores/qualityState'
 import { applyQualityPreset } from '~/utils/three/quality'
+import {
+  createLowRenderScaleState,
+  stepLowRenderScale
+} from '~/utils/three/adaptiveResolution'
 
 export interface ThreeSceneInstance {
   scene: THREE.Scene
@@ -56,11 +60,17 @@ export function useThreeScene() {
   let fpsFrames = 0
   let fpsElapsed = 0
   let appliedQuality: QualityPresetName | null = null
+  let lowScaleState = createLowRenderScaleState()
   const driver = createTickDriver()
 
   function handleResize(): void {
     if (!instance.value || !containerEl) return
-    applySceneSize(instance.value, containerEl, qualityStore.effective.value)
+    applySceneSize(
+      instance.value,
+      containerEl,
+      qualityStore.effective.value,
+      lowScaleState.scale
+    )
   }
 
   function tick(time: number): void {
@@ -72,6 +82,8 @@ export function useThreeScene() {
     lastTime = time
     elapsed += dt
     frameCount++
+
+    const effectiveQuality = qualityStore.effective.value
 
     // Sample real frame rate twice a second. Uses the unclamped delta so a
     // genuine stall reports as a low number instead of being hidden by the
@@ -89,13 +101,30 @@ export function useThreeScene() {
       setFps(fps)
       fpsFrames = 0
       fpsElapsed = 0
+
+      // Low mode: adapt the internal 3D resolution toward a steady 60 FPS.
+      // The DOM HUD stays at native sharpness; only the canvas render scale
+      // steps down (to 0.6x min) when samples stay below target.
+      if (effectiveQuality === 'low') {
+        const next = stepLowRenderScale(lowScaleState, fps, true)
+        if (next.scale !== lowScaleState.scale && containerEl) {
+          lowScaleState = next
+          applySceneSize(ctx, containerEl, effectiveQuality, lowScaleState.scale)
+        } else {
+          lowScaleState = next
+        }
+      } else {
+        lowScaleState = createLowRenderScaleState()
+      }
     }
 
     // Apply a newly selected quality preset before this frame renders.
-    const effectiveQuality = qualityStore.effective.value
     if (effectiveQuality !== appliedQuality) {
       appliedQuality = effectiveQuality
-      if (containerEl) applySceneSize(ctx, containerEl, effectiveQuality)
+      lowScaleState = createLowRenderScaleState()
+      if (containerEl) {
+        applySceneSize(ctx, containerEl, effectiveQuality, lowScaleState.scale)
+      }
       applyQualityPreset(ctx, effectiveQuality)
     }
 
@@ -121,6 +150,7 @@ export function useThreeScene() {
       if (!created || generation !== initGeneration) return
       instance.value = created
       appliedQuality = qualityStore.effective.value
+      lowScaleState = createLowRenderScaleState()
 
       resizeObserver = new ResizeObserver(handleResize)
       resizeObserver.observe(container)
@@ -167,7 +197,9 @@ export function useThreeScene() {
               aboutPhotoMood: created.environment.paper.photoMood(),
               neon: useNeonState().neon.value,
               quality: qualityStore.effective.value,
-              qualitySetting: qualityStore.setting.value
+              qualitySetting: qualityStore.setting.value,
+              resolutionScale: lowScaleState.scale,
+              pixelRatio: created.renderer.getPixelRatio()
             }
           }
         }

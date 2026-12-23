@@ -25,6 +25,13 @@ function readStoredSetting(): QualityPresetName {
   }
 }
 
+function applyQualityClass(setting: QualityPresetName): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.classList.toggle('quality-low', setting === 'low')
+  root.classList.toggle('quality-high', setting === 'high')
+}
+
 function persistSetting(setting: QualityPresetName): void {
   if (typeof window === 'undefined') return
   try {
@@ -41,6 +48,7 @@ export function useQualityState(): QualityState {
       setting: ref<QualityPresetName>(initial),
       effective: ref<QualityPresetName>(initial)
     }
+    applyQualityClass(initial)
   }
   return state
 }
@@ -49,6 +57,7 @@ export function useQualityState(): QualityState {
 export function initializeQuality(): QualityPresetName {
   const s = useQualityState()
   s.effective.value = s.setting.value
+  applyQualityClass(s.setting.value)
   return s.effective.value
 }
 
@@ -59,6 +68,7 @@ export function setQualitySetting(next: QualitySettingInput): boolean {
   if (s.setting.value === next) return false
   s.setting.value = next
   s.effective.value = next
+  applyQualityClass(next)
   persistSetting(next)
   return true
 }

@@ -33,12 +33,17 @@ function yieldFrame(): Promise<void> {
 export function applySceneSize(
   instance: ThreeSceneInstance,
   container: HTMLElement,
-  quality: QualityPresetName
+  quality: QualityPresetName,
+  resolutionScale = 1
 ): void {
   const width = container.clientWidth || 1
   const height = container.clientHeight || 1
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1
-  const pixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
+  const basePixelRatio = resolveQualityPixelRatio(dpr, isTouchOnlyDevice(), quality)
+  const pixelRatio =
+    quality === 'low'
+      ? Math.max(0.5, basePixelRatio * Math.min(1, Math.max(0.5, resolutionScale)))
+      : basePixelRatio
   setPixelRatio(pixelRatio)
   setViewport({ width, height })
   instance.renderer.setPixelRatio(pixelRatio)
@@ -268,10 +273,17 @@ export async function initializeStage(
     const [arrow1, gallery, room, laserOn] = lightVariants[vi]!
     setOptionalLights(arrow1, gallery, room, laserOn)
     // Populate the program cache for EVERY material (even off-camera ones)
-    // under this light variant, keyed against the composer HDR target state.
-    renderer.setRenderTarget(post.composer.renderTarget1)
-    renderer.compile(scene, camera)
-    renderer.setRenderTarget(null)
+    // under this light variant, against the active output path: composer HDR
+    // target when bloom is on (High), or the direct canvas target in Low
+    // (tone-mapped output), so the first Low frame needs no shader compile.
+    if (post.isBloomEnabled()) {
+      renderer.setRenderTarget(post.composer.renderTarget1)
+      renderer.compile(scene, camera)
+      renderer.setRenderTarget(null)
+    } else {
+      renderer.setRenderTarget(null)
+      renderer.compile(scene, camera)
+    }
     for (const pose of poses) {
       pose()
       camera.updateMatrixWorld(true)

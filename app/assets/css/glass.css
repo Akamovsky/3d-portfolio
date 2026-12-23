@@ -168,3 +168,24 @@ html[lang='fa'] .zone-desc {
     line-height: 1.5 !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Low (optimized) quality: HUD glass keeps its translucent plate but drops
+ * backdrop-filter blur. Each blurred HUD node over the live WebGL canvas
+ * forces costly compositor read-back/re-blur every frame — on Low we spend
+ * that budget on keeping the 3D view at 60 FPS instead.
+ * ------------------------------------------------------------------------- */
+html.quality-low *,
+html.quality-low *::before,
+html.quality-low *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.quality-low .hud-tag,
+html.quality-low .zone-hint,
+html.quality-low .glass-panel {
+  background: rgba(13, 15, 19, 0.88);
+}
+html.quality-low .glass-backdrop {
+  background: rgba(4, 6, 10, 0.55);
+}

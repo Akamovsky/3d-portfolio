@@ -47,11 +47,11 @@ describe('two graphics quality modes (Low optimized / High maximum fidelity)', (
     expect(DEFAULT_QUALITY_SETTING).toBe('high')
     expect(QUALITY_SETTINGS).toEqual(['low', 'high'])
     expect(Object.keys(QUALITY_PRESETS).sort()).toEqual(['high', 'low'])
-    // Low keeps the optimized 2x / 640x360 bloom / 1024-512 shadow profile.
-    expect(QUALITY_PRESETS.low.maxPixelRatio).toEqual({ desktop: 2, touch: 2 })
-    expect(QUALITY_PRESETS.low.bloom).toEqual({ enabled: true, maxWidth: 640, maxHeight: 360 })
-    expect(QUALITY_PRESETS.low.flashlightShadowSize).toBe(1024)
-    expect(QUALITY_PRESETS.low.roomLampShadowSize).toBe(512)
+    // Low: 1x cap + adaptive downscale, no bloom composer, 512/256 shadows.
+    expect(QUALITY_PRESETS.low.maxPixelRatio).toEqual({ desktop: 1, touch: 1 })
+    expect(QUALITY_PRESETS.low.bloom).toEqual({ enabled: false, maxWidth: 640, maxHeight: 360 })
+    expect(QUALITY_PRESETS.low.flashlightShadowSize).toBe(512)
+    expect(QUALITY_PRESETS.low.roomLampShadowSize).toBe(256)
     // High is strictly the full-fidelity mode: up to 3x DPR, uncapped bloom,
     // 2048 flashlight shadows, 1024 room cube shadows and every-frame updates.
     expect(QUALITY_PRESETS.high.maxPixelRatio).toEqual({ desktop: 3, touch: 3 })
@@ -59,6 +59,7 @@ describe('two graphics quality modes (Low optimized / High maximum fidelity)', (
     expect(QUALITY_PRESETS.high.bloom.maxWidth).toBeGreaterThan(
       QUALITY_PRESETS.low.bloom.maxWidth
     )
+    expect(QUALITY_PRESETS.low.bloom.enabled).toBe(false)
     expect(QUALITY_PRESETS.high.flashlightShadowSize).toBe(2048)
     expect(QUALITY_PRESETS.high.roomLampShadowSize).toBe(1024)
     expect(QUALITY_PRESETS.high.flashlightShadowIntervalMs).toBe(0)
@@ -70,15 +71,19 @@ describe('two graphics quality modes (Low optimized / High maximum fidelity)', (
     )
   })
 
-  it('resolves pixel ratios against each mode cap (Low 2x, High 3x)', () => {
-    for (const preset of ['low', 'high'] as const) {
-      expect(resolveQualityPixelRatio(1.5, true, preset)).toBe(1.5)
-      expect(resolveQualityPixelRatio(0.3, false, preset)).toBe(0.5)
-      expect(resolveQualityPixelRatio(1, false, preset)).toBe(1)
-      expect(resolveQualityPixelRatio(Number.NaN, false, preset)).toBe(1)
-    }
-    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(2)
-    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(2)
+  it('resolves pixel ratios against each mode cap (Low 1x, High 3x)', () => {
+    // High keeps device DPR up to its 3x cap.
+    expect(resolveQualityPixelRatio(1.5, true, 'high')).toBe(1.5)
+    expect(resolveQualityPixelRatio(0.3, false, 'high')).toBe(0.5)
+    expect(resolveQualityPixelRatio(1, false, 'high')).toBe(1)
+    expect(resolveQualityPixelRatio(Number.NaN, false, 'high')).toBe(1)
+    // Low starts at 1x max (adaptive scaling can lower it further at runtime).
+    expect(resolveQualityPixelRatio(1.5, true, 'low')).toBe(1)
+    expect(resolveQualityPixelRatio(0.3, false, 'low')).toBe(0.5)
+    expect(resolveQualityPixelRatio(1, false, 'low')).toBe(1)
+    expect(resolveQualityPixelRatio(Number.NaN, false, 'low')).toBe(1)
+    expect(resolveQualityPixelRatio(3, false, 'low')).toBe(1)
+    expect(resolveQualityPixelRatio(3, true, 'low')).toBe(1)
     expect(resolveQualityPixelRatio(3, false, 'high')).toBe(3)
     expect(resolveQualityPixelRatio(3, true, 'high')).toBe(3)
     expect(resolveQualityPixelRatio(2, false, 'high')).toBe(2)
@@ -110,6 +115,7 @@ describe('quality store (persisted two-mode choice)', () => {
     expect(setQualitySetting('low')).toBe(true)
     expect(useQualityState().setting.value).toBe('low')
     expect(window.localStorage.getItem(QUALITY_STORAGE_KEY)).toBe('low')
+    expect(document.documentElement.classList.contains('quality-low')).toBe(true)
     // Selecting the same mode again is a no-op.
     expect(setQualitySetting('low')).toBe(false)
     // Invalid legacy values never persist.
@@ -192,9 +198,9 @@ describe('applyQualityPreset', () => {
     applyQualityPreset(instance, 'low')
     expect(bloomCalls[1]).toEqual(QUALITY_PRESETS.low.bloom)
     expect(flashShadow.camera.far).toBe(QUALITY_PRESETS.low.flashlightShadowFar)
-    expect(flashShadow.mapSize.toArray()).toEqual([1024, 1024])
-    expect(lampShadow.mapSize.toArray()).toEqual([512, 512])
-    expect(openLampShadow.mapSize.toArray()).toEqual([512, 512])
+    expect(flashShadow.mapSize.toArray()).toEqual([512, 512])
+    expect(lampShadow.mapSize.toArray()).toEqual([256, 256])
+    expect(openLampShadow.mapSize.toArray()).toEqual([256, 256])
     // Applying Low again to identical shadow sizes is a shadow-buffer no-op.
     flashShadow.needsUpdate = false
     lampShadow.needsUpdate = false
