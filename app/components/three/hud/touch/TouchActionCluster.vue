@@ -71,46 +71,83 @@ function onActionPress(event: PointerEvent): void {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border-radius: 50%;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 221, 170, 0.24);
+  background: var(--glass-disc-bg);
   -webkit-backdrop-filter: blur(8px) saturate(1.25);
   backdrop-filter: blur(8px) saturate(1.25);
-  color: #e8dec8;
+  color: var(--ui-ink);
   font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
   letter-spacing: 0.1em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   cursor: pointer;
-  transition: background 0.12s ease, transform 0.12s ease, border-color 0.12s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.3),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(5, 7, 11, 0.95),
+    0 8px 0 -2px rgba(5, 7, 11, 0.42),
+    0 14px 24px rgba(0, 0, 0, 0.48);
+  transition:
+    transform 0.15s var(--ui-ease),
+    box-shadow 0.15s var(--ui-ease),
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .touch-btn:active {
-  transform: scale(0.95);
-  background: rgba(255, 190, 90, 0.25);
+  transform: translateY(2px) scale(0.96);
+  color: #ffd28a;
+  border-color: rgba(255, 190, 90, 0.78);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.58),
+    0 1px 0 rgba(5, 7, 11, 0.95),
+    0 4px 10px rgba(0, 0, 0, 0.38),
+    0 0 20px rgba(255, 190, 90, 0.18);
 }
 
 .action-btn {
   width: 5rem;
   height: 5rem;
   font-size: 0.8rem;
-  font-weight: bold;
+  font-weight: 700;
 }
 
 .action-btn.is-active {
-  border-color: rgba(255, 190, 90, 0.95);
-  background: rgba(70, 48, 18, 0.55);
+  border-color: rgba(255, 214, 150, 0.92);
+  color: #ffe2b0;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.24), transparent 42%),
+    linear-gradient(155deg, #d4943f 0%, #8b521b 55%, #3d2309 100%);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.4),
+    inset 0 -2px 5px rgba(50, 25, 4, 0.5),
+    0 4px 0 #3a220a,
+    0 8px 0 -2px rgba(5, 7, 11, 0.42),
+    0 14px 24px rgba(0, 0, 0, 0.48),
+    0 0 24px rgba(255, 190, 90, 0.25);
 }
 
 .run-btn {
   width: 5rem;
   height: 2.9rem;
-  border-radius: 999px;
   font-size: 0.72rem;
 }
 
 .run-btn.is-on {
-  border-color: rgba(255, 190, 90, 0.95);
-  background: rgba(70, 48, 18, 0.6);
-  color: #ffbe5a;
+  border-color: rgba(255, 234, 188, 0.88);
+  background: linear-gradient(180deg, #ffd892 0%, #d8953f 56%, #9c5c1d 100%);
+  color: #241304;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(85, 45, 6, 0.35),
+    0 4px 0 #684014,
+    0 8px 0 -2px rgba(5, 7, 11, 0.42),
+    0 14px 24px rgba(0, 0, 0, 0.48),
+    0 0 20px rgba(255, 180, 80, 0.2);
 }
 
 @media (max-height: 430px) {

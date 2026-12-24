@@ -56,9 +56,17 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
   position: relative;
   width: 3.4rem;
   height: 3.4rem;
-  margin-bottom: 1.4rem;
-  border: 1px solid rgba(255, 190, 90, 0.55);
-  border-radius: 0.9rem;
+  margin-bottom: 1.6rem;
+  border: 1px solid rgba(255, 214, 150, 0.72);
+  border-radius: 0.95rem;
+  background:
+    linear-gradient(135deg, rgba(255, 214, 150, 0.26) 0%, rgba(130, 82, 28, 0.28) 48%, rgba(17, 22, 32, 0.7) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 230, 0.55),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.45),
+    0 8px 0 -2px rgba(8, 11, 16, 0.92),
+    0 14px 24px rgba(0, 0, 0, 0.55),
+    0 0 34px rgba(255, 190, 90, 0.22);
   transform: rotate(45deg);
   animation: loader-pulse 2.2s ease-in-out infinite;
 }
@@ -67,70 +75,104 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 0.7rem;
-  height: 0.7rem;
-  margin: -0.35rem 0 0 -0.35rem;
+  width: 0.76rem;
+  height: 0.76rem;
+  margin: -0.38rem 0 0 -0.38rem;
   border-radius: 50%;
-  background: #ffbe5a;
+  background: radial-gradient(circle at 34% 30%, #fff9e8 0%, #ffd58c 42%, #c47722 100%);
+  box-shadow:
+    0 0 14px rgba(255, 190, 90, 0.85),
+    0 0 34px rgba(255, 160, 60, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8);
 }
 
 @keyframes loader-pulse {
   0%,
   100% {
-    opacity: 0.75;
+    opacity: 0.82;
+    transform: rotate(45deg) translateY(0) scale(0.98);
   }
   50% {
     opacity: 1;
+    transform: rotate(45deg) translateY(-5px) scale(1.02);
   }
 }
 
 .loader-title {
   margin: 0;
   font-size: clamp(1.5rem, 6vw, 2.3rem);
-  font-weight: normal;
-  letter-spacing: 0.34em;
+  font-weight: 600;
+  letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: #fff;
+  color: #fff6e6;
+  text-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.35),
+    0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 .loader-sub {
-  margin: 0.6rem 0 0;
+  margin: 0.65rem 0 0;
   font-size: 0.75rem;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(216, 211, 200, 0.6);
+  color: rgba(255, 210, 145, 0.66);
 }
 
 .loader-steps {
-  width: min(22rem, 88vw);
+  width: min(23rem, 88vw);
   margin-top: 1.8rem;
+  padding: 0.65rem 0.8rem;
   display: grid;
-  gap: 0.55rem;
+  gap: 0.3rem;
   text-align: left;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 221, 170, 0.13);
+  background: linear-gradient(
+    160deg,
+    rgba(35, 45, 63, 0.56) 0%,
+    rgba(15, 20, 30, 0.62) 55%,
+    rgba(8, 11, 17, 0.7) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 5px 0 -2px rgba(5, 7, 11, 0.85),
+    0 18px 38px rgba(0, 0, 0, 0.48);
 }
 
 .loader-step {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  font-size: 0.95rem;
+  padding: 0.22rem 0.35rem;
+  border-radius: 9px;
+  font-size: 0.92rem;
   color: rgba(216, 211, 200, 0.42);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .loader-step.is-done {
-  color: #e8dec8;
+  color: #e9dfcc;
 }
 
 .loader-step.is-active {
-  color: #fff;
+  color: #fff6e6;
+  background: linear-gradient(90deg, rgba(255, 190, 90, 0.14), transparent 78%);
+  box-shadow: inset 2px 0 0 rgba(255, 190, 90, 0.7);
 }
 
 .step-icon {
   flex: none;
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.45rem;
+  height: 1.45rem;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 224, 175, 0.2);
+  background: linear-gradient(155deg, #2a3344 0%, #141a25 65%, #0c1017 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.2),
+    0 2px 0 rgba(5, 7, 11, 0.85);
   display: grid;
   place-items: center;
   font-size: 0.72rem;
@@ -138,13 +180,22 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
 }
 
 .loader-step.is-done .step-icon {
-  border-color: rgba(255, 190, 90, 0.85);
-  color: #ffbe5a;
+  border-color: rgba(255, 205, 135, 0.85);
+  background: linear-gradient(180deg, #ffdd9d 0%, #d9963f 58%, #a86522 100%);
+  color: #2a1705;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 2px 0 #684014,
+    0 0 12px rgba(255, 190, 90, 0.22);
 }
 
 .loader-step.is-active .step-icon {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 224, 175, 0.3);
   border-top-color: #ffbe5a;
+  background: linear-gradient(155deg, #2a3344 0%, #141a25 65%, #0c1017 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.22),
+    0 0 14px rgba(255, 190, 90, 0.28);
   animation: loader-spin 0.9s linear infinite;
 }
 
@@ -155,28 +206,97 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
 }
 
 .loader-bar {
-  width: min(22rem, 88vw);
-  height: 6px;
-  margin-top: 1.6rem;
+  position: relative;
+  width: min(23rem, 88vw);
+  height: 10px;
+  margin-top: 1.35rem;
+  padding: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, #070a10 0%, #141a26 100%);
+  border: 1px solid rgba(255, 221, 170, 0.16);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 247, 232, 0.09);
   overflow: hidden;
 }
 
 .loader-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #ffbe5a, #ff8a3d);
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.24), transparent 24%),
+    linear-gradient(90deg, #d98f32 0%, #ffbe5a 58%, #ffe2ae 100%);
+  box-shadow:
+    0 0 14px rgba(255, 190, 90, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: width 0.45s ease;
 }
 
 .loader-meta {
-  width: min(22rem, 88vw);
-  margin-top: 0.55rem;
+  width: min(23rem, 88vw);
+  margin-top: 0.62rem;
   display: flex;
   justify-content: space-between;
   font-family: 'Courier New', monospace;
-  font-size: 0.75rem;
-  color: rgba(216, 211, 200, 0.75);
+  font-size: 0.73rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 224, 178, 0.65);
+}
+
+@media (max-height: 500px) {
+  .loader-logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-bottom: 0.55rem;
+    border-radius: 0.65rem;
+  }
+  .loader-logo-core {
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: -0.25rem 0 0 -0.25rem;
+  }
+  .loader-title {
+    font-size: clamp(1.05rem, 4.4vw, 1.35rem);
+    letter-spacing: 0.22em;
+  }
+  .loader-sub {
+    margin-top: 0.25rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+  }
+  .loader-steps {
+    width: min(27rem, 92vw);
+    margin-top: 0.55rem;
+    padding: 0.38rem 0.5rem;
+    gap: 0.1rem;
+    border-radius: 12px;
+  }
+  .loader-step {
+    gap: 0.5rem;
+    padding: 0.08rem 0.25rem;
+    font-size: 0.76rem;
+  }
+  .step-icon {
+    width: 1.05rem;
+    height: 1.05rem;
+    font-size: 0.58rem;
+  }
+  .loader-bar {
+    width: min(27rem, 92vw);
+    height: 8px;
+    margin-top: 0.55rem;
+  }
+  .loader-meta {
+    width: min(27rem, 92vw);
+    margin-top: 0.32rem;
+    font-size: 0.62rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-logo,
+  .loader-step.is-active .step-icon {
+    animation: none;
+  }
 }
 </style>

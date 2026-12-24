@@ -61,7 +61,9 @@ withDefaults(
   position: fixed;
   inset: 0;
   z-index: 39;
-  background: rgba(4, 6, 10, 0.45);
+  background:
+    radial-gradient(90% 70% at 50% 40%, rgba(31, 43, 64, 0.34), transparent 70%),
+    rgba(4, 6, 10, 0.58);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   pointer-events: none;
@@ -71,22 +73,61 @@ withDefaults(
   position: fixed;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
+  /* A physical plaque floating just off the glass: layered extrusion below,
+     specular top bevel and a slight perspective tilt toward the viewer. */
+  transform: translate(-50%, -50%) perspective(1300px) rotateX(1.4deg);
+  transform-origin: 50% 60%;
+  transform-style: preserve-3d;
+  isolation: isolate;
   z-index: 40;
   width: min(30rem, 92vw);
   max-height: calc(100dvh - 3rem);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 1.4rem 1.6rem;
+  padding: 1.45rem 1.65rem 1.35rem;
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius);
-  box-shadow: var(--glass-shadow);
-  color: #d8d3c8;
+  box-shadow:
+    var(--glass-shadow),
+    0 0 36px rgba(255, 184, 92, 0.07);
+  color: var(--ui-ink);
   font-family: Georgia, 'Times New Roman', serif;
+  animation: glass-panel-in 0.3s var(--ui-ease) both;
+}
+
+/* Specular glass sheen + fine engraved inner frame. Negative z-index sits
+   above the panel background but beneath its content inside the isolated
+   stacking context. */
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(125% 85% at 10% 0%, rgba(255, 255, 255, 0.13), transparent 46%),
+    linear-gradient(
+      112deg,
+      transparent 0 39%,
+      rgba(255, 246, 226, 0.055) 46% 51%,
+      transparent 58% 100%
+    );
+}
+
+.glass-panel::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  border-radius: calc(var(--glass-radius) - 7px);
+  border: 1px solid rgba(255, 235, 205, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
 }
 
 .glass-panel.is-wide {
@@ -96,14 +137,15 @@ withDefaults(
 .glass-panel.is-bottom {
   top: auto;
   bottom: calc(8% + 2.8rem);
-  transform: translateX(-50%);
+  transform: translateX(-50%) perspective(1300px) rotateX(2deg);
+  animation: none;
 }
 
 .glass-panel.has-accent {
   border-top: 3px solid var(--glass-accent);
   box-shadow:
     var(--glass-shadow),
-    0 0 32px color-mix(in srgb, var(--glass-accent) 22%, transparent);
+    0 0 38px color-mix(in srgb, var(--glass-accent) 24%, transparent);
 }
 
 .glass-panel.is-fullscreen {
@@ -114,8 +156,20 @@ withDefaults(
   width: auto;
   max-height: none;
   transform: none;
+  animation: none;
   padding: 0;
   overflow: hidden;
+}
+
+@keyframes glass-panel-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) perspective(1300px) rotateX(6deg) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) perspective(1300px) rotateX(1.4deg) scale(1);
+  }
 }
 
 /* Touch: keep the ACT button (bottom-right) reachable while a fullscreen
@@ -125,6 +179,7 @@ withDefaults(
     width: min(28rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 3.4rem);
     padding: 1rem 1.15rem;
+    transform: translate(-50%, -50%) perspective(1200px) rotateX(1deg);
   }
   .glass-panel.is-wide {
     width: min(30rem, calc(100vw - 2rem));
@@ -134,6 +189,19 @@ withDefaults(
   }
   .glass-panel.is-bottom {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 3.4rem);
+    transform: translateX(-50%) perspective(1200px) rotateX(1.5deg);
+  }
+}
+
+@media (pointer: coarse) and (max-height: 430px) {
+  .glass-panel {
+    transform: translate(-50%, -50%) perspective(1200px) rotateX(0.7deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel {
+    animation: none;
   }
 }
 </style>

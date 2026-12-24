@@ -76,28 +76,39 @@ const hasLink = computed(() => Boolean(openProject.value?.link))
 
 <style scoped>
 /* Reading hint docks at the top center on desktop so it never covers the
-   dossier page footer/link while the visitor is reading. */
-.box-open-hint {
+   dossier page footer/link while the visitor is reading; it tilts the other
+   way from the bottom prompts, like a plaque hanging above the page. */
+.hud-tag.box-open-hint {
   top: calc(env(safe-area-inset-top, 0px) + 0.85rem);
   bottom: auto;
+  transform: translateX(-50%) perspective(800px) rotateX(-3deg);
+  transform-origin: 50% 0%;
 }
 
 .box-link-pill {
   position: fixed;
   left: 50%;
   top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
-  transform: translateX(-50%);
+  transform: translateX(-50%) perspective(900px) rotateX(-2deg);
+  transform-origin: 50% 0%;
   z-index: 21;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   max-width: calc(100vw - 12.5rem);
-  padding: 0.2rem 0.28rem 0.2rem 0.62rem;
+  padding: 0.22rem 0.3rem 0.22rem 0.68rem;
   border-radius: 999px;
-  background: rgba(13, 15, 19, 0.9);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  color: #d8d3c8;
+  background:
+    radial-gradient(120% 160% at 20% 0%, rgba(255, 255, 255, 0.16), transparent 46%),
+    var(--glass-bg);
+  border: 1px solid rgba(255, 221, 170, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.62),
+    0 4px 0 -1px rgba(5, 7, 11, 0.9),
+    0 10px 20px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(255, 190, 90, 0.08);
+  color: var(--ui-ink);
   font-family: Georgia, 'Times New Roman', serif;
   pointer-events: auto;
   user-select: none;
@@ -111,29 +122,44 @@ const hasLink = computed(() => Boolean(openProject.value?.link))
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(232, 222, 200, 0.72);
+  color: #ffd999;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .box-link-btn {
   flex: none;
-  min-height: 1.85rem;
-  padding: 0 0.65rem;
+  min-height: 1.92rem;
+  padding: 0 0.78rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 190, 90, 0.65);
-  background: rgba(70, 48, 18, 0.45);
-  color: #ffbe5a;
+  border: 1px solid rgba(255, 234, 190, 0.82);
+  background: linear-gradient(180deg, #ffe0a0 0%, #edb45c 52%, #b8732a 100%);
+  color: #241304;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.03em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 3px rgba(85, 45, 6, 0.32),
+    0 3px 0 #6d4216,
+    0 7px 14px rgba(0, 0, 0, 0.38);
+  transition:
+    transform 0.13s var(--ui-ease),
+    box-shadow 0.13s var(--ui-ease),
+    filter 0.13s ease;
 }
 
 .box-link-btn:active {
-  transform: scale(0.94);
-  background: rgba(255, 190, 90, 0.22);
+  transform: translateY(2px);
+  filter: brightness(0.96);
+  box-shadow:
+    inset 0 2px 4px rgba(85, 45, 6, 0.42),
+    0 1px 0 #6d4216,
+    0 3px 8px rgba(0, 0, 0, 0.3);
 }
 </style>

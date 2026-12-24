@@ -55,22 +55,29 @@ function label(part: 'kicker' | 'title' | 'desc'): string {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 0.8rem);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) perspective(900px) rotateX(2deg);
+  transform-origin: 50% 0%;
   z-index: 24;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
+  gap: 0.65rem;
   max-width: min(33rem, calc(100vw - 18rem));
-  padding: 0.5rem 0.95rem 0.55rem 0.85rem;
-  border-radius: 14px;
+  padding: 0.56rem 1rem 0.6rem 0.95rem;
+  border-radius: 16px;
   /* No backdrop-filter here: it forces the browser to re-blur the live WebGL
-     canvas every frame, which noticeably hurt Low-quality FPS. A simple dark
-     translucent plate reads the same over the dark corridors and is free. */
-  background: rgba(13, 15, 19, 0.88);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+     canvas every frame, which noticeably hurt Low-quality FPS. The layered
+     gradient + beveled stack carries the depth without touching the canvas. */
+  background:
+    radial-gradient(115% 140% at 12% 0%, rgba(255, 255, 255, 0.09), transparent 46%),
+    linear-gradient(155deg, rgba(33, 42, 59, 0.94) 0%, rgba(15, 20, 30, 0.97) 55%, rgba(8, 11, 17, 0.98) 100%);
+  border: 1px solid rgba(255, 221, 170, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.62),
+    0 4px 0 -1px rgba(5, 7, 11, 0.88),
+    0 10px 22px rgba(0, 0, 0, 0.42);
   contain: layout paint style;
-  color: #e8dec8;
+  color: var(--ui-ink);
   font-family: Georgia, 'Times New Roman', serif;
   text-align: start;
   pointer-events: none;
@@ -81,22 +88,27 @@ function label(part: 'kicker' | 'title' | 'desc'): string {
   content: '';
   position: absolute;
   inset-inline-start: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 3px;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 4px;
   background: var(--zone-accent);
-  box-shadow: 0 0 10px var(--zone-accent);
+  box-shadow:
+    0 0 12px var(--zone-accent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .zone-dot {
   flex: none;
-  width: 0.48rem;
-  height: 0.48rem;
-  margin-top: 0.42rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.4rem;
   border-radius: 50%;
-  background: var(--zone-accent);
-  box-shadow: 0 0 8px var(--zone-accent);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: radial-gradient(circle at 35% 30%, #fff, var(--zone-accent) 55%);
+  box-shadow:
+    0 0 9px var(--zone-accent),
+    inset 0 1px 1px rgba(255, 255, 255, 0.6);
 }
 
 .zone-text {
@@ -117,7 +129,8 @@ function label(part: 'kicker' | 'title' | 'desc'): string {
   font-size: 0.92rem;
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: #fff;
+  color: #fff6e6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .zone-kicker {
@@ -139,13 +152,13 @@ function label(part: 'kicker' | 'title' | 'desc'): string {
 .zone-fade-leave-active {
   transition:
     opacity 0.22s ease,
-    transform 0.22s ease;
+    transform 0.22s var(--ui-ease);
 }
 
 .zone-fade-enter-from,
 .zone-fade-leave-to {
   opacity: 0;
-  transform: translate(-50%, -8px);
+  transform: translate(-50%, -8px) perspective(900px) rotateX(4deg);
 }
 
 @media (max-width: 700px) {
@@ -192,12 +205,13 @@ function label(part: 'kicker' | 'title' | 'desc'): string {
     top: auto;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 0.9rem);
     left: var(--hud-edge-left);
-    transform: none;
+    transform: perspective(900px) rotateY(4deg) rotateX(1deg);
+    transform-origin: left bottom;
     max-width: min(23rem, calc(50vw - 6rem));
   }
   .zone-fade-enter-from,
   .zone-fade-leave-to {
-    transform: translateY(8px);
+    transform: translateY(8px) perspective(900px) rotateY(4deg) rotateX(3deg);
   }
 }
 </style>
