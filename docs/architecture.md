@@ -13,7 +13,7 @@ public/models/ draco/ textures/ sounds/   runtime assets (referenced by the scen
 
 app/
   app.vue
-  assets/css/glass.css       shared frosted-glass design tokens + HUD grid vars
+  assets/css/glass.css       shared 3D archive-instrument design tokens + HUD grid vars
   components/three/
     ThreeCanvas.vue          mounts canvas, runs useThreeScene + usePlayerControls, composes overlays
     hud/                     HUD chrome + touch controls
@@ -162,11 +162,18 @@ docs/                        architecture + verification workflow
 
 ## UI & HUD
 
-All floating UI shares frosted-glass tokens from `assets/css/glass.css`
-(`--glass-bg`, `--glass-border`, `--glass-radius`, `--hud-edge-*`,
-`--hud-btn-size`). `GlassPanel.vue` is the single popup shell (settings, help) with compact
-coarse-pointer sizing. Top-right corner discs run
-settings (gear, left) → help (`?`) → fullscreen (far right).
+All floating UI shares the archive-instrument 3D tokens from
+`assets/css/glass.css` (`--glass-bg`, `--glass-border`, `--glass-shadow`,
+`--glass-disc-bg`, `--ui-amber`, `--hud-edge-*`, `--hud-btn-size`). The 2D
+layer is styled to belong inside the walkthrough with CSS only: tilted
+perspective glass slabs, hard extruded lower edges, brass keycap labels and
+buttons, convex domed disc controls, recessed input wells and receding
+perspective floor grids behind onboarding/loading/rotate gates. Low mode
+keeps every bevel/depth layer but swaps translucent glass for the opaque
+gradient stock and drops `backdrop-filter` for 60 FPS. `GlassPanel.vue` is the
+single popup shell (settings, help) with compact coarse-pointer sizing.
+Top-right corner discs run settings (gear, left) → help (`?`) → fullscreen
+(far right).
 `HudSettings.vue` hosts the two-mode quality selector (Low optimized / High
 original default, backed by `config/three/quality.config.ts` +
 `stores/qualityState.ts`; changing it reloads the scene) and the sound toggle

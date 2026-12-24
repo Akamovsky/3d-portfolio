@@ -106,8 +106,16 @@ defineExpose({ reset })
   width: clamp(6.5rem, 32dvh, 8rem);
   height: clamp(6.5rem, 32dvh, 8rem);
   border-radius: 50%;
-  background: rgba(10, 10, 12, 0.45);
-  border: 1px solid rgba(232, 222, 200, 0.35);
+  /* Recessed glass control well with a raised layered rim. */
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.12), transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(9, 11, 17, 0.62) 0%, rgba(7, 9, 14, 0.82) 68%, rgba(3, 5, 8, 0.92) 100%);
+  border: 1px solid rgba(255, 221, 170, 0.26);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.72),
+    inset 0 -2px 2px rgba(255, 247, 232, 0.1),
+    0 5px 0 -1px rgba(5, 7, 11, 0.9),
+    0 13px 26px rgba(0, 0, 0, 0.52);
   pointer-events: auto;
   touch-action: none;
 }
@@ -116,25 +124,32 @@ defineExpose({ reset })
 .joystick::after {
   content: '';
   position: absolute;
-  background: rgba(232, 222, 200, 0.18);
+  background: rgba(255, 206, 140, 0.24);
+  box-shadow: 0 0 6px rgba(255, 190, 90, 0.16);
 }
 
 .joystick::before {
   left: 50%;
-  top: 12%;
-  bottom: 12%;
+  top: 13%;
+  bottom: 13%;
   width: 1px;
 }
 
 .joystick::after {
   top: 50%;
-  left: 12%;
-  right: 12%;
+  left: 13%;
+  right: 13%;
   height: 1px;
 }
 
 .joystick.is-sprinting {
   border-color: rgba(255, 190, 90, 0.9);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.72),
+    inset 0 -2px 2px rgba(255, 247, 232, 0.1),
+    0 5px 0 -1px rgba(5, 7, 11, 0.9),
+    0 13px 26px rgba(0, 0, 0, 0.52),
+    0 0 24px rgba(255, 190, 90, 0.22);
 }
 
 .joystick-thumb {
@@ -144,14 +159,29 @@ defineExpose({ reset })
   width: 44%;
   height: 44%;
   border-radius: 50%;
-  background: rgba(232, 222, 200, 0.22);
-  border: 1px solid rgba(232, 222, 200, 0.55);
+  border: 1px solid rgba(255, 236, 200, 0.62);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 38%, transparent 52%),
+    radial-gradient(circle at 50% 62%, #39455c 0%, #1a2130 62%, #0d1118 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 247, 232, 0.28),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.6),
+    0 4px 0 rgba(4, 6, 10, 0.88),
+    0 8px 16px rgba(0, 0, 0, 0.5);
   transform: translate(-50%, -50%);
 }
 
 .joystick.is-sprinting .joystick-thumb {
-  background: rgba(255, 190, 90, 0.35);
-  border-color: rgba(255, 190, 90, 0.9);
+  border-color: rgba(255, 205, 135, 0.92);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.1) 38%, transparent 52%),
+    radial-gradient(circle at 50% 62%, #e0a14e 0%, #8f551c 66%, #4d2c0c 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 247, 232, 0.35),
+    inset 0 -4px 8px rgba(60, 30, 4, 0.55),
+    0 4px 0 rgba(65, 38, 10, 0.9),
+    0 8px 16px rgba(0, 0, 0, 0.5),
+    0 0 20px rgba(255, 190, 90, 0.26);
 }
 
 @media (max-height: 430px) {

@@ -48,11 +48,72 @@ const errorDetail = computed(() => {
   justify-content: center;
   gap: 0;
   padding: 2rem 1.5rem;
+  overflow: hidden;
+  isolation: isolate;
   text-align: center;
-  color: #d8d3c8;
+  color: var(--ui-ink);
   font-family: Georgia, 'Times New Roman', serif;
   background:
-    radial-gradient(120% 90% at 50% 28%, #12161f 0%, #07090d 55%, #04060a 100%);
+    radial-gradient(95% 72% at 50% 16%, rgba(42, 58, 84, 0.72) 0%, transparent 64%),
+    radial-gradient(108% 92% at 50% 50%, #111722 0%, #070a10 56%, #04060a 100%);
+}
+
+/* Receding archive floor grid: ties the pre-boot screen to the 3D room. */
+.loader-page::before {
+  content: '';
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  top: 48%;
+  bottom: -40%;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 190, 90, 0.17) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 190, 90, 0.17) 1px, transparent 1px);
+  background-size: 68px 68px;
+  transform: perspective(620px) rotateX(64deg);
+  transform-origin: 50% 0%;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.22) 24%,
+    #000 70%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.22) 24%,
+    #000 70%,
+    transparent 100%
+  );
+  opacity: 0.48;
+}
+
+.loader-page::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  z-index: -1;
+  width: min(62rem, 105vw);
+  height: min(26rem, 58vh);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 176, 72, 0.14) 0%,
+    rgba(255, 140, 50, 0.045) 40%,
+    transparent 70%
+  );
+  filter: blur(4px);
+}
+
+@media (max-height: 500px) {
+  .loader-page {
+    padding: 0.5rem 1rem;
+  }
 }
 
 .status-fade-leave-active {

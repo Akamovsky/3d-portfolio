@@ -185,49 +185,98 @@ function onToggleSound(): void {
   justify-content: center;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  border: 1px solid rgba(255, 221, 170, 0.24);
+  background: var(--glass-disc-bg);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
-  color: #e8dec8;
+  color: #f0e6d2;
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.32),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(5, 7, 11, 0.95),
+    0 8px 0 -2px rgba(5, 7, 11, 0.42),
+    0 14px 24px rgba(0, 0, 0, 0.48),
+    0 0 18px rgba(255, 190, 90, 0.07);
   transition:
+    transform 0.16s var(--ui-ease),
+    box-shadow 0.16s var(--ui-ease),
     background 0.12s ease,
     border-color 0.12s ease,
-    transform 0.12s ease;
+    color 0.12s ease;
 }
 
 .settings-btn svg {
   width: 1.25rem;
   height: 1.25rem;
   display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
 }
 
 .settings-btn:hover {
-  border-color: rgba(232, 222, 200, 0.38);
-  background: rgba(22, 25, 31, 0.72);
+  border-color: rgba(255, 205, 135, 0.5);
+  color: #fff2dc;
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.36),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.5),
+    0 6px 0 rgba(5, 7, 11, 0.95),
+    0 10px 0 -2px rgba(5, 7, 11, 0.42),
+    0 18px 28px rgba(0, 0, 0, 0.5),
+    0 0 24px rgba(255, 190, 90, 0.16);
 }
 
 .settings-btn:active {
-  transform: scale(0.95);
-  background: rgba(255, 190, 90, 0.22);
-  border-color: rgba(255, 190, 90, 0.75);
+  transform: translateY(2px) scale(0.97);
+  color: #ffd28a;
+  border-color: rgba(255, 190, 90, 0.78);
+  background:
+    radial-gradient(circle at 50% 120%, rgba(255, 190, 90, 0.28), transparent 58%),
+    linear-gradient(155deg, #232c3d 0%, #111621 60%, #090c12 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.58),
+    0 1px 0 rgba(5, 7, 11, 0.95),
+    0 4px 10px rgba(0, 0, 0, 0.38),
+    0 0 20px rgba(255, 190, 90, 0.16);
 }
 
 .settings-title {
-  margin: 0 0 0.75rem;
-  font-size: 1.15rem;
-  font-weight: normal;
-  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.8rem;
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #fff;
+  color: #fff5e4;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+.settings-title::before {
+  content: '';
+  flex: none;
+  width: 1.3rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ui-amber), rgba(255, 190, 90, 0.08));
+  box-shadow: 0 0 8px rgba(255, 190, 90, 0.55);
 }
 
 .setting-section {
-  padding: 0.7rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.72rem 0;
+  background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 220, 170, 0.18) 16%,
+      rgba(255, 220, 170, 0.18) 84%,
+      transparent
+    )
+    top / 100% 1px no-repeat;
 }
 
 .setting-row-head {
@@ -235,7 +284,7 @@ function onToggleSound(): void {
   align-items: center;
   justify-content: space-between;
   gap: 0.7rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.52rem;
 }
 
 .setting-section-row {
@@ -247,89 +296,153 @@ function onToggleSound(): void {
 
 .setting-label {
   font-size: 0.92rem;
-  color: #e8dec8;
+  color: var(--ui-ink);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .setting-current {
-  padding: 0.14rem 0.55rem;
+  padding: 0.16rem 0.6rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 190, 90, 0.5);
-  color: #ffbe5a;
+  border: 1px solid rgba(255, 190, 90, 0.55);
+  background: linear-gradient(180deg, rgba(255, 190, 90, 0.22), rgba(104, 61, 17, 0.3));
+  color: #ffd797;
   font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 220, 0.22),
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 0 12px rgba(255, 190, 90, 0.12);
 }
 
 .quality-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem;
+  gap: 0.48rem;
 }
 
 .quality-btn {
-  min-height: 2.2rem;
-  padding: 0.35rem 0.25rem;
-  border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #c9c4b8;
+  min-height: 2.25rem;
+  padding: 0.36rem 0.3rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 224, 175, 0.2);
+  background: linear-gradient(180deg, #2c3649 0%, #1a2130 58%, #111621 100%);
+  color: #d9d0bf;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 0.78rem;
+  font-weight: 500;
   letter-spacing: 0.04em;
   cursor: pointer;
   touch-action: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 3px 0 #070a10,
+    0 6px 12px rgba(0, 0, 0, 0.28);
   transition:
-    background 0.12s ease,
-    border-color 0.12s ease,
-    color 0.12s ease;
+    transform 0.13s var(--ui-ease),
+    box-shadow 0.13s var(--ui-ease),
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .quality-btn:hover {
-  border-color: rgba(232, 222, 200, 0.35);
+  border-color: rgba(255, 205, 135, 0.45);
+  color: #fff0d8;
+}
+
+.quality-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.55),
+    0 1px 0 #070a10,
+    0 3px 8px rgba(0, 0, 0, 0.3);
 }
 
 .quality-btn.is-active {
-  border-color: rgba(255, 190, 90, 0.9);
-  background: rgba(70, 48, 18, 0.55);
-  color: #ffbe5a;
+  border-color: rgba(255, 234, 188, 0.85);
+  background: linear-gradient(180deg, #ffd892 0%, #da9942 56%, #a86522 100%);
+  color: #241304;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(85, 45, 6, 0.35),
+    0 3px 0 #684014,
+    0 7px 14px rgba(0, 0, 0, 0.38),
+    0 0 16px rgba(255, 180, 80, 0.2);
+}
+
+.quality-btn.is-active:active {
+  box-shadow:
+    inset 0 2px 4px rgba(85, 45, 6, 0.45),
+    0 1px 0 #684014,
+    0 3px 8px rgba(0, 0, 0, 0.32);
 }
 
 .setting-hint {
   margin: 0.5rem 0 0;
   font-size: 0.78rem;
-  line-height: 1.45;
-  color: rgba(216, 211, 200, 0.72);
+  line-height: 1.52;
+  color: rgba(226, 216, 199, 0.72);
 }
 
 .sound-toggle {
-  min-width: 3.4rem;
-  min-height: 2.2rem;
-  padding: 0.3rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 190, 90, 0.8);
-  background: rgba(70, 48, 18, 0.5);
-  color: #ffbe5a;
+  min-width: 3.5rem;
+  min-height: 2.25rem;
+  padding: 0.32rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 234, 188, 0.82);
+  background: linear-gradient(180deg, #ffd892 0%, #da9942 56%, #a86522 100%);
+  color: #241304;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 0.82rem;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
   cursor: pointer;
   touch-action: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -2px 4px rgba(85, 45, 6, 0.32),
+    0 3px 0 #684014,
+    0 7px 14px rgba(0, 0, 0, 0.36),
+    0 0 16px rgba(255, 180, 80, 0.16);
+  transition:
+    transform 0.13s var(--ui-ease),
+    box-shadow 0.13s var(--ui-ease),
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.sound-toggle:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 4px rgba(85, 45, 6, 0.42),
+    0 1px 0 #684014,
+    0 3px 8px rgba(0, 0, 0, 0.3);
 }
 
 .sound-toggle[aria-pressed='true'] {
-  border-color: var(--glass-border);
-  background: transparent;
-  color: #c9c4b8;
+  border-color: rgba(232, 222, 200, 0.2);
+  background: linear-gradient(180deg, #1c2433 0%, #111621 100%);
+  color: #b8b0a2;
+  text-shadow: none;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.55),
+    0 1px 0 #070a10,
+    0 3px 8px rgba(0, 0, 0, 0.3);
 }
 
 .setting-hint-soft {
-  margin-top: 0.15rem;
+  margin-top: 0.18rem;
   opacity: 0.65;
   font-size: 0.72rem;
 }
 
 .settings-note {
-  margin: 0.6rem 0 0;
+  margin: 0.7rem 0 0;
   font-size: 0.78rem;
   color: rgba(216, 211, 200, 0.65);
   text-align: center;
@@ -351,7 +464,19 @@ function onToggleSound(): void {
     font-size: 0.72rem;
   }
   .sound-toggle {
-    min-height: 2rem;
+    min-height: 1.9rem;
+    border-radius: 8px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 2px 0 #684014,
+      0 4px 8px rgba(0, 0, 0, 0.28);
+  }
+  .quality-btn {
+    border-radius: 8px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 247, 232, 0.16),
+      0 2px 0 #070a10,
+      0 4px 8px rgba(0, 0, 0, 0.24);
   }
   .setting-hint {
     margin-top: 0.35rem;

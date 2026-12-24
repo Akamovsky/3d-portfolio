@@ -42,6 +42,8 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 **Desktop (pointer lock):** `W A S D` move · `Shift` sprint · mouse look · `E` / left click interact (prompt names the action) · `F` flashlight on/off · mouse wheel brightness · `↑`/`↓` scroll TV text · `Enter` opens the active crate's project link (or the TV link at a window) · `Esc` release cursor · `?` help popup · gear popup (graphics quality + sound) · fullscreen disc top-right.
 
+The 2D UI layer is styled as in-world “archive instrument” glass: CSS perspective tilts, beveled/embossed slabs, brass 3D keycaps and discs, recessed slider/joystick wells, plus receding perspective grid floors on onboarding, loading and rotate screens. Tokens live in `app/assets/css/glass.css`; Low mode keeps the depth but drops blur for speed.
+
 **Touch (landscape):** left joystick move (full tilt = walk) · `RUN` toggle sprint · drag anywhere to look · contextual `ACT` button (label mirrors the prompt) · in front of a TV a compact bottom pill offers `↑` / `↓` scroll buttons and a `Visit ↗` link button · brightness pill top-left · gear (graphics quality + sound), help and fullscreen discs top-right. Opening an archive crate plays out in the 3D world: the crate slides forward, its lid lifts aside, and a parchment dossier sheet rises from inside with the project title, full description, stack chips and link; `ACT` reads `CLOSE`, and a compact top pill offers `Visit project ↗` when the project has a link. Social plaques respond to tap: live URLs show `VISIT` and open on `ACT`, while `url: null` shows `NO DATA` and is inert. Portrait orientation shows a rotate gate.
 
 ## Graphics quality & settings

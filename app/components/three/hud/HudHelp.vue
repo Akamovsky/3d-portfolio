@@ -70,56 +70,115 @@ function onKeyDown(event: KeyboardEvent): void {
   justify-content: center;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  border: 1px solid rgba(255, 221, 170, 0.24);
+  background: var(--glass-disc-bg);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
-  color: #e8dec8;
+  color: #f0e6d2;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.15rem;
   font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.32),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(5, 7, 11, 0.95),
+    0 8px 0 -2px rgba(5, 7, 11, 0.42),
+    0 14px 24px rgba(0, 0, 0, 0.48),
+    0 0 18px rgba(255, 190, 90, 0.07);
   transition:
+    transform 0.16s var(--ui-ease),
+    box-shadow 0.16s var(--ui-ease),
     background 0.12s ease,
     border-color 0.12s ease,
-    transform 0.12s ease;
+    color 0.12s ease;
 }
 
 .help-btn:hover {
-  border-color: rgba(232, 222, 200, 0.38);
-  background: rgba(22, 25, 31, 0.72);
+  border-color: rgba(255, 205, 135, 0.5);
+  color: #fff2dc;
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.36),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.5),
+    0 6px 0 rgba(5, 7, 11, 0.95),
+    0 10px 0 -2px rgba(5, 7, 11, 0.42),
+    0 18px 28px rgba(0, 0, 0, 0.5),
+    0 0 24px rgba(255, 190, 90, 0.16);
 }
 
 .help-btn:active {
-  transform: scale(0.95);
-  background: rgba(255, 190, 90, 0.22);
-  border-color: rgba(255, 190, 90, 0.75);
+  transform: translateY(2px) scale(0.97);
+  color: #ffd28a;
+  border-color: rgba(255, 190, 90, 0.78);
+  background:
+    radial-gradient(circle at 50% 120%, rgba(255, 190, 90, 0.28), transparent 58%),
+    linear-gradient(155deg, #232c3d 0%, #111621 60%, #090c12 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.58),
+    0 1px 0 rgba(5, 7, 11, 0.95),
+    0 4px 10px rgba(0, 0, 0, 0.38),
+    0 0 20px rgba(255, 190, 90, 0.16);
 }
 
 .help-title {
-  margin: 0 0 0.8rem;
-  font-size: 1.15rem;
-  font-weight: normal;
-  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.85rem;
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #fff;
+  color: #fff5e4;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+.help-title::before {
+  content: '';
+  flex: none;
+  width: 1.3rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ui-amber), rgba(255, 190, 90, 0.08));
+  box-shadow: 0 0 8px rgba(255, 190, 90, 0.55);
 }
 
 .help-list {
   margin: 0;
-  padding-left: 1.15rem;
+  padding: 0.85rem 0.95rem 0.7rem 1.6rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 222, 172, 0.11);
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.052) 0%,
+    rgba(255, 255, 255, 0.018) 42%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 230, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38),
+    0 4px 12px rgba(0, 0, 0, 0.22);
   font-size: 0.92rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .help-list li {
-  margin: 0.3rem 0;
+  margin: 0.34rem 0;
+}
+
+.help-list li::marker {
+  color: var(--ui-amber);
+  font-weight: 700;
 }
 
 .help-note {
-  margin: 0.8rem 0 0;
+  margin: 0.85rem 0 0;
   font-size: 0.8rem;
   color: rgba(216, 211, 200, 0.65);
   text-align: center;

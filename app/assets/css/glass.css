@@ -1,21 +1,61 @@
 /*
- * Shared glass design tokens: every popup/panel/tag in the app draws its
- * material from these variables (GlassPanel, HudTag, touch buttons,
- * brightness pill) so the whole UI reads as one family. Accent color is
- * per-instance via --glass-accent (set by GlassPanel's accent prop).
+ * Shared 3D "archive instrument" design tokens: every popup/panel/tag in the
+ * app draws its material from these variables (GlassPanel, HudTag, onboarding,
+ * touch controls, brightness pill) so the 2D HUD reads as one physical family
+ * that belongs inside the 3D walkthrough: dark lacquered glass slabs, brass/
+ * amber edge lighting, layered extruded depth and soft perspective.
  *
- * HUD corner chrome (settings + help + fullscreen round buttons, FPS
- * readout, touch brightness pill) shares the edge offsets and button size
- * below so the desktop and touch layouts land on the same grid: the
- * fullscreen disc is always the far-right corner control, help sits left
- * of it and settings left of help.
+ * Accent color is per-instance via --glass-accent (set by GlassPanel's accent
+ * prop). The palette mirrors the scene: warm crate/paper amber (#ffbe5a), dark
+ * corridor slate and the laser's red highlight.
+ *
+ * HUD corner chrome (settings + help + fullscreen round buttons, FPS readout,
+ * touch brightness pill) shares the edge offsets and button size below so the
+ * desktop and touch layouts land on the same grid.
  */
 :root {
-  --glass-bg: rgba(13, 15, 19, 0.62);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-radius: 16px;
+  --ui-amber: #ffbe5a;
+  --ui-amber-light: #ffe2ae;
+  --ui-amber-deep: #a45f17;
+  --ui-laser: #ff5a4a;
+  --ui-ink: #f0e6d2;
+  --ui-ink-soft: #cfc6b6;
+  --ui-ink-muted: rgba(232, 222, 200, 0.64);
+  --ui-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ui-perspective: 1200px;
+
+  --glass-bg: linear-gradient(
+    155deg,
+    rgba(35, 44, 62, 0.88) 0%,
+    rgba(17, 22, 33, 0.93) 48%,
+    rgba(9, 12, 18, 0.96) 100%
+  );
+  --glass-bg-solid: linear-gradient(
+    155deg,
+    rgba(31, 39, 55, 0.98) 0%,
+    rgba(15, 20, 29, 0.985) 52%,
+    rgba(9, 12, 18, 0.99) 100%
+  );
+  --glass-border: rgba(255, 220, 170, 0.2);
+  --glass-border-strong: rgba(255, 205, 135, 0.42);
+  --glass-radius: 18px;
   --glass-blur: 14px;
-  --glass-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.68),
+    inset 0 0 44px rgba(255, 190, 90, 0.035),
+    0 4px 0 -1px rgba(5, 7, 11, 0.92),
+    0 9px 0 -4px rgba(5, 7, 11, 0.52),
+    0 24px 48px rgba(0, 0, 0, 0.52);
+  --glass-shadow-sm:
+    inset 0 1px 0 rgba(255, 247, 232, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.64),
+    0 3px 0 -1px rgba(5, 7, 11, 0.92),
+    0 10px 22px rgba(0, 0, 0, 0.42);
+  --glass-disc-bg:
+    radial-gradient(circle at 32% 25%, rgba(255, 255, 255, 0.24) 0%, transparent 38%),
+    radial-gradient(circle at 50% 115%, rgba(255, 190, 90, 0.2) 0%, transparent 56%),
+    linear-gradient(155deg, #2b3446 0%, #171d29 52%, #0c1017 100%);
 
   --hud-edge-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
   --hud-edge-right: calc(env(safe-area-inset-right, 0px) + 0.9rem);
@@ -31,6 +71,42 @@
     --hud-btn-size: 2.5rem;
     --hud-btn-gap: 0.5rem;
   }
+}
+
+::selection {
+  background: rgba(255, 190, 90, 0.28);
+  color: #fff7e8;
+}
+
+button:focus-visible {
+  outline: 2px solid rgba(255, 190, 90, 0.82);
+  outline-offset: 3px;
+}
+
+/* Scroll rails inside panels/cards read as recessed tracks with brass thumbs. */
+.glass-panel,
+.onboarding-card {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 190, 90, 0.62) rgba(255, 255, 255, 0.06);
+}
+
+.glass-panel::-webkit-scrollbar,
+.onboarding-card::-webkit-scrollbar {
+  width: 8px;
+}
+
+.glass-panel::-webkit-scrollbar-track,
+.onboarding-card::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 999px;
+}
+
+.glass-panel::-webkit-scrollbar-thumb,
+.onboarding-card::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 170, 0.24);
+  background: linear-gradient(180deg, #e5ad5d, #9a5a1c);
+  box-shadow: inset 0 1px 0 rgba(255, 247, 230, 0.35);
 }
 
 /* ---------------------------------------------------------------------------
@@ -170,22 +246,57 @@ html[lang='fa'] .zone-desc {
 }
 
 /* ---------------------------------------------------------------------------
- * Low (optimized) quality: HUD glass keeps its translucent plate but drops
- * backdrop-filter blur. Each blurred HUD node over the live WebGL canvas
- * forces costly compositor read-back/re-blur every frame — on Low we spend
- * that budget on keeping the 3D view at 60 FPS instead.
+ * Low (optimized) quality: HUD glass keeps its 3D bevel plate but drops
+ * backdrop-filter blur and uses the opaque gradient stock instead. Each
+ * blurred HUD node over the live WebGL canvas forces costly compositor
+ * read-back/re-blur every frame — on Low we spend that budget on keeping the
+ * 3D view at 60 FPS instead.
  * ------------------------------------------------------------------------- */
+html.quality-low {
+  --glass-bg: var(--glass-bg-solid);
+}
 html.quality-low *,
 html.quality-low *::before,
 html.quality-low *::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-html.quality-low .hud-tag,
-html.quality-low .zone-hint,
-html.quality-low .glass-panel {
-  background: rgba(13, 15, 19, 0.88);
-}
 html.quality-low .glass-backdrop {
-  background: rgba(4, 6, 10, 0.55);
+  background: rgba(4, 6, 10, 0.62);
+}
+
+/* RTL mirrors the structural tilts (kept global: Vue scoped CSS drops
+   descendant classes after :global(html[dir='rtl']) selectors). */
+html[dir='rtl'] .onboarding-card {
+  transform: perspective(1400px) rotateX(1.5deg) rotateY(0.9deg);
+}
+html[dir='rtl'] .onboarding-language-card {
+  transform: perspective(1400px) rotateX(2deg) rotateY(1.2deg);
+}
+@media (pointer: coarse) and (max-height: 430px) {
+  html[dir='rtl'] .onboarding-card {
+    transform: perspective(1400px) rotateX(0.8deg) rotateY(0.5deg);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  html[dir='rtl'] .zone-hint {
+    transform: perspective(900px) rotateY(-4deg) rotateX(1deg);
+    transform-origin: right bottom;
+  }
+  html[dir='rtl'] .zone-fade-enter-from,
+  html[dir='rtl'] .zone-fade-leave-to {
+    transform: translateY(8px) perspective(900px) rotateY(-4deg) rotateX(3deg);
+  }
+}
+
+/* Respect reduced-motion users: 3D depth stays, motion turns off. */
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-card,
+  .onboarding-overlay::before,
+  .glass-panel,
+  .loader-logo,
+  .loader-fill {
+    animation: none !important;
+    transition: none !important;
+  }
 }

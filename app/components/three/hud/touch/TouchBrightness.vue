@@ -60,30 +60,87 @@ const { t } = useI18n()
   z-index: 16;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: 999px;
+  gap: 0.42rem;
+  padding: 0.42rem 0.72rem 0.46rem 0.62rem;
+  border-radius: 16px;
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(8px) saturate(1.25);
   backdrop-filter: blur(8px) saturate(1.25);
-  border: 1px solid var(--glass-border);
-  color: #e8dec8;
+  border: 1px solid rgba(255, 221, 170, 0.24);
+  color: var(--ui-ink);
   pointer-events: auto;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 232, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 4px 0 -1px rgba(5, 7, 11, 0.9),
+    0 9px 18px rgba(0, 0, 0, 0.42);
 }
 
 .brightness-icon {
-  width: 1rem;
-  height: 1rem;
+  width: 1.05rem;
+  height: 1.05rem;
   flex: none;
+  color: #ffd391;
+  filter: drop-shadow(0 0 6px rgba(255, 190, 90, 0.45));
 }
 
 .brightness-slider {
+  -webkit-appearance: none;
+  appearance: none;
   width: 5.5rem;
-  accent-color: #ffbe5a;
+  height: 1.2rem;
   margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.brightness-slider::-webkit-slider-runnable-track {
+  height: 0.34rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffcf82 0%, #d58b34 55%, rgba(255, 255, 255, 0.14) 100%);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(255, 247, 230, 0.1);
+}
+
+.brightness-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.02rem;
+  height: 1.02rem;
+  margin-top: -0.34rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 240, 205, 0.85);
+  background: radial-gradient(circle at 34% 28%, #fff6dd 0%, #ffcb76 42%, #b56a20 100%);
+  box-shadow:
+    0 2px 0 #684014,
+    0 4px 8px rgba(0, 0, 0, 0.45),
+    0 0 10px rgba(255, 190, 90, 0.28);
+}
+
+.brightness-slider::-moz-range-track {
+  height: 0.34rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffcf82 0%, #d58b34 55%, rgba(255, 255, 255, 0.14) 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.72);
+}
+
+.brightness-slider::-moz-range-thumb {
+  width: 1.02rem;
+  height: 1.02rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 240, 205, 0.85);
+  background: radial-gradient(circle at 34% 28%, #fff6dd 0%, #ffcb76 42%, #b56a20 100%);
+  box-shadow:
+    0 2px 0 #684014,
+    0 4px 8px rgba(0, 0, 0, 0.45);
 }
 
 @media (max-height: 430px) {
+  .brightness-control {
+    padding: 0.32rem 0.58rem 0.36rem 0.5rem;
+  }
   .brightness-slider {
     width: 4.5rem;
   }
