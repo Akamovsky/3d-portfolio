@@ -4,7 +4,9 @@ import { toggleFlashlight, adjustFlashlightBrightness } from '~/stores/flashligh
 import { tryPickUpPaper, returnPaperToDesk, useInteractionState } from '~/stores/interactionState'
 import { openBoxReader, closeBoxReader, useBoxReader } from '~/stores/boxReader'
 import { useSocialLinkState } from '~/stores/socialLinkState'
+import { useLocaleState } from '~/stores/localeState'
 import { useTvState } from '~/stores/tvState'
+import { getProjects } from '~~/content/localized'
 import { enabledSocialLinks, socialLinkUrl } from '~~/content/social'
 import { activateArrow1 } from '~/stores/neonState'
 import { resumeAudio } from '~/utils/audio/sfx'
@@ -23,6 +25,12 @@ export interface PlayerActions {
   flashlightInHand: () => boolean
   /** TV link while standing in front of a window (Enter/E/click/ACT). */
   openActiveTvLink: () => boolean
+  /**
+   * Project link while a crate is open: Enter on desktop or the compact touch
+   * link pill. The dossier sheet lives in the 3D world; this opens its
+   * outbound URL without bringing back a 2D panel.
+   */
+  openActiveProjectLink: () => boolean
   scrollActiveTv: (direction: 1 | -1) => void
   activatePrimary: () => void
   activateInteract: () => void
@@ -43,6 +51,15 @@ export function createPlayerActions(instance: Ref<ThreeSceneInstance | null>): P
     const url = instance.value?.environment?.windows?.activeTvLink()
     if (!url) return false
     window.open(url, '_blank', 'noopener,noreferrer')
+    return true
+  }
+
+  function openActiveProjectLink(): boolean {
+    const index = useBoxReader().open.value
+    if (index === null) return false
+    const project = getProjects(useLocaleState().locale.value)[index]
+    if (!project?.link) return false
+    window.open(project.link, '_blank', 'noopener,noreferrer')
     return true
   }
 
@@ -86,8 +103,14 @@ export function createPlayerActions(instance: Ref<ThreeSceneInstance | null>): P
   }
 
   function activateInteract(): void {
-    if (useBoxReader().open.value !== null) {
+    const { open, hovered } = useBoxReader()
+    if (open.value !== null) {
       closeBoxReader()
+      return
+    }
+    // E mirrors left-click on a crate under the laser: open it in place.
+    if (hovered.value !== null) {
+      openBoxReader(hovered.value)
       return
     }
     if (openActiveTvLink()) return
@@ -125,6 +148,7 @@ export function createPlayerActions(instance: Ref<ThreeSceneInstance | null>): P
   return {
     flashlightInHand,
     openActiveTvLink,
+    openActiveProjectLink,
     scrollActiveTv,
     activatePrimary,
     activateInteract,

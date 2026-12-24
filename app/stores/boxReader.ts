@@ -1,8 +1,10 @@
 import { ref, type Ref } from 'vue'
 
 /**
- * Laser-pointer crate reader: which crate the beam is hovering (per-frame)
- * and which one's reader panel is open (click-to-read).
+ * Laser-pointer archive crate state: which crate the beam is hovering
+ * (per-frame) and which crate is currently open in the world (click-to-open:
+ * the crate slides forward, its lid leans aside and the project sheet is
+ * revealed inside — no DOM overlay).
  */
 interface BoxReaderState {
   hovered: Ref<number | null>
@@ -21,7 +23,7 @@ export function useBoxReader(): BoxReaderState {
   return state
 }
 
-/** Hint visibility: the hover prompt hides while the reader panel is open. */
+/** Hint visibility: the hover prompt hides while a crate is open. */
 export function useBoxHintVisible(): { open: Ref<number | null> } {
   return useBoxReader()
 }
@@ -31,16 +33,10 @@ export function setBoxHovered(index: number | null): void {
 }
 
 export function openBoxReader(index: number): void {
+  // Pointer lock stays captured: the project sheet lives in the 3D world and
+  // its link is opened with Enter (desktop) or the touch link pill, so there
+  // is no DOM panel to free the cursor for.
   useBoxReader().open.value = index
-  // Release the captured cursor so links inside the panel are clickable
-  // (desktop; touch has no lock to release). E/click re-locks next play.
-  if (
-    typeof document !== 'undefined' &&
-    document.pointerLockElement &&
-    typeof document.exitPointerLock === 'function'
-  ) {
-    document.exitPointerLock()
-  }
 }
 
 export function closeBoxReader(): void {

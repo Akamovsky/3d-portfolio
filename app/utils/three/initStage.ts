@@ -169,6 +169,9 @@ export async function initializeStage(
 
   applySceneSize(instance, container, effectiveQuality)
   applyQualityPreset(instance, effectiveQuality)
+  // Upload crate labels + the hidden dossier-page textures behind the loader
+  // so the first crate opening never stalls on a multi-megabyte texture upload.
+  environment.roomBoxes.warmup(renderer)
 
   await yieldFrame()
   if (isCancelled()) return null

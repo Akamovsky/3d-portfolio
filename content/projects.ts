@@ -4,18 +4,18 @@
  *
  * The archive crates in the bright room are generated from this list: one
  * crate per project, its label carrying the project title. Add an entry and
- * the room grows another crate. `description` is the full explanation shown
- * in the centered crate reader panel; `tech` renders as chips under it.
- */
+ * the room grows another crate. Opening a crate slides it forward, moves its
+ * lid aside and raises a dossier sheet inside with `description` paragraphs,
+ * `tech` chips and the optional link. */
 export interface ProjectItem {
   id: string
-  /** Displayed on the crate's label plate. */
+  /** Displayed on the crate's label plate and dossier sheet. */
   title: string
-  /** Full explanation paragraphs shown in the reader panel. */
+  /** Full explanation paragraphs painted on the in-world dossier sheet. */
   description: string[]
-  /** Tech chips shown under the description in the reader panel. */
+  /** Tech chips shown under the description on the sheet. */
   tech: string[]
-  /** Optional live/demo link, opened from the reader panel. */
+  /** Optional live/demo link on the sheet (Enter / touch link pill). */
   link?: string
   accentColor: string
 }
@@ -87,7 +87,7 @@ export const projectsConfig: ProjectItem[] = [
     description: [
       'Walkthrough is the project you are standing inside: a portfolio you explore on foot rather than scroll. It is a single continuous 3D space — corridor, glass gallery, archive room and sliding doors — rendered in the browser with Three.js and TypeScript, and built with Nuxt.',
       'The scene is engineered like a game: batched geometry, pre-baked lighting, streamed sections that unload behind occlusion, and a strict sixty-frames-per-second budget on phones. Every texture — the sheet on the desk, the posters, the television screens — is drawn procedurally at runtime, so there are no image downloads.',
-      'It also works without a mouse: touch controls, aim-assisted interaction and a compact reader keep the whole tour playable on a handset, while the same scene remains fully keyboard- and pointer-locked on desktop.'
+      'It also works without a mouse: touch controls, aim-assisted interaction and an in-world dossier sheet keep the whole tour playable on a handset, while the same scene remains fully keyboard- and pointer-locked on desktop.'
     ],
     tech: ['Three.js', 'TypeScript', 'Nuxt', 'GLSL', 'WebGL'],
     link: 'https://example.com/walkthrough',

@@ -40,8 +40,8 @@ export interface TickDriver {
 /**
  * Per-frame gameplay/simulation systems extracted from useThreeScene.tick:
  * paper pickup/shadow gate, flashlight & laser device swap, window TV/channel
- * state + active-window store mirror, archive crate hover + reader aim,
- * galley/room streaming and lamp shadow re-bakes, starfield animation.
+ * state + active-window store mirror, archive crate hover + in-world open
+ * state, galley/room streaming and lamp shadow re-bakes, starfield animation.
  * The composable owns only the rAF loop, timing/FPS sampling and rendering.
  */
 export function createTickDriver(): TickDriver {
@@ -58,6 +58,7 @@ export function createTickDriver(): TickDriver {
   let zoneProbeZ = Number.NaN
   let zoneInteraction: ZoneHintId | null = null
   let zoneResult: ZoneHintId | null = null
+  let zoneOccludedPrev = false
   const shadowCamPos = new THREE.Vector3()
   const shadowCamQuat = new THREE.Quaternion()
   let shadowCamInit = false
@@ -197,13 +198,20 @@ export function createTickDriver(): TickDriver {
     // input gating reads off the rig — stamped here so the swap boundary
     // is the single writer and the two can never disagree.
     setLaserEquipped(ctx.laser.equipped)
-    const aim = ctx.laser.update(dt, ctx.camera, ctx.laserTargets)
+    const aim = ctx.laser.update(
+      dt,
+      ctx.camera,
+      ctx.laserTargets,
+      boxReader.open.value !== null
+    )
     setBoxHovered(aim?.boxIndex ?? null)
     setSocialLinkHovered(aim?.socialIndex ?? null)
-    // 3D hover feedback (emissive glow + label brighten + lift). The DOM hint
-    // above is a separate store path — without these two calls the crates
-    // themselves never react to the beam.
+    // 3D hover/open feedback: hover = label glow + lift; open = crate slides
+    // forward, lid leans aside and the project sheet rises from inside. The
+    // DOM hints mirror the same store — without these calls the crates never
+    // react to the beam / selection.
     ctx.environment.roomBoxes.setHovered(aim?.boxIndex ?? null)
+    ctx.environment.roomBoxes.setOpen(boxReader.open.value)
     const cratesAnimating = ctx.environment.roomBoxes.update(dt)
     // Same for the wall plaques above the crates (glow only, no lift/shadow).
     ctx.environment.socialSigns.setHovered(aim?.socialIndex ?? null)
@@ -223,16 +231,21 @@ export function createTickDriver(): TickDriver {
             : null
     // Recompute only when the player moved enough to cross a zone edge or the
     // interaction state changed (avoids per-frame allocations while idle).
+    // The proximity label hides while a crate is open so nothing competes
+    // with the in-world sheet the visitor is reading.
+    const zoneOccluded = boxReader.open.value !== null
     const px = ctx.player.body.x
     const pz = ctx.player.body.z
     if (
       interactionZone !== zoneInteraction ||
+      zoneOccluded !== zoneOccludedPrev ||
       Math.abs(px - zoneProbeX) > 0.01 ||
       Math.abs(pz - zoneProbeZ) > 0.01
     ) {
       zoneProbeX = px
       zoneProbeZ = pz
       zoneInteraction = interactionZone
+      zoneOccludedPrev = zoneOccluded
       zoneResult = resolveZoneHint(
         {
           playerX: px,
@@ -246,7 +259,7 @@ export function createTickDriver(): TickDriver {
         },
         interactionZone
       )
-      setZoneHint(zoneResult)
+      setZoneHint(zoneOccluded ? null : zoneResult)
     }
     // Track moving casters for the flashlight shadow-settle gate (the room
     // lamp's cube shadow maps are pre-baked for both door states at load).

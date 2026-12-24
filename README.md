@@ -40,9 +40,9 @@ Nitro copies `public/` at build time and serves hashed assets from `.output/`, s
 
 ## Controls
 
-**Desktop (pointer lock):** `W A S D` move · `Shift` sprint · mouse look · `E` / left click interact (prompt names the action) · `F` flashlight on/off · mouse wheel brightness · `↑`/`↓` scroll TV text · `Enter` open TV link · `Esc` release cursor · `?` help popup · gear popup (graphics quality + sound) · fullscreen disc top-right.
+**Desktop (pointer lock):** `W A S D` move · `Shift` sprint · mouse look · `E` / left click interact (prompt names the action) · `F` flashlight on/off · mouse wheel brightness · `↑`/`↓` scroll TV text · `Enter` opens the active crate's project link (or the TV link at a window) · `Esc` release cursor · `?` help popup · gear popup (graphics quality + sound) · fullscreen disc top-right.
 
-**Touch (landscape):** left joystick move (full tilt = walk) · `RUN` toggle sprint · drag anywhere to look · contextual `ACT` button (label mirrors the prompt) · in front of a TV a compact bottom pill offers `↑` / `↓` scroll buttons and a `Visit ↗` link button · brightness pill top-left · gear (graphics quality + sound), help and fullscreen discs top-right. The crate reader keeps a fixed header with a ✕ close button, a scrollable body and a fixed footer with a `Visit project ↗` link button. Social plaques respond to tap: live URLs show `VISIT` and open on `ACT`, while `url: null` shows `NO DATA` and is inert. Portrait orientation shows a rotate gate.
+**Touch (landscape):** left joystick move (full tilt = walk) · `RUN` toggle sprint · drag anywhere to look · contextual `ACT` button (label mirrors the prompt) · in front of a TV a compact bottom pill offers `↑` / `↓` scroll buttons and a `Visit ↗` link button · brightness pill top-left · gear (graphics quality + sound), help and fullscreen discs top-right. Opening an archive crate plays out in the 3D world: the crate slides forward, its lid lifts aside, and a parchment dossier sheet rises from inside with the project title, full description, stack chips and link; `ACT` reads `CLOSE`, and a compact top pill offers `Visit project ↗` when the project has a link. Social plaques respond to tap: live URLs show `VISIT` and open on `ACT`, while `url: null` shows `NO DATA` and is inert. Portrait orientation shows a rotate gate.
 
 ## Graphics quality & settings
 
@@ -53,13 +53,13 @@ Open the gear popup (top-right, beside `?`) for **Graphics quality** and **Sound
 - Both modes share the non-visual performance work: streamed sections stay visibility-resident, all light-count shader variants are compiled **and drawn** behind the loading screen (tiny internal resolution), inactive lights are culled and the room lamp keeps two pre-baked cube shadow maps (closed/open door) swapped without any runtime 6-face cube-shadow bake.
 - **Initial loading screen also waits for every async asset**: the desk, flashlight and laser-pointer GLB models, the About portrait pair, and the cached wall/floor/ceiling textures all resolve before the loader finishes, so models never pop in late after the scene appears.
 
-## Experience flow## Experience flow## Experience flow## Experience flow
+## Experience flow
 
 1. Spawn behind the desk; pick up the paper (`E` / `ACT`) to read the About sheet, then put it back to unlock arrow 1. The gallery overhead light and second arrow follow once you reach the bend.
 2. Main corridor: neon arrows and the tech-stack **skills wall** at the far end. If you reach the skills wall before ever picking up the paper, a **PAPER FIRST** hint reminds you to pick it up on the desk.
 3. Window gallery: four chapters (configurable count) behind glass; a broadcast cart glides on rails with the CRT monitor showing the active chapter — scrollable article text + optional company link (touch: bottom `TV ↑ ↓ Visit ↗` pill when facing a window).
 4. Sensor sliding glass hall door opens on proximity (4 m wide) with roller-shutter sound.
-5. Bright archive room: the flashlight swaps for the laser pointer. Aim at crates to lift/brighten labels and click/`E` to open the full reader (fixed header with ✕ close, scrollable project copy + stack chips, footer `Visit project ↗` link button); aim at social plaques for `VISIT` and click/`ACT` to open the URL (or `NO DATA` and inert until `content/social.ts` has a URL).
+5. Bright archive room: the flashlight swaps for the laser pointer. Aim at crates to lift/brighten labels and click/`E`/`ACT` to open one in place: the crate slides forward, its lid lifts aside and a large paper sheet rises from inside with the project title, full description, stack chips and link. Press `E`/click/`ACT` again (or look away and reopen) to close; `Enter` opens the open project's link (touch uses the compact top `Visit project ↗` pill). Aim at social plaques for `VISIT` and click/`ACT` to open the URL (or `NO DATA` and inert until `content/social.ts` has a URL).
 6. Warm ceiling lamp has subtle random flicker + occasional electrical crackle.
 
 ## Make it yours (content-driven)
@@ -69,7 +69,7 @@ All user-facing data lives in the top-level **`content/`** folder and assets in 
 ```
 content/
   about.ts       # paper sheet: bio, portrait pair, disclaimer
-  projects.ts    # archive crates + reader panel (copy, tech chips, optional link)
+  projects.ts    # archive crates + in-world dossier sheet (copy, tech chips, optional link)
   windows.ts     # career chapters: signage title + CRT heading/paragraphs + link
   skills.ts      # skills wall posters (count, names, colours, logos/monogram)
   social.ts      # social plaques (url: null → NO_URL/NO DATA hint)
@@ -96,10 +96,10 @@ app/
   components/three/
     ThreeCanvas.vue       # scene host
     hud/                  # HudTag/HudSettings/HudHelp/HudFullscreen/TouchControls + touch/* + hints/*
-    overlays/             # GlassPanel, BoxReader, SceneStatus, LoadingScreen, SceneError, FpsReadout
+    overlays/             # GlassPanel, SceneStatus, LoadingScreen, SceneError, FpsReadout
   composables/            # useThreeScene, usePlayerControls, playerActions, useFullscreen, ...
   config/three/           # engine/render/lighting/player/quality configs (no content data)
-  stores/                 # reactive state (paper, flashlight, device, tv, laser reader, quality...)
+  stores/                 # reactive state (paper, flashlight, device, tv, crate open state, quality...)
   utils/
     audio/                # context, footsteps, devices, neon, door, ambience (+ sfx facade)
     input/                # movement + touch helpers
@@ -109,7 +109,8 @@ app/
       layout/             # windowLayout (corridor geometry driven by window count)
       player/             # player, look, flashlight, laser pointer model/aim/targets
       quality.ts          # apply a quality preset to the live scene (bloom + shadows)
-      textures/           # canvas generators: paper, about portrait glitch, skills logos, posters
+      textures/           # canvas generators: paper, portrait glitch, skills logos, posters,
+                          #   crate labels/wood, project dossier sheets
       objects/
         stage/            # createStageEnvironment + stageStreaming
         room/             # createRoom + textures/walls/windowWall/brightRoomLamp/skirting
@@ -133,7 +134,7 @@ npm run content:check    # content validator convenience wrapper
 npm run build
 ```
 
-The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover/reader/pointer-lock release, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, two quality tiers (Low optimized / High maximum fidelity) + persisted setting, async asset readiness (models/textures/portraits), dual pre-baked room-lamp shadow maps, flashlight constant light-count and shadow gating, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
+The suite covers the paper state machine, content validation, gallery TV/channel scroll, cart/rails and window materials, window-wall flush placement (regression), sliding door geometry/sensor hysteresis, archive crate hover + in-world open choreography (slide, lid, sheet, raycast targets, pointer lock stays captured), project dossier canvas textures in both locales, laser raycast targets + corridor impact, flashlight↔laser strict XOR swap, visibility-only streaming sections, lighting budget/shadows, two quality tiers (Low optimized / High maximum fidelity) + persisted setting, async asset readiness (models/textures/portraits), dual pre-baked room-lamp shadow maps, flashlight constant light-count and shadow gating, audio mute/footstep logic, touch movement/ACT labels and fullscreen state.
 
 ## Credits & licenses
 

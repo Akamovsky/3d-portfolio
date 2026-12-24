@@ -131,3 +131,131 @@ describe('crate hover feedback', () => {
     rig.dispose()
   })
 })
+
+describe('in-world crate opening', () => {
+  function makeRig() {
+    return createRoomBoxes(createRoom().bounds)
+  }
+  const settle = (rig: ReturnType<typeof makeRig>, frames = 150) => {
+    for (let i = 0; i < frames; i++) rig.update(0.016)
+  }
+
+  it('slides the selected crate forward, leans the lid aside and raises the dossier sheet', () => {
+    const rig = makeRig()
+    const crate = rig.boxes[2]!
+    const baseX = crate.baseX
+    const baseZ = crate.baseZ
+    expect(crate.sheetRoot.visible).toBe(false)
+    expect(crate.lidGroup.position.y).toBeCloseTo(0.4565, 3)
+
+    rig.setOpen(2)
+    expect(rig.update(0.016)).toBe(true)
+    settle(rig)
+
+    expect(crate.open01).toBe(1)
+    expect(crate.group.position.x).toBeGreaterThan(baseX + 0.8)
+    expect(crate.group.position.x).toBeCloseTo(baseX + 0.86, 2)
+    expect(crate.group.position.z).toBe(baseZ)
+    // Lid moved beside the crate and now rests flat on the floor (slight toe-in).
+    expect(crate.lidGroup.position.z).toBeGreaterThan(0.6)
+    expect(crate.lidGroup.position.y).toBeGreaterThan(0.01)
+    expect(crate.lidGroup.position.y).toBeLessThan(0.04)
+    expect(crate.lidGroup.rotation.x).toBeCloseTo(0, 5)
+    expect(crate.lidGroup.rotation.y).toBeGreaterThan(0.05)
+    // Sheet rose above the rim, scaled up and tilted back toward the room.
+    expect(crate.sheetRoot.visible).toBe(true)
+    expect(crate.sheetRoot.position.y).toBeGreaterThan(0.95)
+    expect(crate.sheetRoot.scale.x).toBeGreaterThan(0.98)
+    expect(crate.sheetTilt.rotation.x).toBeLessThan(-0.35)
+
+    // Neighbours stay shut and on their marks.
+    for (const other of rig.boxes) {
+      if (other.index === 2) continue
+      expect(other.open01).toBe(0)
+      expect(other.group.position.x).toBe(other.baseX)
+      expect(other.sheetRoot.visible).toBe(false)
+    }
+    // At rest update reports no motion.
+    expect(rig.update(0.016)).toBe(false)
+    rig.dispose()
+  })
+
+  it('closes cleanly back to the resting crate and hides the sheet', () => {
+    const rig = makeRig()
+    const crate = rig.boxes[1]!
+    rig.setOpen(1)
+    settle(rig)
+    expect(crate.open01).toBe(1)
+
+    rig.setOpen(null)
+    expect(rig.update(0.016)).toBe(true)
+    expect(crate.open01).toBeLessThan(1)
+    // While closing the sheet is still retracting into the crate.
+    expect(crate.sheetRoot.visible).toBe(true)
+    settle(rig)
+
+    expect(crate.open01).toBe(0)
+    expect(crate.group.position.x).toBe(crate.baseX)
+    expect(crate.group.position.y).toBe(crate.baseY)
+    expect(crate.lidGroup.position.y).toBeCloseTo(0.4565, 3)
+    expect(crate.lidGroup.position.z).toBe(0)
+    expect(crate.lidGroup.rotation.x).toBe(0)
+    expect(crate.sheetRoot.visible).toBe(false)
+    expect(rig.update(0.016)).toBe(false)
+    rig.dispose()
+  })
+
+  it('switching selection closes the old crate while the new one opens', () => {
+    const rig = makeRig()
+    rig.setOpen(0)
+    settle(rig)
+    expect(rig.boxes[0]!.open01).toBe(1)
+
+    rig.setOpen(4)
+    settle(rig)
+    expect(rig.boxes[0]!.open01).toBe(0)
+    expect(rig.boxes[0]!.group.position.x).toBe(rig.boxes[0]!.baseX)
+    expect(rig.boxes[0]!.sheetRoot.visible).toBe(false)
+    expect(rig.boxes[4]!.open01).toBe(1)
+    expect(rig.boxes[4]!.group.position.x).toBeCloseTo(rig.boxes[4]!.baseX + 0.86, 2)
+    expect(rig.boxes[4]!.sheetRoot.visible).toBe(true)
+    rig.dispose()
+  })
+
+  it('keeps the contact shadow on the floor and the open crate steady under hover', () => {
+    const rig = makeRig()
+    const crate = rig.boxes[3]!
+    rig.setOpen(3)
+    settle(rig)
+    const openX = crate.group.position.x
+    rig.setHovered(3)
+    settle(rig)
+    // Label still brightens, but no hover lift while the sheet is being read.
+    const labelMat = crate.label.material as THREE.MeshStandardMaterial
+    expect(labelMat.emissiveIntensity).toBeCloseTo(1.15, 2)
+    expect(crate.group.position.x).toBeCloseTo(openX, 5)
+    expect(crate.group.position.y).toBeCloseTo(0, 5)
+    rig.setHovered(null)
+    settle(rig)
+    // Contact shadow is compensated to world floor height regardless of lift.
+    expect(crate.group.position.y + crate.shadow.position.y).toBeCloseTo(0.004, 5)
+    rig.dispose()
+  })
+
+  it('exposes sheet materials with per-project canvas maps and dynamic transforms', () => {
+    const rig = makeRig()
+    for (const crate of rig.boxes) {
+      expect(crate.group.userData.dynamic).toBe(true)
+      expect(crate.lidGroup.userData.dynamic).toBe(true)
+      expect(crate.sheetRoot.userData.dynamic).toBe(true)
+      expect(crate.sheetTilt.userData.dynamic).toBe(true)
+      const front = crate.sheetTilt.children.find(
+        (c) => (c as THREE.Mesh).isMesh && ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).map
+      ) as THREE.Mesh | undefined
+      expect(front).toBeTruthy()
+      const map = (front!.material as THREE.MeshStandardMaterial).map
+      expect(map?.image?.width).toBeGreaterThan(0)
+    }
+    rig.dispose()
+  })
+})

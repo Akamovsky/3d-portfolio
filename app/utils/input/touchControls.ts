@@ -107,6 +107,7 @@ export function isTouchOnlyDevice(
  * plaque with no URL yet reports NO DATA instead of VISIT.
  */
 export interface TouchActionContext {
+  /** Open crate (dossier sheet array) wins and reads CLOSE. */
   readerOpen: boolean
   paperHeld: boolean
   paperInteractable: boolean
@@ -121,8 +122,8 @@ export interface TouchActionContext {
 
 /**
  * ACT button label by context (mirrors activateContext()'s priority in
- * usePlayerControls): reader open > paper held > paper in reach >
- * crate hovered > social plaque hovered > flashlight toggle > inert.
+ * usePlayerControls): open crate > paper held > paper in reach >
+ * crate hovered > social plaque hovered > TV > flashlight toggle > inert.
  */
 export function touchActionLabel(ctx: TouchActionContext): string {
   if (ctx.readerOpen) return 'CLOSE'

@@ -13,7 +13,6 @@ import HudSettings from '~/components/three/hud/HudSettings.vue'
 import HudFullscreen from '~/components/three/hud/HudFullscreen.vue'
 import TvTip from '~/components/three/hud/hints/TvTip.vue'
 import TouchControls from '~/components/three/hud/TouchControls.vue'
-import BoxReader from '~/components/three/overlays/BoxReader.vue'
 import BoxHint from '~/components/three/hud/hints/BoxHint.vue'
 import SocialHint from '~/components/three/hud/hints/SocialHint.vue'
 
@@ -49,9 +48,8 @@ onBeforeUnmount(dispose)
 <template>
   <div ref="containerRef" class="three-canvas">
     <canvas ref="canvasRef" />
-    <BoxHint />
+    <BoxHint @open="controls.openBoxLink" />
     <SocialHint />
-    <BoxReader />
     <InteractionPrompt />
     <PaperFirstHint />
     <ZoneHint />
