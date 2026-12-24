@@ -59,15 +59,19 @@ Recommended spot checks:
 5. **Hall door**: slides open on proximity from either side with roller-shutter
    sfx; closed leaves block the room lamp; streaming hides hall2 behind the
    sealed leaf and unloads the room out in the gallery.
-6. **Archive room**: warm flickering ceiling lamp, crate hover/reader opens
-   with release of pointer lock, reader has fixed ✕ close + footer
-   `Visit project ↗` link (compact on touch with a scrollable body and space
-   above/below the panel), project links clickable, laser pointer swaps
-   strictly with flashlight, impact dot appears on crates, walls, floor,
-   ceiling and (from the doorway band) down the gallery corridor; social
-   plaques without a URL report `NO DATA` and taps/clicks are inert, while a
-   plaque with a live URL (GitHub in the sample data) shows `VISIT` and opens
-   it on click / touch `ACT`.
+6. **Archive room**: warm flickering ceiling lamp; crate hover lifts/brightens
+   the label, and click/`E`/`ACT` opens the selected crate in-world — it slides
+   forward, its lid lifts aside and a parchment dossier sheet rises inside with
+   the project title, full copy, stack chips and link (crisp in both locales;
+   pointer lock stays captured so the view never unlocks). The laser beam/dot
+   suppress while reading; `E`/click/`ACT` closes, and the proximity zone label
+   hides while open. On desktop `Enter` opens the open project's link; on touch
+   a compact top `Visit project ↗` pill opens it. Laser pointer swaps strictly
+   with flashlight, impact dot appears on crates, walls, floor, ceiling and
+   (from the doorway band) down the gallery corridor; social plaques without a
+   URL report `NO DATA` and taps/clicks are inert, while a plaque with a live
+   URL (GitHub in the sample data) shows `VISIT` and opens it on click / touch
+   `ACT`.
 7. **Settings & graphics quality**: gear disc opens the Settings panel with
    only **Low / High** + Sound On/Off (`portfolio:quality:v3`, default High).
    Clicking the other mode persists it and reloads the scene so materials are

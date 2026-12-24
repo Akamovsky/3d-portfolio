@@ -21,7 +21,7 @@ app/
       touch/                 TouchJoystick, TouchLookSurface, TouchActionCluster,
                              TouchBrightness, TouchFullscreenButton, RotateGate
       hints/                 BoxHint, SocialHint, InteractionPrompt, PaperFirstHint, TvTip
-    overlays/                GlassPanel, BoxReader, SceneStatus, LoadingScreen, SceneError, FpsReadout
+    overlays/                GlassPanel, SceneStatus, LoadingScreen, SceneError, FpsReadout
   composables/
     useThreeScene.ts         rAF loop, timing/FPS sampling, resize, diagnostics, dispose
     usePlayerControls.ts     DOM input wiring (keyboard/mouse pointer lock + touch look drag)
@@ -55,7 +55,7 @@ app/
       textures/              canvas generators + data modules:
                              createPaperTexture + paperTextureDraw + aboutPhotoGlitch,
                              createTechPosterTexture + skillLogos + postgresqlLogoGeometry,
-                             crateTextures, cartTextures
+                             crateTextures, projectSheetTexture, cartTextures
       objects/
         stage/               createStageEnvironment (assembly) + stageStreaming
         room/                createRoom (assembly) + textures + walls + windowWall +
@@ -103,8 +103,10 @@ docs/                        architecture + verification workflow
    gate → interactable + paper-first hint → gallery phase activation → neon /
    frames / window series / door / room / streaming update → strict
    flashlight↔laser swap at `room.roomEnterX` → laser raycast + crate/social
-   hover → room lamp shadow re-bake on moving casters → starfield animation →
-   window zone flashlight lock. Pure branch decisions live in `tickDecisions.ts`.
+   hover → crate open state drives the in-world slide/lid/sheet choreography
+   (laser beam suppressed while reading) → room lamp shadow re-bake on moving
+   casters → starfield animation → window zone flashlight lock. Pure branch
+   decisions live in `tickDecisions.ts`.
 4. **Dispose**: cancels rAF, disconnects observers, disposes materials/geometries/
    textures on the scene graph, rigs and renderer, clears the room texture cache.
 
@@ -128,8 +130,14 @@ docs/                        architecture + verification workflow
   fade + random flicker + crackle; two paired PointLights carry pre-baked
   closed-door/open-door cube shadow maps that swap with the door, so no cube
   shadow is ever re-rendered at runtime) and trim (`skirting.ts`). Crate
-  row/count comes from `content/projects`; social plaques from enabled
-  `content/social`.
+  row/count comes from `content/projects`; each crate is a hollow open-top
+  body + dark interior liner + overhanging lid group (`createRoomBoxes.ts`).
+  Its `setOpen`/`update` choreography slides the selected crate forward,
+  arcs its lid onto the floor beside it, and raises/tilts a dossier sheet
+  whose localized canvas (`textures/projectSheetTexture.ts`) carries the
+  title, full description, stack chips and link. Crate meshes stay out of the
+  pre-baked lamp shadow cubes and use a grounded contact-shadow decal that
+  follows the slide. Social plaques come from enabled `content/social`.
 - **Hall door** (`objects/hallDoor/*`): 4 m sensor sliding smoked-glass door;
   `doorKit` owns materials/reflection env/helpers, `frame` static frame + fixed
   panes, `panels` the two sliding leaves, `sensors` ceiling pods; uniform-time
@@ -156,8 +164,8 @@ docs/                        architecture + verification workflow
 
 All floating UI shares frosted-glass tokens from `assets/css/glass.css`
 (`--glass-bg`, `--glass-border`, `--glass-radius`, `--hud-edge-*`,
-`--hud-btn-size`). `GlassPanel.vue` is the single popup shell (settings, help,
-crate reader) with compact coarse-pointer sizing. Top-right corner discs run
+`--hud-btn-size`). `GlassPanel.vue` is the single popup shell (settings, help) with compact
+coarse-pointer sizing. Top-right corner discs run
 settings (gear, left) → help (`?`) → fullscreen (far right).
 `HudSettings.vue` hosts the two-mode quality selector (Low optimized / High
 original default, backed by `config/three/quality.config.ts` +
@@ -165,9 +173,12 @@ original default, backed by `config/three/quality.config.ts` +
 moved there from Help. Hints are `HudTag` variants (`BoxHint`,
 `SocialHint`, `InteractionPrompt`, `PaperFirstHint`, `TvTip`). On touch,
 `TvTip` becomes a compact bottom pill with `↑`/`↓` scroll buttons and a
-`Visit ↗` link button. `BoxReader` is a fixed header (title + ✕ close),
-scrollable body and fixed footer (`Visit project ↗` link) and releases pointer
-lock while open so buttons/links are clickable; touch controls live in
+`Visit ↗` link button. Crate projects are read in-world, not in a DOM panel:
+`createRoomBoxes` slides the selected crate forward, lays its lid aside and
+raises the dossier sheet; `BoxHint` keeps only a quiet top `E · CLICK` close
+hint on desktop and a compact top `Visit project ↗` pill on touch, with
+pointer lock kept captured. `Enter` opens the active project link. The
+proximity zone label hides while reading. Touch controls live in
 `components/three/hud/touch/` split from the orchestrator
 `TouchControls.vue`. `SceneStatus.vue` composes `LoadingScreen`, `SceneError`
 and `FpsReadout`.

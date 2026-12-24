@@ -26,7 +26,9 @@ export interface LaserPointerRig {
   update: (
     dt: number,
     camera: THREE.Camera,
-    rayTargets: THREE.Object3D[]
+    rayTargets: THREE.Object3D[],
+    /** Reading mode: aim still resolves, but the beam/dot/spill are hidden. */
+    suppressBeam?: boolean
   ) => LaserAimResult | null
   readonly equipped: boolean
   readonly equipped01: number
@@ -281,7 +283,8 @@ export function createLaserPointer(): LaserPointerRig {
   function update(
     dt: number,
     camera: THREE.Camera,
-    rayTargets: THREE.Object3D[]
+    rayTargets: THREE.Object3D[],
+    suppressBeam = false
   ): LaserAimResult | null {
     if (equipDelay > 0) equipDelay = Math.max(0, equipDelay - dt)
     const equipGoal = equipped && equipDelay <= 0 ? 1 : 0
@@ -366,6 +369,17 @@ export function createLaserPointer(): LaserPointerRig {
       const rawSocial = hit.object.userData.socialIndex
       const socialIndex = typeof rawSocial === 'number' ? rawSocial : null
       dotSprite.scale.setScalar(onBox || socialIndex !== null ? 0.07 : 0.05)
+      // Reading an opened crate: keep the pointer aimed but hide the beam,
+      // impact dot and red spill so nothing crosses the dossier page. The
+      // point lights stay in the visible set (zero intensity) so the shader
+      // light count never changes.
+      if (suppressBeam) {
+        beam.visible = false
+        beamGlow.visible = false
+        dotSprite.visible = false
+        impactLight.intensity = 0
+        if (beamLight) beamLight.intensity = 0
+      }
       const boxIndex = onBox ? (hit.object.userData.boxIndex as number) : null
       hoveredBoxIndex = boxIndex
       return { boxIndex, socialIndex, point: hit.point.clone(), distance: hit.distance }
@@ -377,6 +391,11 @@ export function createLaserPointer(): LaserPointerRig {
     if (beamLight) {
       beamLight.position.copy(tipWorld).lerp(endPoint, 0.5)
       beamLight.intensity = 0.18
+    }
+    if (suppressBeam) {
+      beam.visible = false
+      beamGlow.visible = false
+      if (beamLight) beamLight.intensity = 0
     }
     return null
   }

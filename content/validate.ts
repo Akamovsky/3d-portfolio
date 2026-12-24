@@ -92,13 +92,13 @@ export function validateContentData(data: ContentData): ContentValidation {
       } else {
         item.description.forEach((p, j) => {
           if (!isText(p)) error(`${at}.description[${j}]`, 'Paragraph must not be empty')
-          else if (p.length < 40) warn(`${at}.description[${j}]`, 'Very short copy reads thin in the reader panel')
+          else if (p.length < 40) warn(`${at}.description[${j}]`, 'Very short copy reads thin on the dossier sheet')
         })
       }
       if (!Array.isArray(item.tech) || item.tech.length === 0) {
         error(`${at}.tech`, 'Add at least one tech chip')
       } else if (item.tech.length > 6) {
-        warn(`${at}.tech`, 'More than 6 chips wraps a lot in the reader panel')
+        warn(`${at}.tech`, 'More than 6 chips wraps a lot on the dossier sheet')
       }
       if (!HEX.test(item.accentColor)) error(`${at}.accentColor`, 'Use a 6-digit hex colour like "#42b883"')
       if (item.link !== undefined && !URL.test(item.link)) {

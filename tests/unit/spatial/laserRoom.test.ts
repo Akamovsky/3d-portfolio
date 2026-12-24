@@ -40,9 +40,10 @@ describe('room archive boxes', () => {
     for (let i = 1; i < zs.length; i++) {
       expect(zs[i] - zs[i - 1]).toBeCloseTo(0.7, 3)
     }
-    // Four raycastable meshes per crate — body, lid (the visible top), label
-    // plate and label — so the beam stops on the surface you actually see.
-    expect(rig.pickTargets).toHaveLength(projectsConfig.length * 4)
+    // Six raycastable meshes per crate — hollow body, dark interior liner,
+    // lid (the visible top), label plate, label and the dossier sheet face —
+    // so the beam stops on whatever surface of the crate is actually seen.
+    expect(rig.pickTargets).toHaveLength(projectsConfig.length * 6)
     rig.dispose()
   })
 
@@ -152,6 +153,33 @@ describe('laser pointer', () => {
     expect(dot.visible).toBe(true)
     expect(dot.position.distanceTo(aim!.point)).toBeLessThan(0.1)
     expect(rig.equipped01).toBe(1)
+    rig.dispose()
+  })
+
+  it('reading mode suppresses beam, dot and red spill but still resolves the hovered crate', () => {
+    const { camera, rig, crate } = makeScene()
+    rig.setEquipped(true)
+    for (let i = 0; i < 90; i++) rig.update(0.016, camera, [crate])
+    const aim = rig.update(0.016, camera, [crate], true)
+    expect(aim?.boxIndex).toBe(3)
+    const beamMeshes = rig.beamGroup.children.filter((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh[]
+    expect(beamMeshes.length).toBeGreaterThan(0)
+    expect(beamMeshes.every((m) => m.visible === false)).toBe(true)
+    const dots = rig.beamGroup.children.filter((c) => (c as THREE.Sprite).isSprite) as THREE.Sprite[]
+    expect(dots.every((d) => d.visible === false)).toBe(true)
+    const lights = rig.beamGroup.children.filter(
+      (c) => (c as THREE.Light).isLight
+    ) as THREE.PointLight[]
+    expect(lights.length).toBeGreaterThan(0)
+    expect(lights.every((l) => l.intensity === 0)).toBe(true)
+    // The lights stay in the visible set so the shader light count is stable.
+    expect(lights.every((l) => l.visible === true)).toBe(true)
+
+    // Leaving reading mode restores the beam + dot on the next update.
+    const normal = rig.update(0.016, camera, [crate], false)
+    expect(normal?.boxIndex).toBe(3)
+    expect(beamMeshes.every((m) => m.visible === true)).toBe(true)
+    expect(lights.some((l) => l.intensity > 0)).toBe(true)
     rig.dispose()
   })
 

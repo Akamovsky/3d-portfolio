@@ -12,7 +12,7 @@ validator) and `npm test`.
 | فایل | Where it appears / کجا دیده می‌شود |
 |---|---|
 | `about.ts` | The paper sheet on the desk and the full-screen sheet when picked up (bio, portrait pair, disclaimer). / برگهٔ روی میز و حالت خواندن آن: بیو، عکس عادی/ترسناک و متن سلب‌مسئولیت. |
-| `projects.ts` | Wooden archive crates in the bright room + the reader panel (title, paragraphs, tech chips, optional link). / جعبه‌های آرشیو اتاق روشن و پنل خواننده. |
+| `projects.ts` | Wooden archive crates in the bright room + the in-world dossier sheet (title, paragraphs, tech chips, optional link). / جعبه‌های آرشیو اتاق روشن و برگهٔ پروژه در صحنه. |
 | `windows.ts` | Career chapters behind the gallery windows: signage title and the CRT screen's heading/paragraphs + optional link. / پنجره‌های گالری و متن تلویزیون هر فصل. |
 | `skills.ts` | Tech-stack posters on the wall at the far end of the main corridor. / پوسترهای مهارت‌ها روی دیوار انتهای راهروی اصلی. |
 | `social.ts` | Three social plaques above the archive crates (hover/click with the laser in the room). / پلاک‌های شبکه‌های اجتماعی بالای جعبه‌ها. |
@@ -41,8 +41,8 @@ longer than the sample.
   or crowd the sheet (warning above ~900 characters).
 - **Projects:** 1–8 crates fit the 6 m archive wall (more than 8 overflow the
   wall). Titles should stay short (~16 chars) for the crate label; paragraphs
-  are scrollable in the reader panel; 3–6 tech chips wrap nicely. `link` is
-  optional and must be `https://` (or `http://`).
+  are auto-fitted on the crate's in-world dossier sheet; 3–6 tech chips fit
+  one line cleanly. `link` is optional and must be `https://` (or `http://`).
 - **Windows:** add/remove entries and the corridor physically grows or shrinks
   — there is no fixed count. Titles are uppercase and auto-shrink on the
   signage decal; TV headings auto-fit and paragraphs word-wrap + scroll (9

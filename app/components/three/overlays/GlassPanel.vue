@@ -13,18 +13,17 @@ const panelAttrs = computed(() => {
 })
 /**
  * The one general popup shell: slightly rounded frosted-glass panel used
- * by every popup in the app (loading/error card, help, crate reader).
+ * by every popup in the app (loading/error card, help).
  * Same material everywhere; color only via the optional `accent`
- * (top border + soft glow) when a popup needs identity — the reader
- * carries its project accent, errors carry red. `fullscreen` fills the
- * viewport with a small side margin instead of centering as a card
- * (the crate reader: long texts need the room).
+ * (top border + soft glow) when a popup needs identity — errors carry red.
+ * `fullscreen` fills the viewport with a small side margin instead of
+ * centering as a card.
  */
 withDefaults(
   defineProps<{
     accent?: string
     fullscreen?: boolean
-    /** Blurred dim layer behind the panel (modal popups: reader, help). */
+    /** Blurred dim layer behind the panel (modal popups: help). */
     backdrop?: boolean
     /** Centered card (default) or anchored above the bottom HUD slot. */
     placement?: 'center' | 'bottom'

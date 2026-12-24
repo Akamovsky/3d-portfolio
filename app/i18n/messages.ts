@@ -58,13 +58,12 @@ export const en = {
   'hints.tvScrollUpAria': 'Scroll TV text up',
   'hints.tvScrollDownAria': 'Scroll TV text down',
   'hints.tvOpenLinkAria': 'Open company link',
+  'hints.crateOpenDesktop': 'closes · Enter opens the project link',
+  'hints.crateOpenDesktopNoLink': 'closes the crate',
+  'hints.crateOpenKeys': 'E · CLICK',
 
-  'reader.stack': 'Stack',
-  'reader.hintTouch': 'Tap ✕ or CLOSE to put it back',
-  'reader.hintDesktop': 'Press E or ✕ to close',
   'reader.visitProject': 'Visit project ↗',
-  'reader.aria': 'Archive crate contents',
-  'reader.closeAria': 'Close reader',
+  'reader.visitProjectAria': 'Open project link',
 
   'settings.title': 'Settings',
   'settings.graphicsQuality': 'Graphics quality',
@@ -129,7 +128,8 @@ export const en = {
   'zone.career.desc': 'Each window and the TV in front of it is one chapter of my work experience.',
   'zone.projects.kicker': 'CRATES',
   'zone.projects.title': 'Projects',
-  'zone.projects.desc': 'Each crate is a project — aim the laser at it to open. The plaques above are social links.',
+  'zone.projects.desc':
+    'Each crate is a project — aim the laser at it and open it; its sheet rises out with the full story. The plaques above are social links.',
 
   'touch.run': 'RUN',
   'touch.runAria': 'Toggle sprint',
@@ -204,13 +204,12 @@ export const fa: Record<MessageKey, string> = {
   'hints.tvScrollUpAria': 'متن تلویزیون را به بالا ببر',
   'hints.tvScrollDownAria': 'متن تلویزیون را به پایین ببر',
   'hints.tvOpenLinkAria': 'باز کردن لینک شرکت',
+  'hints.crateOpenDesktop': 'می‌بندد · Enter لینک پروژه را باز می‌کند',
+  'hints.crateOpenDesktopNoLink': 'جعبه را می‌بندد',
+  'hints.crateOpenKeys': 'E · کلیک',
 
-  'reader.stack': 'فناوری‌ها',
-  'reader.hintTouch': 'برای بستن، ✕ یا «بستن» را بزن',
-  'reader.hintDesktop': 'برای بستن، E یا ✕ را بزن',
   'reader.visitProject': 'دیدن پروژه ↗',
-  'reader.aria': 'محتوای پروژه',
-  'reader.closeAria': 'بستن',
+  'reader.visitProjectAria': 'باز کردن لینک پروژه',
 
   'settings.title': 'تنظیمات',
   'settings.graphicsQuality': 'کیفیت گرافیک',
@@ -276,7 +275,8 @@ export const fa: Record<MessageKey, string> = {
   'zone.career.desc': 'هر پنجره و تلویزیون روبه‌روش یک فصل از سابقهٔ کاری منه.',
   'zone.projects.kicker': 'جعبه‌ها',
   'zone.projects.title': 'پروژه‌ها',
-  'zone.projects.desc': 'هر جعبه یک پروژه‌ست؛ با لیزر بازش کن. پلاک‌های بالای دیوار هم شبکه‌های اجتماعی‌ان.',
+  'zone.projects.desc':
+    'هر جعبه یک پروژه‌ست؛ با لیزر بازش کن تا برگه‌اش بیرون بیاید و اطلاعاتش را بخوانی. پلاک‌های بالای دیوار هم شبکه‌های اجتماعی‌ان.',
 
   'touch.run': 'دویدن',
   'touch.runAria': 'روشن و خاموش کردن دویدن',

@@ -8,9 +8,11 @@ import {
   setPaperInteractable,
   useInteractionState
 } from '~/stores/interactionState'
-import { closeBoxReader, setBoxHovered, useBoxReader } from '~/stores/boxReader'
+import { closeBoxReader, openBoxReader, setBoxHovered, useBoxReader } from '~/stores/boxReader'
 import { setSocialLinkHovered } from '~/stores/socialLinkState'
 import { setActiveWindow } from '~/stores/tvState'
+import { useLocaleState } from '~/stores/localeState'
+import { getProjects } from '~~/content/localized'
 import { enabledSocialLinks } from '~~/content/social'
 import type { ThreeSceneInstance } from '~/composables/useThreeScene'
 
@@ -134,7 +136,7 @@ describe('flashlight toggle gating while the laser is equipped', () => {
     expect(paper.value).toBe('onDesk')
   })
 
-  it('touch contextAction opens and closes the crate reader from hover', () => {
+  it('touch contextAction opens and closes the crate from hover', () => {
     resetInteractionState()
     closeBoxReader()
     setBoxHovered(null)
@@ -145,6 +147,53 @@ describe('flashlight toggle gating while the laser is equipped', () => {
     expect(useBoxReader().open.value).toBe(2)
     actions!.contextAction()
     expect(useBoxReader().open.value).toBe(null)
+  })
+
+  it('E opens a hovered crate and closes it on the next press', () => {
+    resetInteractionState()
+    closeBoxReader()
+    setBoxHovered(null)
+    const canvas = mountControls(true)
+    locked = canvas
+    setBoxHovered(4)
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }))
+    expect(useBoxReader().open.value).toBe(4)
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }))
+    expect(useBoxReader().open.value).toBe(null)
+  })
+
+  it('Enter opens the open crate project link; touch openBoxLink does the same', () => {
+    resetInteractionState()
+    closeBoxReader()
+    setBoxHovered(null)
+    mountControls(true)
+    locked = null
+    const openSpy = vi.fn()
+    const originalOpen = window.open
+    window.open = openSpy as unknown as typeof window.open
+    try {
+      const project = getProjects(useLocaleState().locale.value)[0]
+      expect(project?.link).toBeTruthy()
+      openBoxReader(0)
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true }))
+      expect(openSpy).toHaveBeenCalledTimes(1)
+      expect(openSpy).toHaveBeenCalledWith(
+        project!.link,
+        '_blank',
+        expect.stringContaining('noopener')
+      )
+      actions!.openBoxLink()
+      expect(openSpy).toHaveBeenCalledTimes(2)
+      closeBoxReader()
+      // No crate open: the link action is inert, and Enter falls through to
+      // the TV link check (also inactive here) without opening anything.
+      actions!.openBoxLink()
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true }))
+      expect(openSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      window.open = originalOpen
+      closeBoxReader()
+    }
   })
 
   it('touch contextAction opens the hovered social link in a new tab', () => {

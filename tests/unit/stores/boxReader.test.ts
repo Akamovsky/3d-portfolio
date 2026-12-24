@@ -65,7 +65,7 @@ describe('box reader store', () => {
     expect(hint.open.value).toBe(0)
   })
 
-  it('opening a crate releases pointer lock so panel links are clickable', () => {
+  it('opening a crate keeps pointer lock captured (in-world sheet, no DOM panel)', () => {
     const exitSpy = vi.fn()
     Object.defineProperty(document, 'pointerLockElement', {
       configurable: true,
@@ -74,7 +74,8 @@ describe('box reader store', () => {
     ;(document as unknown as { exitPointerLock: () => void }).exitPointerLock = exitSpy
     try {
       openBoxReader(1)
-      expect(exitSpy).toHaveBeenCalledTimes(1)
+      expect(useBoxReader().open.value).toBe(1)
+      expect(exitSpy).not.toHaveBeenCalled()
     } finally {
       Object.defineProperty(document, 'pointerLockElement', {
         configurable: true,

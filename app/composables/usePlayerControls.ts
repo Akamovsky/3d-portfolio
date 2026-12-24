@@ -24,12 +24,14 @@ const SPRINT_KEYS = new Set(['ShiftLeft', 'ShiftRight'])
  * the pointer handlers add their pointer-lock gates on top of these.
  */
 export interface PlayerControlActions {
-  /** Context action for the touch ACT button (reader > paper > primary). */
+  /** Context action for the touch ACT button (crate open > paper > primary). */
   contextAction: () => void
   /** The locked-pointer left-click branch (crate/social/flashlight). */
   primaryAction: () => void
-  /** The E-key branch (close reader, else pick up / put back the paper). */
+  /** The E-key branch (close crate, else pick up / put back the paper). */
   interactAction: () => void
+  /** Open the open crate's project link (touch link pill). */
+  openBoxLink: () => void
   /** Drag-to-look delta in px (touch look sensitivity applied). */
   lookBy: (dxPx: number, dyPx: number) => void
   /** Scroll the active window's TV text (touch TV buttons). */
@@ -64,12 +66,15 @@ export function usePlayerControls(
       return
     }
 
-    // TV text scrolling / link while standing in front of a window.
+    // Project link while a crate is open, or TV text scrolling / link while
+    // standing in front of a window.
     if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
       actions.scrollActiveTv(event.code === 'ArrowDown' ? 1 : -1)
       return
     }
-    if (event.code === 'Enter' && actions.openActiveTvLink()) {
+    if (event.code === 'Enter') {
+      if (actions.openActiveProjectLink()) return
+      if (actions.openActiveTvLink()) return
       return
     }
 
@@ -110,7 +115,7 @@ export function usePlayerControls(
     // UI chrome inside the container (help button, sound toggle,
     // brightness slider…) must never fall through to scene clicks or
     // pointer lock — clicking a button would otherwise capture the
-    // cursor for looking. Reader-panel clicks still pass (not buttons).
+    // cursor for looking.
     const eventTarget = event.target as Element | null
     if (eventTarget?.closest?.('button, input, select, textarea, a')) return
     const el = target.value
@@ -182,6 +187,9 @@ export function usePlayerControls(
     contextAction: actions.activateContext,
     primaryAction: actions.activatePrimary,
     interactAction: actions.activateInteract,
+    openBoxLink: () => {
+      actions.openActiveProjectLink()
+    },
     scrollTv: actions.scrollActiveTv,
     openTvLink: () => {
       actions.openActiveTvLink()
