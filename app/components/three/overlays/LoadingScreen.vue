@@ -22,36 +22,67 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
 </script>
 
 <template>
-  <div class="loader-logo" aria-hidden="true">
-    <span class="loader-logo-core" />
-  </div>
-  <h1 class="loader-title">{{ t('loading.title') }}</h1>
-  <p class="loader-sub">{{ t('loading.subtitle') }}</p>
-
-  <div class="loader-steps">
-    <div
-      v-for="(label, i) in LOADING_STAGES"
-      :key="label"
-      class="loader-step"
-      :class="`is-${stepState(i)}`"
-    >
-      <span class="step-icon" aria-hidden="true">
-        <span v-if="stepState(i) === 'done'">✓</span>
-      </span>
-      <span>{{ stageLabel(i) }}</span>
+  <div class="loader-shell">
+    <div class="loader-hero">
+      <div class="loader-logo" aria-hidden="true">
+        <span class="loader-logo-core" />
+      </div>
+      <h1 class="loader-title">{{ t('loading.title') }}</h1>
+      <p class="loader-sub">{{ t('loading.subtitle') }}</p>
     </div>
-  </div>
 
-  <div class="loader-bar">
-    <div class="loader-fill" :style="{ width: `${percent}%` }" />
-  </div>
-  <div class="loader-meta">
-    <span>{{ t('loading.loaded', { percent }) }}</span>
-    <span>{{ t('loading.remaining', { remaining: 100 - percent }) }}</span>
+    <div class="loader-progress">
+      <div class="loader-steps">
+        <div
+          v-for="(label, i) in LOADING_STAGES"
+          :key="label"
+          class="loader-step"
+          :class="`is-${stepState(i)}`"
+        >
+          <span class="step-icon" aria-hidden="true">
+            <span v-if="stepState(i) === 'done'">✓</span>
+          </span>
+          <span>{{ stageLabel(i) }}</span>
+        </div>
+      </div>
+
+      <div class="loader-bar">
+        <div class="loader-fill" :style="{ width: `${percent}%` }" />
+      </div>
+      <div class="loader-meta">
+        <span>{{ t('loading.loaded', { percent }) }}</span>
+        <span>{{ t('loading.remaining', { remaining: 100 - percent }) }}</span>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.loader-shell,
+.loader-shell * {
+  box-sizing: border-box;
+}
+
+.loader-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.loader-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.loader-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 .loader-logo {
   position: relative;
   width: 3.4rem;
@@ -243,11 +274,27 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
   color: rgba(255, 224, 178, 0.65);
 }
 
-@media (max-height: 500px) {
+/* Landscape phones/tablets: split the loader into two sides — hero mark +
+   title on one side, the six stages on the other, with the stage grid split
+   into two columns (3 + 3: half right, half left). Everything fits a 390px-
+   tall landscape screen without clipping or scrolling. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .loader-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    align-items: center;
+    column-gap: clamp(0.9rem, 4.5vw, 2.4rem);
+    width: min(52rem, 100%);
+    text-align: start;
+  }
+  .loader-hero {
+    min-width: 0;
+    padding-inline-end: 0.35rem;
+  }
   .loader-logo {
-    width: 2.25rem;
-    height: 2.25rem;
-    margin-bottom: 0.55rem;
+    width: 2.3rem;
+    height: 2.3rem;
+    margin-bottom: 0.6rem;
     border-radius: 0.65rem;
   }
   .loader-logo-core {
@@ -256,40 +303,71 @@ function stepState(index: number): 'done' | 'active' | 'pending' {
     margin: -0.25rem 0 0 -0.25rem;
   }
   .loader-title {
-    font-size: clamp(1.05rem, 4.4vw, 1.35rem);
-    letter-spacing: 0.22em;
+    font-size: clamp(1rem, 2.8vw, 1.45rem);
+    letter-spacing: 0.2em;
+    line-height: 1.3;
+    text-align: center;
   }
   .loader-sub {
-    margin-top: 0.25rem;
+    margin-top: 0.3rem;
     font-size: 0.62rem;
     letter-spacing: 0.18em;
+    text-align: center;
+  }
+  .loader-progress {
+    min-width: 0;
+    align-items: stretch;
   }
   .loader-steps {
-    width: min(27rem, 92vw);
-    margin-top: 0.55rem;
-    padding: 0.38rem 0.5rem;
-    gap: 0.1rem;
-    border-radius: 12px;
+    width: 100%;
+    margin-top: 0;
+    padding: 0.5rem 0.55rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.55rem;
+    row-gap: 0.16rem;
+    text-align: start;
+    border-radius: 14px;
   }
   .loader-step {
-    gap: 0.5rem;
-    padding: 0.08rem 0.25rem;
+    gap: 0.42rem;
+    padding: 0.16rem 0.28rem;
     font-size: 0.76rem;
+    line-height: 1.35;
+    border-radius: 8px;
   }
   .step-icon {
-    width: 1.05rem;
-    height: 1.05rem;
+    width: 1.12rem;
+    height: 1.12rem;
     font-size: 0.58rem;
   }
   .loader-bar {
-    width: min(27rem, 92vw);
+    width: 100%;
     height: 8px;
     margin-top: 0.55rem;
   }
   .loader-meta {
-    width: min(27rem, 92vw);
-    margin-top: 0.32rem;
-    font-size: 0.62rem;
+    width: 100%;
+    margin-top: 0.35rem;
+    font-size: 0.65rem;
+  }
+}
+
+/* Very narrow landscape phones: slightly tighter stage labels so both
+   columns stay on single lines. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 640px) {
+  .loader-steps {
+    padding: 0.4rem 0.4rem;
+    column-gap: 0.3rem;
+  }
+  .loader-step {
+    gap: 0.3rem;
+    padding: 0.12rem 0.18rem;
+    font-size: 0.68rem;
+  }
+  .step-icon {
+    width: 1rem;
+    height: 1rem;
   }
 }
 

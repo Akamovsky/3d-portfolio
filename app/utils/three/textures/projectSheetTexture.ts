@@ -32,7 +32,7 @@ const LABELS: Record<ContentLocale, { kicker: string; stack: string; visit: stri
   fa: {
     kicker: 'پروژهٔ آرشیو',
     stack: 'فناوری‌ها',
-    visit: 'دیدن پروژه ↗'
+    visit: 'باز کردن پروژه ↗'
   }
 }
 

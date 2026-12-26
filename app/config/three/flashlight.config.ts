@@ -2,7 +2,9 @@ import type { FlashlightConfig } from './types'
 
 export const flashlightConfig: FlashlightConfig = {
   color: 0xffd9a3, // vintage incandescent beam
-  intensity: 7,
+  // Slightly brighter beam (was 7 cd): lifts the dark corridor pools without
+  // washing out the paper/desk highlights.
+  intensity: 8.5,
   distance: 30,
   // 33° (was 27°): the narrow cone left only a small pool around the desk,
   // so the desk's cast shadow read as a cramped patch instead of a
@@ -10,7 +12,7 @@ export const flashlightConfig: FlashlightConfig = {
   angleDeg: 33,
   penumbra: 0.65,
   decay: 2,
-  lens: { color: 0xffe3b3, emissiveIntensity: 6 },
+  lens: { color: 0xffe3b3, emissiveIntensity: 6.5 },
   brightness: {
     start: 1,
     min: 0.35,

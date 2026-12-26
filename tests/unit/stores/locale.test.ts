@@ -69,7 +69,7 @@ describe('locale store + bilingual messages', () => {
     setLocale('fa')
     const { t } = useI18n()
     expect(t('settings.title')).toBe('تنظیمات')
-    expect(t('common.tapAction', { action: 'دیدن' })).toBe('برای دیدن بزن')
+    expect(t('common.tapAction', { action: 'مشاهده' })).toBe('مشاهده را بزن')
     expect(t('onboarding.start')).toBe('شروع کنیم')
     expect(t('loading.loaded', { percent: 50 })).toContain('50')
     setLocale('en')
