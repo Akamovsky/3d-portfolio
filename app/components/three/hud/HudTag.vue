@@ -71,10 +71,15 @@
   color: #ffe4b0;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
+  unicode-bidi: plaintext;
 }
 
 .hud-tag-body {
+  text-align: start;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  /* Isolate mixed Persian/Latin tokens (E, Enter, arrows, URLs) so RTL copy
+     never reorders the key or link words visually. */
+  unicode-bidi: plaintext;
 }
 
 @media (max-width: 700px) {
