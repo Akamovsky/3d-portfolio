@@ -89,7 +89,7 @@ export function createWindowSeries(
       })
   const tieMaterial = new THREE.MeshLambertMaterial({ color: 0x141519 })
   const screenMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
-  // Visible glass pane: unlit procedural sheen/bevel overlay so the window
+  // Simple visible glass pane: unlit tint/bevel overlay so the window
   // glow light (sitting a few centimetres in front of the pane) can never
   // blow a radial hotspot over the TV, and fog stays off so the black
   // starfield behind it doesn't tint the glass blue-grey.

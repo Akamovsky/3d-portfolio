@@ -9,7 +9,7 @@ import {
   type QualitySetting
 } from '~/config/three/quality.config'
 import { setQualitySetting, useQualityState } from '~/stores/qualityState'
-import { setLocale, type Locale } from '~/stores/localeState'
+import { setLocale, LANGUAGE_SWITCH_ENABLED, type Locale } from '~/stores/localeState'
 import { useI18n } from '~/composables/useI18n'
 
 /**
@@ -134,7 +134,7 @@ function onToggleSound(): void {
       </button>
     </section>
 
-    <section class="setting-section">
+    <section v-if="LANGUAGE_SWITCH_ENABLED" class="setting-section">
       <div class="setting-row-head">
         <span class="setting-label">{{ t('settings.language') }}</span>
       </div>

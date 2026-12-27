@@ -12,6 +12,9 @@ import {
 export const CONTENT_W = 1024
 export const CONTENT_H = 576
 export const CONTENT_VISIBLE_LINES = 9
+/** Symmetric side margins keep the body column centered on the panel. */
+const BODY_SIDE_MARGIN = 92
+const BODY_MAX_WIDTH = CONTENT_W - BODY_SIDE_MARGIN * 2
 
 /** One TV screen's content texture plus redraw/measure helpers. */
 export interface TvContentScreen {
@@ -22,9 +25,13 @@ export interface TvContentScreen {
   redraw: (scrollLines: number) => void
 }
 
-function drawScanlines(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)'
-  for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1)
+/** Retro CRT pixel grid: scanlines plus fine vertical phosphor columns. */
+function drawPixelGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const cell = 4
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'
+  for (let y = 0; y < h; y += cell) ctx.fillRect(0, y, w, 1)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.09)'
+  for (let x = 0; x < w; x += cell) ctx.fillRect(x, 0, 1, h)
 }
 
 
@@ -34,20 +41,70 @@ function bodyFont(locale: ContentLocale, size: number): string {
     : `${size}px ${canvasFontFamily(locale, 'Georgia, serif')}`
 }
 
-/** Word-wrap the explanation paragraphs to the panel width ('' = gap). */
+interface TvLine {
+  text: string
+  /** Stretch the words so both edges of the line share the column width. */
+  justify: boolean
+}
+
+/**
+ * Word-wrap the explanation paragraphs to the panel width ('' = paragraph
+ * gap). Every line except the last line of a paragraph is marked justified so
+ * the body column has a clean left and right edge.
+ */
 function wrappedContentLines(
   ctx: CanvasRenderingContext2D,
   content: WindowContent,
   locale: ContentLocale
-): string[] {
+): TvLine[] {
   ctx.font = bodyFont(locale, 30)
-  const maxWidth = CONTENT_W - 170
-  const out: string[] = []
+  const maxWidth = BODY_MAX_WIDTH
+  const out: TvLine[] = []
   content.paragraphs.forEach((paragraph, pi) => {
-    if (pi > 0) out.push('')
-    out.push(...wrapTextLines(ctx, paragraph, maxWidth))
+    if (pi > 0) out.push({ text: '', justify: false })
+    const lines = wrapTextLines(ctx, paragraph, maxWidth)
+    lines.forEach((text, li) => {
+      out.push({ text, justify: li < lines.length - 1 })
+    })
   })
   return out
+}
+
+/**
+ * Draws one wrapped line. Justified lines are painted word by word with the
+ * extra space shared evenly between words, so the line fills the full column
+ * width on both the start and end edge. RTL lines advance from right to left,
+ * LTR lines from left to right. The last line of a paragraph keeps its
+ * natural width (standard typographic justification).
+ */
+function drawTvLine(
+  ctx: CanvasRenderingContext2D,
+  line: TvLine,
+  textX: number,
+  y: number,
+  maxWidth: number,
+  persian: boolean
+): void {
+  if (!line.text) return
+  const words = line.text.split(' ')
+  if (!line.justify || words.length < 2) {
+    ctx.fillText(line.text, textX, y)
+    return
+  }
+  const widths = words.map((word) => ctx.measureText(word).width)
+  const wordsWidth = widths.reduce((sum, width) => sum + width, 0)
+  const gap = Math.max(0, (maxWidth - wordsWidth) / (words.length - 1))
+  if (gap <= 0) {
+    ctx.fillText(line.text, textX, y)
+    return
+  }
+  let cursor = textX
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!
+    ctx.fillText(word, cursor, y)
+    const step = (widths[i] ?? 0) + gap
+    cursor += persian ? -step : step
+  }
 }
 
 /**
@@ -71,17 +128,11 @@ function drawContent(
   ctx.fillRect(0, 0, CONTENT_W, CONTENT_H)
 
   const accent = content.accentColor ?? '#c9c4b8'
-  // Accent corner tick (mirrored to the right side for RTL Persian copy).
-  ctx.fillStyle = accent
-  ctx.fillRect(persian ? CONTENT_W - 64 - 14 : 64, 64, 14, 44)
-
-  const textX = persian ? CONTENT_W - 110 : 110
-  ctx.textAlign = persian ? 'right' : 'left'
+  // Centered company heading (no side tick): auto-fit long names to one line.
   setCanvasTextDirection(ctx, persian)
   ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'center'
   ctx.fillStyle = accent
-  // Auto-fit the heading: long company taglines shrink to fit one line
-  // instead of spilling off the panel.
   let headingSize = persian ? 68 : 72
   ctx.font = `bold ${headingSize}px ${family}`
   const headingWidth = ctx.measureText(content.heading).width
@@ -90,16 +141,19 @@ function drawContent(
     headingSize = Math.max(40, Math.floor(headingSize * (maxHeadingWidth / headingWidth)))
     ctx.font = `bold ${headingSize}px ${family}`
   }
-  ctx.fillText(content.heading, textX, 116)
+  ctx.fillText(content.heading, CONTENT_W / 2, 116)
 
+  // Symmetric, centered body column; lines stay justified to BODY_MAX_WIDTH.
+  const bodyTextX = persian ? CONTENT_W - BODY_SIDE_MARGIN : BODY_SIDE_MARGIN
   ctx.fillStyle = '#c9c4b8'
   ctx.font = bodyFont(locale, 30)
+  ctx.textAlign = persian ? 'right' : 'left'
   setCanvasTextDirection(ctx, persian)
   const wrappedLines = wrappedContentLines(ctx, content, locale)
   wrappedLines
     .slice(scrollLines, scrollLines + CONTENT_VISIBLE_LINES)
     .forEach((line, i) => {
-      ctx.fillText(line, textX, 196 + i * 40)
+      drawTvLine(ctx, line, bodyTextX, 196 + i * 40, BODY_MAX_WIDTH, persian)
     })
 
   // Soft edge fades say "more text this way": shadowed bottom edge =
@@ -141,16 +195,15 @@ function drawContent(
     else ctx.rect(trackX, thumbY, 10, thumbH)
     ctx.fill()
     if (scrollLines + CONTENT_VISIBLE_LINES < wrappedLines.length) {
-      // "More below" cue: parked in the empty left gutter beside the text
-      // column, well clear of the panel's bottom edge (the old centre
-      // chevron sat 14px from the edge and read as clipped).
-      const cueX = 84
-      const cueBaseY = 500
+      // "More below" cue: centered under the body column, clear of the text
+      // descenders and the CH tag in the bottom-right corner.
+      const cueX = CONTENT_W / 2
+      const cueBaseY = 546
       ctx.fillStyle = 'rgba(255, 190, 90, 0.95)'
       ctx.beginPath()
-      ctx.moveTo(cueX - 15, cueBaseY)
-      ctx.lineTo(cueX + 15, cueBaseY)
-      ctx.lineTo(cueX, cueBaseY + 20)
+      ctx.moveTo(cueX - 12, cueBaseY)
+      ctx.lineTo(cueX + 12, cueBaseY)
+      ctx.lineTo(cueX, cueBaseY + 12)
       ctx.closePath()
       ctx.fill()
     }
@@ -163,7 +216,7 @@ function drawContent(
   setCanvasTextDirection(ctx, false)
   ctx.fillText(`CH-0${index + 1}`, CONTENT_W - 48, CONTENT_H - 36)
 
-  drawScanlines(ctx, CONTENT_W, CONTENT_H)
+  drawPixelGrid(ctx, CONTENT_W, CONTENT_H)
 
   // Gentle vignette so the panel edges sit slightly darker than its center —
   // reads as screen depth against the bias glow behind the chassis.
@@ -207,6 +260,9 @@ export function createTvContentScreen(
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = graphicsAnisotropy(1, 16)
+  // Pixel-crisp magnification for the retro CRT screen; mipmaps keep the
+  // text smooth and readable from across the hallway.
+  texture.magFilter = THREE.NearestFilter
   return {
     texture,
     totalLines: () => wrappedContentLines(ctx, content, locale).length,

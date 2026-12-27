@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { createPictureFrames } from '~/utils/three/objects/props/createPictureFrames'
-import { skillsConfig, type SkillItem } from '~~/content/skills'
+import { skillsConfig, filterEnabledSkills, type SkillItem } from '~~/content/skills'
 import { environmentConfig } from '~/config/three/environment.config'
 import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
 import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
@@ -18,7 +18,8 @@ afterEach(() => {
 describe('picture frames & overhead fluorescent light (opposite wall)', () => {
   it('dynamically matches the count of configured tech stacks', () => {
     const defaultRig = createPictureFrames()
-    expect(defaultRig.frames).toHaveLength(skillsConfig.length)
+    expect(defaultRig.frames).toHaveLength(filterEnabledSkills(skillsConfig).length)
+    expect(defaultRig.frames).toHaveLength(30)
 
     // Test dynamic scaling with 3 items (1 row x 3 cols)
     const customThree: SkillItem[] = [
@@ -52,6 +53,45 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
     expect(emptyRig.grid.cols).toBe(0)
   })
 
+  it('skips skills marked enabled: false', () => {
+    const withDisabled: SkillItem[] = [
+      { id: 'vue', name: 'Vue.js', category: 'FRONTEND', color: '#42b883', description: 'UI', enabled: true },
+      { id: 'react', name: 'React', category: 'FRONTEND', color: '#61dafb', description: 'UI', enabled: false },
+      { id: 'docker', name: 'Docker', category: 'DEVOPS', color: '#2496ed', description: 'Containers', enabled: true }
+    ]
+    const rig = createPictureFrames(withDisabled)
+    expect(rig.frames).toHaveLength(2)
+    expect(rig.frames.map((f) => f.item.id)).toEqual(['vue', 'docker'])
+    expect(rig.grid.cols).toBe(2)
+    rig.dispose()
+  })
+
+  it('fits the full 30-poster wall inside the room without overlapping', () => {
+    const rig = createPictureFrames()
+    const { room } = environmentConfig
+    expect(rig.frames).toHaveLength(30)
+    const boxes = rig.frames.map((frame) => {
+      frame.group.updateMatrixWorld(true)
+      return new THREE.Box3().setFromObject(frame.group)
+    })
+    for (const box of boxes) {
+      expect(box.min.x).toBeGreaterThan(-room.width / 2)
+      expect(box.max.x).toBeLessThan(room.width / 2)
+      expect(box.min.y).toBeGreaterThan(0)
+      expect(box.max.y).toBeLessThan(room.height - 0.05) // clears the fluorescent fixture
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!
+        const b = boxes[j]!
+        const overlapX = a.min.x < b.max.x - 1e-4 && a.max.x > b.min.x + 1e-4
+        const overlapY = a.min.y < b.max.y - 1e-4 && a.max.y > b.min.y + 1e-4
+        expect(overlapX && overlapY).toBe(false)
+      }
+    }
+    rig.dispose()
+  })
+
   it('mounts frames on the opposite end wall facing straight down the corridor', () => {
     const rig = createPictureFrames()
     const { room } = environmentConfig
@@ -69,9 +109,9 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
       expect(frame.group.position.x).toBeGreaterThan(-room.width / 2 + 0.3)
       expect(frame.group.position.x).toBeLessThan(room.width / 2 - 0.3)
 
-      // Gallery viewing heights
-      expect(frame.group.position.y).toBeGreaterThan(1.0)
-      expect(frame.group.position.y).toBeLessThan(2.6)
+      // Inside the wall height (from above the skirting to below the fixture)
+      expect(frame.group.position.y).toBeGreaterThan(0.2)
+      expect(frame.group.position.y).toBeLessThan(room.height - 0.1)
 
       // Facing straight into the corridor (+z direction towards spawn/desk)
       expect(frame.group.rotation.y).toBeCloseTo(0, 4)
@@ -80,15 +120,16 @@ describe('picture frames & overhead fluorescent light (opposite wall)', () => {
 
   it('organizes frames in a structured grid layout across the wall', () => {
     const rig = createPictureFrames()
+    const enabledCount = filterEnabledSkills(skillsConfig).length
     // Structural contract (count-agnostic): the grid covers every frame,
     // rows = ceil(count / cols), full rows hold `cols` frames except the last.
     expect(rig.grid.cols).toBeGreaterThan(0)
-    expect(rig.grid.rows).toBe(Math.ceil(skillsConfig.length / rig.grid.cols))
+    expect(rig.grid.rows).toBe(Math.ceil(enabledCount / rig.grid.cols))
 
     const rows = Array.from({ length: rig.grid.rows }, (_, r) =>
       rig.frames.filter((f) => f.row === r)
     )
-    expect(rows.reduce((sum, row) => sum + row.length, 0)).toBe(skillsConfig.length)
+    expect(rows.reduce((sum, row) => sum + row.length, 0)).toBe(enabledCount)
     expect(rows[0]).toHaveLength(rig.grid.cols)
 
     // Top row is higher than bottom row
