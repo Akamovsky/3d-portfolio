@@ -3,6 +3,7 @@ import { graphicsAnisotropy, isLowGraphics } from '~/utils/three/materialQuality
 import { getAboutContent, type ContentLocale } from '~~/content/localized'
 import { activeContentLocale } from '~/utils/contentLocale'
 import { aboutPhotoMoodAt, type AboutPhotoMood } from './aboutPhotoGlitch'
+import { publicPath } from '~/utils/publicPath'
 import {
   drawPaperSheet,
   PAPER_TEXTURE_WIDTH,
@@ -129,7 +130,7 @@ export function createPaperTexture(
       redraw(currentMood)
       settleImage()
     }
-    normalImage.src = aboutContent.photoSrc
+    normalImage.src = publicPath(aboutContent.photoSrc)
   }
 
   if (creepyImage && aboutContent.photoCreepySrc) {
@@ -146,7 +147,7 @@ export function createPaperTexture(
       creepyReady = false
       settleImage()
     }
-    creepyImage.src = aboutContent.photoCreepySrc
+    creepyImage.src = publicPath(aboutContent.photoCreepySrc)
   }
   if (pendingImages === 0) {
     readyDone = true

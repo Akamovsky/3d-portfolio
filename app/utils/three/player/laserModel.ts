@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { publicPath } from '~/utils/publicPath'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { isTestEnv } from '~/utils/three/math'
@@ -47,7 +48,7 @@ export function setupLaserDeviceModel(options: {
     // MeshoptDecoder is exported as a ready-made singleton (not a class).
     loader.setMeshoptDecoder(MeshoptDecoder)
     loader.load(
-      '/models/laser_pointer.glb',
+      publicPath('/models/laser_pointer.glb'),
       (gltf) => {
         const model = gltf.scene
         const bbox = new THREE.Box3().setFromObject(model)

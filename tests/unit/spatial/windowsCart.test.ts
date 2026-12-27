@@ -1,7 +1,6 @@
 import { afterEach, describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { windowItems } from '~~/content/windows'
-import { environmentConfig } from '~/config/three/environment.config'
 import { QUALITY_STORAGE_KEY } from '~/config/three/quality.config'
 import { createWindowSeries } from '~/utils/three/objects/windows/createWindows'
 import { resetQualityState, setQualitySetting } from '~/stores/qualityState'
@@ -224,44 +223,28 @@ describe('broadcast cart & rail behind the windows', () => {
     }
   })
 
-  it('dims the recessed string light in when standing in front of a window', () => {
+  it('ramps the pooled window glow light when standing in front of a window', () => {
     const localRig = createWindowSeries() // fresh rig — keeps the shared one untouched
     const cx0 = localRig.layout.windowCentersX[0]
 
-    // Before approach: bulbs dark, light at its idle floor so the cart stays
-    // readable from anywhere in the gallery (it used to be fully off).
-    expect(localRig.windows[0].bulbMaterial.emissiveIntensity).toBeCloseTo(0, 2)
+    // Before approach: light at its idle floor so the cart stays readable
+    // from anywhere in the gallery (it used to be fully off).
     expect(localRig.glowLight.intensity).toBeGreaterThan(0)
     expect(localRig.glowLight.intensity).toBeLessThan(1.0)
 
     for (let i = 0; i < 200; i++) localRig.update(cx0, i * 0.016, 0.016) // ~3.2s approach
-    expect(localRig.windows[0].bulbMaterial.emissiveIntensity).toBeGreaterThan(1.9)
     expect(localRig.glowLight.intensity).toBeGreaterThan(3.0)
     // Wide range + room-side placement so the glow wraps the TV frame corners
     expect(localRig.glowLight.distance).toBeGreaterThanOrEqual(5.0)
     // The pooled light follows the active window rather than each window owning one
     expect(localRig.glowLight.position.x).toBeCloseTo(cx0, 3)
 
-    // Bulbs are recessed INSIDE the window opening (behind the glass plane)
-    localRig.group.updateMatrixWorld(true)
-    const world = new THREE.Vector3()
-    const bulbMatrix = new THREE.Matrix4()
+    // String lights were removed completely — no bulb InstancedMesh remains.
     for (const win of localRig.windows) {
-      win.glassMesh.getWorldPosition(world)
-      const glassZ = world.z
-      const bulbs = win.group.children.find(
-        (c) => (c as THREE.InstancedMesh).isInstancedMesh
-      ) as THREE.InstancedMesh
-      expect(bulbs).toBeDefined()
-      bulbs.getMatrixAt(0, bulbMatrix)
-      const p = new THREE.Vector3().setFromMatrixPosition(bulbMatrix)
-      win.group.localToWorld(p)
-      expect(p.z).toBeLessThan(glassZ) // behind the glass
-      expect(p.z).toBeGreaterThan(-environmentConfig.room.depth / 2 - 0.2) // within the reveal
+      expect(
+        win.group.children.some((c) => (c as THREE.InstancedMesh).isInstancedMesh)
+      ).toBe(false)
     }
-
-    // Other windows stay dark
-    expect(localRig.windows[1].bulbMaterial.emissiveIntensity).toBeLessThan(0.05)
     localRig.dispose()
   })
 

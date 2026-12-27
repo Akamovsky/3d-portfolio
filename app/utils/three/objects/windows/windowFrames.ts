@@ -1,8 +1,7 @@
 import * as THREE from 'three'
 import type { WindowItem } from '~~/content/windows'
 import type { WindowLayout } from '~/utils/three/layout/windowLayout'
-import { BULB_Z_OFF, GLOW_LIGHT_COLOR } from './constants'
-import { isLowGraphics } from '~/utils/three/materialQuality'
+import { environmentConfig } from '~/config/three/environment.config'
 
 export interface WindowInstance {
   item: WindowItem
@@ -12,8 +11,6 @@ export interface WindowInstance {
   glazing: { width: number; height: number }
   glassMesh: THREE.Mesh
   titlePlate: THREE.Mesh
-  /** Recessed string-light bulbs along the window's inner reveal. */
-  bulbMaterial: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
   /**
    * Soft point light living inside the window opening.
    *
@@ -25,43 +22,13 @@ export interface WindowInstance {
   glowLight: THREE.PointLight
 }
 
-const WIRE_TUBE_RADIUS = 0.003
-const BULB_RADIUS = 0.02
-const BULB_SPACING = 0.16
-const RECT_CORNER_RADIUS = 0.04
-
-/** Closed rounded-rectangle outline in the XY plane (z = 0), centered on origin. */
-function buildRectOutlinePath(w: number, h: number, r: number): THREE.CurvePath<THREE.Vector3> {
-  const hw = w / 2
-  const hh = h / 2
-  const path = new THREE.CurvePath<THREE.Vector3>()
-  const line = (ax: number, ay: number, bx: number, by: number) =>
-    path.add(new THREE.LineCurve3(new THREE.Vector3(ax, ay, 0), new THREE.Vector3(bx, by, 0)))
-  const corner = (px: number, py: number, cx: number, cy: number, qx: number, qy: number) =>
-    path.add(
-      new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(px, py, 0),
-        new THREE.Vector3(cx, cy, 0),
-        new THREE.Vector3(qx, qy, 0)
-      )
-    )
-
-  line(-hw + r, -hh, hw - r, -hh)
-  corner(hw - r, -hh, hw, -hh, hw, -hh + r)
-  line(hw, -hh + r, hw, hh - r)
-  corner(hw, hh - r, hw, hh, hw - r, hh)
-  line(hw - r, hh, -hw + r, hh)
-  corner(-hw + r, hh, -hw, hh, -hw, hh - r)
-  line(-hw, hh - r, -hw, -hh + r)
-  corner(-hw, -hh + r, -hw, -hh, -hw + r, -hh)
-
-  return path
-}
+const REVEAL_LINING = 0.03 // gray liner band inside the wall opening
+const REVEAL_LINING_COLOR = 0x3d3f42
 
 /**
  * Builds one physical window opening per configured item: matte plaster
- * frame borders, optically clear glazing, a text-only luminous title decal
- * above the lintel, and the recessed string-light wire + bulbs behind glass.
+ * frame borders, a plain gray liner covering the wall reveal, a visible glass
+ * pane, and a text-only luminous title decal above the lintel.
  */
 export function createWindowFrames(params: {
   layout: WindowLayout
@@ -85,29 +52,31 @@ export function createWindowFrames(params: {
   const frameVertGeometry = new THREE.BoxGeometry(frameWidth, layout.glazingHeight, frameDepth)
   const glassGeometry = new THREE.PlaneGeometry(layout.glazingWidth, layout.glazingHeight)
   const plateGeometry = new THREE.PlaneGeometry(1.3, 0.244)
-  // String light: thin dark wire + discrete glowing bulbs spaced along the
-  // inner reveal — recessed inside the opening, behind the glass.
-  const revealPath = buildRectOutlinePath(layout.glazingWidth, layout.glazingHeight, RECT_CORNER_RADIUS)
-  const wireGeometry = new THREE.TubeGeometry(revealPath, 128, WIRE_TUBE_RADIUS, 5, true)
-  const bulbGeometry = new THREE.SphereGeometry(BULB_RADIUS, 10, 8)
 
-  const low = isLowGraphics()
-  const wireMaterial = low
-    ? new THREE.MeshLambertMaterial({ color: 0x101114 })
-    : new THREE.MeshStandardMaterial({
-        color: 0x101114,
-        roughness: 0.7,
-        metalness: 0.2
-      })
+  // Gray reveal liner: four boxes lining the wall thickness inside the opening
+  // so the wallpaper texture never shows on the window's inner sides.
+  const liningDepth = environmentConfig.room.wallThickness + 0.012
+  const liningInnerH = layout.glazingHeight - REVEAL_LINING * 2
+  const liningHorizGeometry = new THREE.BoxGeometry(
+    layout.glazingWidth,
+    REVEAL_LINING,
+    liningDepth
+  )
+  const liningVertGeometry = new THREE.BoxGeometry(
+    REVEAL_LINING,
+    liningInnerH,
+    liningDepth
+  )
+  const liningMaterial = new THREE.MeshLambertMaterial({ color: REVEAL_LINING_COLOR })
 
   disposables.push(
     frameHorizGeometry,
     frameVertGeometry,
     glassGeometry,
     plateGeometry,
-    wireGeometry,
-    bulbGeometry,
-    wireMaterial
+    liningHorizGeometry,
+    liningVertGeometry,
+    liningMaterial
   )
 
   // All window elements derive their depth from the flush north wall face
@@ -147,10 +116,28 @@ export function createWindowFrames(params: {
       frameGroup.add(border)
     }
 
+    // Gray liner around the inside of the opening (covers the wall reveal).
+    const liningZ = face + 0.002 - liningDepth / 2
+    const topLiner = new THREE.Mesh(liningHorizGeometry, liningMaterial)
+    topLiner.position.set(0, layout.glazingHeight / 2 - REVEAL_LINING / 2, liningZ)
+    const bottomLiner = new THREE.Mesh(liningHorizGeometry, liningMaterial)
+    bottomLiner.position.set(0, -layout.glazingHeight / 2 + REVEAL_LINING / 2, liningZ)
+    const leftLiner = new THREE.Mesh(liningVertGeometry, liningMaterial)
+    leftLiner.position.set(-layout.glazingWidth / 2 + REVEAL_LINING / 2, 0, liningZ)
+    const rightLiner = new THREE.Mesh(liningVertGeometry, liningMaterial)
+    rightLiner.position.set(layout.glazingWidth / 2 - REVEAL_LINING / 2, 0, liningZ)
+    for (const liner of [topLiner, bottomLiner, leftLiner, rightLiner]) {
+      liner.castShadow = false
+      liner.receiveShadow = true
+      frameGroup.add(liner)
+    }
+
     const glassMesh = new THREE.Mesh(glassGeometry, glassMaterial)
     glassMesh.position.set(0, 0, glassZ)
     glassMesh.castShadow = false
     glassMesh.receiveShadow = false
+    // Draw the glass overlay after other transparent elements (title decal).
+    glassMesh.renderOrder = 2
     frameGroup.add(glassMesh)
 
     // Text-only luminous decal above the window (on the lintel face): the
@@ -173,48 +160,6 @@ export function createWindowFrames(params: {
     titlePlate.receiveShadow = false
     frameGroup.add(titlePlate)
 
-    // Recessed string light: dark wire + evenly spaced glowing bulbs just
-    // inside the opening (behind the glass), plus a soft point light living
-    // inside the opening so the backlight clearly originates from the window.
-    const wireMesh = new THREE.Mesh(wireGeometry, wireMaterial)
-    wireMesh.position.set(0, 0, face + BULB_Z_OFF)
-    wireMesh.castShadow = false
-    wireMesh.receiveShadow = false
-    frameGroup.add(wireMesh)
-
-    const bulbMaterial = low
-      ? new THREE.MeshLambertMaterial({
-          color: 0x1a1b1e,
-          emissive: GLOW_LIGHT_COLOR,
-          emissiveIntensity: 0
-        })
-      : new THREE.MeshStandardMaterial({
-          color: 0x1a1b1e,
-          emissive: GLOW_LIGHT_COLOR,
-          emissiveIntensity: 0,
-          roughness: 0.4
-        })
-    disposables.push(bulbMaterial)
-
-    const bulbPoints = revealPath.getSpacedPoints(
-      Math.max(8, Math.round((2 * (layout.glazingWidth + layout.glazingHeight)) / BULB_SPACING))
-    )
-    // The path is closed — drop the duplicated end point
-    bulbPoints.pop()
-    const bulbs = new THREE.InstancedMesh(bulbGeometry, bulbMaterial, bulbPoints.length)
-    const bulbDummy = new THREE.Object3D()
-    for (let b = 0; b < bulbPoints.length; b++) {
-      const p = bulbPoints[b]
-      if (!p) continue
-      bulbDummy.position.set(p.x, p.y, face + BULB_Z_OFF)
-      bulbDummy.updateMatrix()
-      bulbs.setMatrixAt(b, bulbDummy.matrix)
-    }
-    bulbs.instanceMatrix.needsUpdate = true
-    bulbs.castShadow = false
-    bulbs.receiveShadow = false
-    frameGroup.add(bulbs)
-
     group.add(frameGroup)
 
     windows.push({
@@ -224,7 +169,6 @@ export function createWindowFrames(params: {
       glazing: { width: layout.glazingWidth, height: layout.glazingHeight },
       glassMesh,
       titlePlate,
-      bulbMaterial,
       // Filled in by createWindowSeries with the shared pooled light.
       glowLight: null as unknown as THREE.PointLight
     })

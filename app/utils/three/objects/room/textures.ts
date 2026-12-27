@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { graphicsAnisotropy } from '~/utils/three/materialQuality'
 import { isTestEnv } from '~/utils/three/math'
+import { publicPath } from '~/utils/publicPath'
 
 // Global texture cache — one GPU upload per source image, ever.
 const textureLoader = new THREE.TextureLoader()
@@ -9,12 +10,13 @@ const pendingTextures = new Set<Promise<void>>()
 
 export function getCachedTexture(path: string): THREE.Texture | null {
   if (typeof document === 'undefined') return null
-  let texture = textureCache.get(path)
+  const resolved = publicPath(path)
+  let texture = textureCache.get(resolved)
   if (!texture) {
     if (isTestEnv) {
       // jsdom never fires Image onload/onerror for TextureLoader; don't leave
       // an unresolved readiness promise in unit tests.
-      texture = textureLoader.load(path)
+      texture = textureLoader.load(resolved)
     } else {
       let settle: () => void = () => {}
       const pending = new Promise<void>((resolve) => {
@@ -25,7 +27,7 @@ export function getCachedTexture(path: string): THREE.Texture | null {
       })
       pendingTextures.add(pending)
       texture = textureLoader.load(
-        path,
+        resolved,
         () => settle(),
         undefined,
         () => settle()
@@ -35,7 +37,7 @@ export function getCachedTexture(path: string): THREE.Texture | null {
     texture.wrapS = THREE.RepeatWrapping
     texture.wrapT = THREE.RepeatWrapping
     texture.anisotropy = graphicsAnisotropy(1)
-    textureCache.set(path, texture)
+    textureCache.set(resolved, texture)
   }
   return texture
 }

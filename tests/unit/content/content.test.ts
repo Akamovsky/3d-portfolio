@@ -193,11 +193,19 @@ describe('Persian in-world content (separate original copy)', () => {
       expect(item.link).toBe(base.link)
       expect(item.accentColor).toBe(base.accentColor)
       expect(item.tech).toEqual(base.tech)
-      expect(item.title).not.toBe(base.title)
-      expect(item.title).toMatch(PERSIAN_TEXT)
+      // Project names are always English, even in the Persian edition.
+      expect(item.title).toBe(base.title)
+      expect(item.title).not.toMatch(PERSIAN_TEXT)
+      expect(item.title).toMatch(/^[A-Z0-9.]+$/)
       expect(item.description.join(' ')).toMatch(PERSIAN_TEXT)
       expect(item.description.join(' ')).not.toBe(base.description.join(' '))
     })
+  })
+
+  it('uses well-known English project names in both editions', () => {
+    const expected = ['STATUSPAGE', 'STRIPE', 'STORYBOOK', 'STELLARIUM', 'GRAFANA', 'THREE.JS']
+    expect(getProjects('en').map((p) => p.title)).toEqual(expected)
+    expect(getProjects('fa').map((p) => p.title)).toEqual(expected)
   })
 
   it('mirrors window ids, links and accents with original Persian chapters', () => {
@@ -211,6 +219,8 @@ describe('Persian in-world content (separate original copy)', () => {
       expect(item.content.accentColor).toBe(base.content.accentColor)
       expect(item.title).not.toBe(base.title)
       expect(item.title).toMatch(PERSIAN_TEXT)
+      // The TV's bold heading is the company name, matching the signage.
+      expect(item.content.heading).toBe(item.title)
       expect(item.content.heading).toMatch(PERSIAN_TEXT)
       expect(item.content.heading).not.toBe(base.content.heading)
       expect(item.content.paragraphs.join(' ')).toMatch(PERSIAN_TEXT)
@@ -233,6 +243,9 @@ describe('Persian in-world content (separate original copy)', () => {
     ])
     const hosts = getWindowItems('en').map((w) => new URL(w.link ?? '').hostname)
     expect(hosts).toEqual(['about.google', 'www.microsoft.com', 'about.meta.com', 'www.amazon.com'])
+    for (const w of [...getWindowItems('en'), ...getWindowItems('fa')]) {
+      expect(w.content.heading).toBe(w.title)
+    }
   })
 
   it('keeps skill keywords in English while defining each technology simply in Persian', () => {
