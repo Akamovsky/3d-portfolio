@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { environmentConfig } from '~/config/three/environment.config'
 import { isLowGraphics } from '~/utils/three/materialQuality'
-import type { SkillItem } from '~~/content/skills'
+import { filterEnabledSkills, type SkillItem } from '~~/content/skills'
 import { getSkills, type ContentLocale } from '~~/content/localized'
 import { activeContentLocale } from '~/utils/contentLocale'
 import { createTechPosterTexture } from '../../textures/createTechPosterTexture'
@@ -38,23 +38,42 @@ export function createPictureFrames(
   const group = new THREE.Group()
   const frameInstances: FrameInstance[] = []
 
-  const count = items.length
+  // Skills with `enabled: false` stay in the content file but are not mounted.
+  const activeItems = filterEnabledSkills(items)
+  const count = activeItems.length
 
-  // Medium / compact frame sizing with balanced proportions
-  const frameWidth = 0.48
-  const frameHeight = 0.60
-  const frameBorderWidth = 0.022
-  const frameBorderDepth = 0.026
-  const posterWidth = 0.436
-  const posterHeight = 0.556
+  // Base frame proportions (scaled down uniformly for larger walls).
+  const BASE_FRAME_W = 0.48
+  const BASE_FRAME_H = 0.60
+  const BASE_BORDER_W = 0.022
+  const BASE_BORDER_D = 0.026
+  const BASE_POSTER_W = 0.436
+  const BASE_POSTER_H = 0.556
+  const BASE_COL_SPACING = 0.66
+  const BASE_ROW_SPACING = 0.74
 
   // Multi-row, multi-column grid layout across the wall
-  const cols = count <= 3 ? count : (count <= 4 ? 2 : (count <= 8 ? 3 : 4))
+  const cols =
+    count <= 3 ? count : count <= 4 ? 2 : count <= 8 ? 3 : count <= 12 ? 4 : count <= 20 ? 5 : 6
   const rows = count > 0 ? Math.ceil(count / cols) : 0
 
-  const colSpacing = 0.66
-  const rowSpacing = 0.74
-  const centerY = 1.76 // Gallery eye level
+  // Fit bigger walls between the skirting and the overhead fluorescent
+  // fixture by shrinking the whole grid uniformly (up to 30 posters: 6×5).
+  const baseWidth = BASE_FRAME_W + Math.max(0, cols - 1) * BASE_COL_SPACING
+  const baseHeight = BASE_FRAME_H + Math.max(0, rows - 1) * BASE_ROW_SPACING
+  const usableWidth = environmentConfig.room.width - 0.5
+  const usableHeight = 2.81 // 0.22m above floor → 3.03m, below the fixture (~3.12m)
+  const scale = count > 12 ? Math.min(1, usableWidth / baseWidth, usableHeight / baseHeight) : 1
+
+  const frameWidth = BASE_FRAME_W * scale
+  const frameHeight = BASE_FRAME_H * scale
+  const frameBorderWidth = BASE_BORDER_W * scale
+  const frameBorderDepth = BASE_BORDER_D * scale
+  const posterWidth = BASE_POSTER_W * scale
+  const posterHeight = BASE_POSTER_H * scale
+  const colSpacing = BASE_COL_SPACING * scale
+  const rowSpacing = BASE_ROW_SPACING * scale
+  const centerY = count > 12 ? (0.22 + 3.03) / 2 : 1.76 // Gallery eye level
 
   // Wall placement:
   // Opposite wall is the far end wall at z = -room.depth / 2 = -7.00m.
@@ -124,7 +143,7 @@ export function createPictureFrames(
 
   // Build Picture Frames (clean gallery design with ZERO rear LED backlights)
   for (let i = 0; i < count; i++) {
-    const item = items[i]
+    const item = activeItems[i]
     if (!item) continue
     const brandColor = new THREE.Color(item.color)
 

@@ -55,8 +55,8 @@ describe('window series rig (frames + anti-glare glass, empty void behind)', () 
       expect(mat.transparent).toBe(true)
       expect(mat.depthWrite).toBe(false)
       expect(mat.fog).toBe(false)
-      // Visible glass: the pane now carries a sheen/bevel overlay instead of
-      // being fully transparent (opacity 0).
+      // Visible glass: the pane carries a simple tint/bevel overlay instead
+      // of being fully transparent (opacity 0).
       expect(mat.opacity).toBeGreaterThan(0.1)
       expect(mat.color.getHex()).not.toBe(0x000000)
       expect(win.glassMesh.renderOrder).toBeGreaterThanOrEqual(1)

@@ -313,6 +313,442 @@ export function drawSkillLogo(
       break
     }
 
+    case 'nextjs': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 46 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#0d0f13'
+      ctx.font = `bold ${48 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('N', 0, 3 * s)
+      break
+    }
+
+    case 'svelte': {
+      const s = size / 100
+      ctx.save()
+      ctx.rotate(-Math.PI / 8)
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(-38 * s, -38 * s, 76 * s, 76 * s, 18 * s)
+      ctx.fill()
+      ctx.restore()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `900 ${44 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('S', 0, 2 * s)
+      break
+    }
+
+    case 'angular': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(0, -48 * s)
+      ctx.lineTo(42 * s, -34 * s)
+      ctx.lineTo(36 * s, 20 * s)
+      ctx.lineTo(0, 48 * s)
+      ctx.lineTo(-36 * s, 20 * s)
+      ctx.lineTo(-42 * s, -34 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `900 ${42 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('A', 0, 4 * s)
+      break
+    }
+
+    case 'vite': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(8 * s, -48 * s)
+      ctx.lineTo(-34 * s, 4 * s)
+      ctx.lineTo(-6 * s, 4 * s)
+      ctx.lineTo(-12 * s, 48 * s)
+      ctx.lineTo(34 * s, -8 * s)
+      ctx.lineTo(6 * s, -8 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.moveTo(-12 * s, 48 * s)
+      ctx.lineTo(34 * s, -8 * s)
+      ctx.lineTo(14 * s, -8 * s)
+      ctx.closePath()
+      ctx.fill()
+      break
+    }
+
+    case 'astro': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(0, -44 * s)
+      ctx.lineTo(40 * s, 42 * s)
+      ctx.lineTo(16 * s, 42 * s)
+      ctx.lineTo(0, 8 * s)
+      ctx.lineTo(-16 * s, 42 * s)
+      ctx.lineTo(-40 * s, 42 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.arc(26 * s, -34 * s, 8 * s, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+
+    case 'redux': {
+      const s = size / 100
+      ctx.strokeStyle = color
+      ctx.lineWidth = 5 * s
+      ctx.beginPath()
+      ctx.arc(0, 0, 38 * s, 0, Math.PI * 2)
+      ctx.stroke()
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 - Math.PI / 2
+        const x = Math.cos(a) * 38 * s
+        const y = Math.sin(a) * 38 * s
+        ctx.fillStyle = color
+        ctx.beginPath()
+        ctx.arc(x, y, 10 * s, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(x, y, 4 * s, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      break
+    }
+
+    case 'sass': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(-40 * s, -40 * s, 80 * s, 80 * s, 20 * s)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `italic 900 ${46 * s}px Georgia, serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('S', 0, 2 * s)
+      break
+    }
+
+    case 'python': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(-40 * s, -44 * s, 42 * s, 42 * s, 12 * s)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.roundRect(-18 * s, -44 * s, 22 * s, 46 * s, 10 * s)
+      ctx.fill()
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.roundRect(-2 * s, 2 * s, 42 * s, 42 * s, 12 * s)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.roundRect(-4 * s, -2 * s, 22 * s, 46 * s, 10 * s)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(-28 * s, -28 * s, 5 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#0d0f13'
+      ctx.beginPath()
+      ctx.arc(28 * s, 28 * s, 5 * s, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+
+    case 'go': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(-48 * s, -28 * s, 96 * s, 56 * s, 14 * s)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `italic 900 ${38 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('GO', 0, 2 * s)
+      break
+    }
+
+    case 'rust': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 40 * s, 0, Math.PI * 2)
+      ctx.fill()
+      for (let i = 0; i < 8; i++) {
+        ctx.save()
+        ctx.rotate((i * Math.PI) / 4)
+        ctx.fillRect(-7 * s, -50 * s, 14 * s, 16 * s)
+        ctx.restore()
+      }
+      ctx.fillStyle = '#0d0f13'
+      ctx.beginPath()
+      ctx.arc(0, 0, 28 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = color
+      ctx.font = `900 ${40 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('R', 0, 3 * s)
+      break
+    }
+
+    case 'java': {
+      const s = size / 100
+      ctx.strokeStyle = accent
+      ctx.lineWidth = 5 * s
+      ctx.lineCap = 'round'
+      for (const dx of [-14, 0, 14]) {
+        ctx.beginPath()
+        ctx.moveTo(dx * s, -44 * s)
+        ctx.bezierCurveTo((dx - 8) * s, -34 * s, (dx + 8) * s, -26 * s, dx * s, -16 * s)
+        ctx.stroke()
+      }
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(-34 * s, -6 * s, 56 * s, 40 * s, 10 * s)
+      ctx.fill()
+      ctx.strokeStyle = color
+      ctx.lineWidth = 7 * s
+      ctx.beginPath()
+      ctx.arc(24 * s, 12 * s, 12 * s, -Math.PI / 2, Math.PI / 2)
+      ctx.stroke()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.roundRect(-30 * s, -2 * s, 48 * s, 8 * s, 4 * s)
+      ctx.fill()
+      break
+    }
+
+    case 'nestjs': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 44 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `900 ${46 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('N', 0, 3 * s)
+      break
+    }
+
+    case 'mongodb': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(0, -48 * s)
+      ctx.bezierCurveTo(38 * s, -18 * s, 34 * s, 22 * s, 0, 46 * s)
+      ctx.bezierCurveTo(-34 * s, 22 * s, -38 * s, -18 * s, 0, -48 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 3.5 * s
+      ctx.beginPath()
+      ctx.moveTo(0, -30 * s)
+      ctx.lineTo(0, 38 * s)
+      ctx.stroke()
+      break
+    }
+
+    case 'graphql': {
+      const s = size / 100
+      const r = 40 * s
+      const pts: Array<[number, number]> = []
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 - Math.PI / 6
+        pts.push([Math.cos(a) * r, Math.sin(a) * r])
+      }
+      ctx.strokeStyle = color
+      ctx.lineWidth = 5 * s
+      ctx.beginPath()
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)))
+      ctx.closePath()
+      ctx.stroke()
+      ctx.fillStyle = color
+      for (const [x, y] of pts) {
+        ctx.beginPath()
+        ctx.arc(x, y, 8 * s, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(0, 0, 7 * s, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+
+    case 'kubernetes': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      for (let i = 0; i < 7; i++) {
+        const a = (i * Math.PI * 2) / 7 - Math.PI / 2
+        const x = Math.cos(a) * 46 * s
+        const y = Math.sin(a) * 46 * s
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 4.5 * s
+      ctx.beginPath()
+      ctx.arc(0, 0, 22 * s, 0, Math.PI * 2)
+      ctx.stroke()
+      for (let i = 0; i < 7; i++) {
+        const a = (i * Math.PI * 2) / 7 - Math.PI / 2
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * 8 * s, Math.sin(a) * 8 * s)
+        ctx.lineTo(Math.cos(a) * 22 * s, Math.sin(a) * 22 * s)
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(0, 0, 6 * s, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+
+    case 'terraform': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(-18 * s, -44 * s)
+      ctx.lineTo(38 * s, -16 * s)
+      ctx.lineTo(38 * s, 2 * s)
+      ctx.lineTo(-18 * s, -26 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.beginPath()
+      ctx.moveTo(-44 * s, -8 * s)
+      ctx.lineTo(-18 * s, -21 * s)
+      ctx.lineTo(-18 * s, 42 * s)
+      ctx.lineTo(-44 * s, 28 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.moveTo(-44 * s, -12 * s)
+      ctx.lineTo(-18 * s, -26 * s)
+      ctx.lineTo(-18 * s, -8 * s)
+      ctx.lineTo(-44 * s, 6 * s)
+      ctx.closePath()
+      ctx.fill()
+      break
+    }
+
+    case 'aws': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.font = `900 ${42 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('aws', 0, -4 * s)
+      ctx.strokeStyle = color
+      ctx.lineWidth = 6 * s
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(0, 8 * s, 34 * s, 0.15 * Math.PI, 0.85 * Math.PI)
+      ctx.stroke()
+      const ax = Math.cos(0.85 * Math.PI) * 34 * s
+      const ay = 8 * s + Math.sin(0.85 * Math.PI) * 34 * s
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(ax + 4 * s, ay - 8 * s)
+      ctx.lineTo(ax - 10 * s, ay + 2 * s)
+      ctx.lineTo(ax + 8 * s, ay + 6 * s)
+      ctx.closePath()
+      ctx.fill()
+      break
+    }
+
+    case 'nginx': {
+      const s = size / 100
+      ctx.strokeStyle = color
+      ctx.lineWidth = 6 * s
+      ctx.beginPath()
+      ctx.arc(0, 0, 44 * s, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = color
+      ctx.font = `900 ${46 * s}px sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('N', 0, 3 * s)
+      break
+    }
+
+    case 'linux': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 46 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#111111'
+      ctx.beginPath()
+      ctx.ellipse(0, 14 * s, 24 * s, 32 * s, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(0, -20 * s, 17 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.ellipse(0, 16 * s, 14 * s, 22 * s, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(-7 * s, -24 * s, 4 * s, 0, Math.PI * 2)
+      ctx.arc(7 * s, -24 * s, 4 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = accent
+      ctx.beginPath()
+      ctx.moveTo(-8 * s, -14 * s)
+      ctx.lineTo(8 * s, -14 * s)
+      ctx.lineTo(0, -4 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.beginPath()
+      ctx.ellipse(-14 * s, 44 * s, 10 * s, 5 * s, 0, 0, Math.PI * 2)
+      ctx.ellipse(14 * s, 44 * s, 10 * s, 5 * s, 0, 0, Math.PI * 2)
+      ctx.fill()
+      break
+    }
+
+    case 'githubactions': {
+      const s = size / 100
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 44 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.moveTo(-12 * s, -22 * s)
+      ctx.lineTo(24 * s, 0)
+      ctx.lineTo(-12 * s, 22 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 4 * s
+      ctx.beginPath()
+      ctx.arc(0, 0, 30 * s, -Math.PI / 2, 0)
+      ctx.stroke()
+      break
+    }
+
     default: {
       const s = size / 100
       ctx.strokeStyle = color

@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from '~/composables/useI18n'
-import { useLocaleState, setLocale, type Locale } from '~/stores/localeState'
+import {
+  useLocaleState,
+  setLocale,
+  LANGUAGE_SWITCH_ENABLED,
+  type Locale
+} from '~/stores/localeState'
 import { completeOnboarding, useOnboardingState } from '~/stores/onboardingState'
 import { useTouchMode } from '~/composables/useTouchMode'
 import { useFullscreen } from '~/composables/useFullscreen'
@@ -25,7 +30,9 @@ const { touchOnly } = useTouchMode()
 const { enterFullscreen } = useFullscreen()
 const { setting, effective } = useQualityState()
 
-const step = ref<'language' | 'intro' | 'help'>(chosen.value ? 'intro' : 'language')
+const step = ref<'language' | 'intro' | 'help'>(
+  !LANGUAGE_SWITCH_ENABLED || chosen.value ? 'intro' : 'language'
+)
 const muted = ref(isMuted())
 
 const qualityDescription = computed(() =>
@@ -68,7 +75,7 @@ function onStart(): void {
   >
     <!-- Step 1: language choice only (no description shown yet) -->
     <section
-      v-if="step === 'language'"
+      v-if="LANGUAGE_SWITCH_ENABLED && step === 'language'"
       class="onboarding-card onboarding-language-card"
       data-testid="onboarding-language"
     >
@@ -173,7 +180,7 @@ function onStart(): void {
           </button>
         </div>
 
-        <div class="setting-block setting-inline">
+        <div v-if="LANGUAGE_SWITCH_ENABLED" class="setting-block setting-inline">
           <span class="setting-label">{{ t('settings.language') }}</span>
           <div class="lang-options">
             <button

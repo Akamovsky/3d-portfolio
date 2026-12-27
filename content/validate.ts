@@ -135,9 +135,15 @@ export function validateContentData(data: ContentData): ContentValidation {
       if (item.accentColor !== undefined && !HEX.test(item.accentColor)) {
         error(`${at}.accentColor`, 'Use a 6-digit hex colour like "#35495e"')
       }
+      if (item.enabled !== undefined && typeof item.enabled !== 'boolean') {
+        error(`${at}.enabled`, 'Use true or false to show or hide this skill')
+      }
     })
-    if (data.skills.length > 12) {
-      warn('skills', 'More than 12 posters (4×3 grid) get close to the overhead fixture')
+    const enabledSkills = data.skills.filter((item) => item.enabled !== false)
+    if (enabledSkills.length === 0) {
+      warn('skills', 'All skills are disabled — the picture wall will be empty')
+    } else if (enabledSkills.length > 30) {
+      warn('skills', 'More than 30 enabled posters get small on the wall; disable a few')
     }
   }
 

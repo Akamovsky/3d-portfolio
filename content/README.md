@@ -48,13 +48,21 @@ longer than the sample.
   signage decal; TV headings auto-fit and paragraphs word-wrap + scroll (9
   lines at a time with ↑/↓ keys, Enter/click on desktop, vertical drag on
   touch). `link` is optional.
-- **Skills:** the poster grid is generated from the list (up to 4 columns;
-  around 8–12 items fills the 4×3 wall comfortably). If `id` is one of the
-  built-in logo keys it draws that official mark; any other id is valid and
-  falls back to a letter monogram (a warning reminds you). Built-in keys:
-  `vue`, `nuxt`, `typescript`, `threejs`, `nodejs`, `tailwind`, `react`,
-  `postgresql`, `redis`, `docker`. To add a permanent logo, add a drawer in
-  `app/utils/three/textures/skillLogos.ts` (see README there).
+- **Skills:** the poster grid is generated from the list; up to 30 posters fit
+  the end wall (the grid switches to 5–6 columns and scales uniformly to clear
+  the ceiling fixture). Each entry has an `enabled: true / false` toggle in
+  `content/skills.ts` — set it to `false` to hide that poster in both English
+  and Persian (the Persian copy inherits visibility by `id`). If `id` is one of
+  the built-in logo keys it draws that mark; any other id is valid and falls
+  back to a letter monogram (a warning reminds you). Built-in keys: `vue`,
+  `nuxt`, `typescript`, `threejs`, `nodejs`, `tailwind`, `react`, `postgresql`,
+  `redis`, `docker`, `nextjs`, `svelte`, `angular`, `vite`, `astro`, `redux`,
+  `sass`, `python`, `go`, `rust`, `java`, `nestjs`, `mongodb`, `graphql`,
+  `kubernetes`, `terraform`, `aws`, `nginx`, `linux`, `githubactions`. To add a
+  permanent logo, add a drawer in `app/utils/three/textures/skillLogos.ts`
+  (see README there). / در `content/skills.ts` هر مهارت یک کلید
+  `enabled: true/false` دارد؛ مقدار `false` آن را از دیوار مهارت‌ها در هر دو
+  زبان حذف می‌کند.
 - **Social:** one plaque per `enabled: true` entry above the crates (about 6
   fit the wall). `url: null` keeps the plaque visible with a `NO DATA` hint
   and a safe, inert click until you have a real profile URL — no need to

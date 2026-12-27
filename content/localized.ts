@@ -27,5 +27,12 @@ export function getWindowItems(locale: ContentLocale): WindowItem[] {
 }
 
 export function getSkills(locale: ContentLocale): SkillItem[] {
-  return locale === 'fa' ? skillsConfigFa : skillsConfig
+  if (locale !== 'fa') return skillsConfig
+  // Visibility flags live in the primary English dataset (content/skills.ts),
+  // so flipping `enabled` once hides the poster in both languages.
+  const enabledById = new Map(skillsConfig.map((item) => [item.id, item.enabled !== false]))
+  return skillsConfigFa.map((item) => ({
+    ...item,
+    enabled: enabledById.get(item.id) ?? item.enabled
+  }))
 }

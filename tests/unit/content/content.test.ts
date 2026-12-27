@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { aboutConfig } from '~~/content/about'
 import { projectsConfig } from '~~/content/projects'
-import { skillsConfig, SKILL_LOGO_IDS } from '~~/content/skills'
+import { skillsConfig, SKILL_LOGO_IDS, filterEnabledSkills } from '~~/content/skills'
 import { windowItems } from '~~/content/windows'
 import {
   socialLinksConfig,
@@ -43,7 +43,8 @@ describe('portfolio content contract (fictional sample data)', () => {
   it('ships presentation-ready projects, windows, skills and social plaques', () => {
     expect(projectsConfig.length).toBeGreaterThanOrEqual(1)
     expect(windowItems.length).toBeGreaterThanOrEqual(1)
-    expect(skillsConfig.length).toBeGreaterThanOrEqual(1)
+    expect(skillsConfig).toHaveLength(30)
+    expect(filterEnabledSkills(skillsConfig)).toHaveLength(30)
     for (const project of projectsConfig) expect(project.accentColor).toMatch(HEX_COLOR)
     for (const skill of skillsConfig) {
       expect(skill.color).toMatch(HEX_COLOR)
@@ -261,9 +262,59 @@ describe('Persian in-world content (separate original copy)', () => {
       // Category keywords stay untranslated (LANGUAGE, FRONTEND, BACKEND, …).
       expect(item.category).toBe(base.category)
       expect(item.category).toMatch(/^[A-Z0-9 ]+$/)
+      expect(item.enabled).toBe(base.enabled)
       expect(item.description).not.toBe(base.description)
       expect(item.description).toMatch(PERSIAN_TEXT)
     })
+  })
+
+  it('lets each skill be toggled on/off with enabled: true / false', () => {
+    const baseData: ContentData = {
+      about: getAboutContent('en'),
+      projects: getProjects('en'),
+      skills: getSkills('en').map((item) =>
+        item.id === 'vue' ? { ...item, enabled: false } : item
+      ),
+      windows: getWindowItems('en'),
+      socialLinks: socialLinksConfig
+    }
+    // A valid boolean toggle passes validation and hides the poster.
+    expect(validateContentData(baseData).errors).toEqual([])
+    expect(filterEnabledSkills(baseData.skills)).toHaveLength(29)
+    expect(filterEnabledSkills(baseData.skills).some((s) => s.id === 'vue')).toBe(false)
+
+    // Non-boolean values are rejected with a helpful error.
+    const badType: ContentData = {
+      ...baseData,
+      skills: [{ ...baseData.skills[0]!, enabled: 'yes' as unknown as boolean }]
+    }
+    expect(
+      validateContentData(badType).errors.some((e) => e.path === 'skills[0].enabled')
+    ).toBe(true)
+
+    // Disabling everything is allowed but warns that the wall is empty.
+    const allOff: ContentData = {
+      ...baseData,
+      skills: getSkills('en').map((item) => ({ ...item, enabled: false }))
+    }
+    expect(
+      validateContentData(allOff).warnings.some((w) => w.path === 'skills')
+    ).toBe(true)
+  })
+
+  it('shares the enabled toggle from the English dataset with the Persian edition', () => {
+    const first = skillsConfig[0]!
+    const previous = first.enabled
+    try {
+      first.enabled = false
+      const en = getSkills('en')
+      const fa = getSkills('fa')
+      expect(en.find((s) => s.id === first.id)?.enabled).toBe(false)
+      expect(fa.find((s) => s.id === first.id)?.enabled).toBe(false)
+      expect(filterEnabledSkills(fa).some((s) => s.id === first.id)).toBe(false)
+    } finally {
+      first.enabled = previous
+    }
   })
 
   it('defaults localized accessors to English', () => {

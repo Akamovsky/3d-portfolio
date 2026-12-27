@@ -74,7 +74,7 @@ export const en = {
   'settings.languageFa': 'فارسی',
   'settings.noteTouch': 'Tap the gear again to close.',
   'settings.noteDesktop': 'Press Esc or the gear again to close.',
-  'settings.reloadNote': 'Changing graphics quality or language reloads the scene.',
+  'settings.reloadNote': 'Changing graphics quality reloads the scene.',
 
   'quality.low.label': 'Low',
   'quality.low.desc':
@@ -91,14 +91,14 @@ export const en = {
   'help.touch.3': 'Drag anywhere — look around.',
   'help.touch.4': 'ACT button — its label is the action (pick up, open, visit…).',
   'help.touch.5': 'Small slider (top-left) — flashlight brightness.',
-  'help.touch.6': 'Gear button (top-right) — graphics quality, language and sound.',
+  'help.touch.6': 'Gear button (top-right) — graphics quality and sound.',
   'help.touch.7': 'Rotate the phone to landscape to play.',
   'help.desktop.1': 'W A S D — move. Shift — sprint.',
   'help.desktop.2': 'Mouse — look (click the scene to capture the cursor).',
   'help.desktop.3': 'E or left click — interact. The prompt names the exact action.',
   'help.desktop.4': 'F — flashlight on/off. Mouse wheel — flashlight brightness.',
   'help.desktop.5': 'Fullscreen — the corner disc beside ? (or F11).',
-  'help.desktop.6': 'Gear button — graphics quality, language and sound.',
+  'help.desktop.6': 'Gear button — graphics quality and sound.',
   'help.desktop.7': 'Esc — release the cursor. Press Esc again to leave fullscreen.',
 
   'onboarding.chooseEn': 'Choose your language',
@@ -111,7 +111,7 @@ export const en = {
   'onboarding.bullet2':
     'Follow the lights: the corridor leads to the work-experience windows and then to the room of project crates.',
   'onboarding.bullet3':
-    'Pick your graphics quality, language and sound below, or change them anytime from Settings.',
+    'Pick your graphics quality and sound below, or change them anytime from Settings.',
   'onboarding.howTo': 'How to play',
   'onboarding.start': 'Start exploring',
   'onboarding.settings': 'Settings',
