@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { publicPath } from '~/utils/publicPath'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flashlightConfig } from '~/config/three/flashlight.config'
 import { getDracoLoader } from '~/utils/three/createDracoLoader'
@@ -98,7 +99,7 @@ export function createFlashlight(): FlashlightRig {
     const loader = new GLTFLoader()
     loader.setDRACOLoader(getDracoLoader())
     loader.load(
-      '/models/flashlight.glb',
+      publicPath('/models/flashlight.glb'),
       (gltf) => {
         const model = gltf.scene
 

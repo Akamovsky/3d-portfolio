@@ -1,6 +1,16 @@
 
 import type { Plugin } from 'vite'
 
+// Node env is read via globalThis so nuxt.config typechecks without @types/node.
+const env =
+  (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env ?? {}
+
+// Deploy base path (e.g. FOLANY_BASE_URL=/3dportfolio/ for GitHub Pages
+// project hosting); defaults to the domain root for local builds.
+const rawBaseURL = env.FOLANY_BASE_URL || '/'
+const baseURL = rawBaseURL.endsWith('/') ? rawBaseURL : `${rawBaseURL}/`
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -53,6 +63,7 @@ export default defineNuxtConfig({
   },
 
   app: {
+    baseURL,
     head: {
       title: '3D Portfolio',
       meta: [
@@ -63,7 +74,7 @@ export default defineNuxtConfig({
             'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
         }
       ],
-      link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }]
+      link: [{ rel: 'icon', type: 'image/x-icon', href: `${baseURL}favicon.ico` }]
     }
   }
 })

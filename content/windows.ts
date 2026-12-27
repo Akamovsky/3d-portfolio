@@ -15,7 +15,7 @@
  */
 
 export interface WindowContent {
-  /** Large heading drawn on the TV screen. */
+  /** Large heading drawn on the TV screen — the company name. */
   heading: string
   /** Explanation paragraphs drawn (word-wrapped) under the heading. */
   paragraphs: string[]
@@ -83,7 +83,7 @@ export const windowItems: WindowItem[] = [
     id: 'window-1',
     title: 'GOOGLE',
     content: {
-      heading: 'SEARCH THAT FEELS INSTANT',
+      heading: 'GOOGLE',
       paragraphs: [
         'Google was where I learned how much craft hides behind a simple search box. I joined the Search web team as a junior engineer, shipping small improvements to the results page and seeing up close how a few milliseconds of latency or one confusing label changes the experience for real people.',
         'I worked in TypeScript and web components, wrote A/B experiments with clear guardrails, and spent hours in performance traces learning why a paint that looked instant on my machine still felt slow on a mid-range phone. My first launch was a tiny refinement to result snippets; the review culture around it taught me to bring measurements before arguments.',
@@ -97,7 +97,7 @@ export const windowItems: WindowItem[] = [
     id: 'window-2',
     title: 'MICROSOFT',
     content: {
-      heading: 'TOOLS THAT SHIP ON EVERY DESK',
+      heading: 'MICROSOFT',
       paragraphs: [
         'At Microsoft I moved into cloud and developer tooling: teams building the Azure portal and the editors millions of engineers open every morning. The bar felt different from a consumer page — one vague error message could cost a whole team an afternoon.',
         'I wrote TypeScript services and reusable web components for cloud dashboards, built accessibility checks into our release pipeline, and helped move a legacy settings screen to a faster, keyboard-first interface. Telemetry and error reporting had to be designed with the same care as the interface itself.',
@@ -111,7 +111,7 @@ export const windowItems: WindowItem[] = [
     id: 'window-3',
     title: 'META',
     content: {
-      heading: 'INTERFACES FOR BILLIONS OF HANDS',
+      heading: 'META',
       paragraphs: [
         'At Meta I worked on the web surfaces behind social apps people open dozens of times a day. Every decision was measured at enormous scale: a component that re-rendered once too often, a transition that landed a frame late, or a screen-reader label that failed to announce the right thing.',
         'I built features in React and TypeScript, profiled long tasks with the performance team, and helped replace a heavy timeline view with a lighter component that kept scroll positions stable. Behind it, GraphQL queries were split and cached so the first screen could paint before the rest settled.',
@@ -125,7 +125,7 @@ export const windowItems: WindowItem[] = [
     id: 'window-4',
     title: 'AMAZON',
     content: {
-      heading: 'SYSTEMS THAT KEEP THEIR PROMISES',
+      heading: 'AMAZON',
       paragraphs: [
         'Amazon is where I learned what operational ownership really means. I joined an AWS web console team and worked on the dashboards customers use to launch and watch their cloud resources, where a slow page or a vague error can interrupt someone’s production day.',
         'I built front-end features in TypeScript, connected them to resilient APIs, and sat in on incident reviews where every fix included a test and a runbook update. My team replaced a legacy queue view with a streaming table that stayed responsive with thousands of rows.',

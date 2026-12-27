@@ -4,6 +4,7 @@
  * covers the pre-load / fetch-failure path.
  */
 import { getAudioContext, getMasterGain, getNoiseBuffer, onAudioContextReady } from './context'
+import { publicPath } from '~/utils/publicPath'
 
 // Real-recorded footstep samples (public/sounds/footsteps/, CC0 Kenney
 // wood steps). Loaded lazily on first audio-context creation; until (or
@@ -22,7 +23,7 @@ function loadFootstepSamples(ctx: AudioContext): void {
   footstepLoadAttempted = true
   Promise.all(
     FOOTSTEP_FILES.map(async (file) => {
-      const response = await fetch(`/sounds/footsteps/${file}`)
+      const response = await fetch(publicPath(`/sounds/footsteps/${file}`))
       if (!response.ok) throw new Error(`footstep sample ${file}: ${response.status}`)
       return ctx.decodeAudioData(await response.arrayBuffer())
     })

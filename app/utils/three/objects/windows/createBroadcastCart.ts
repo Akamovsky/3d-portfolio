@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { makeCartBadgeTexture, makeCartWoodTexture } from '../../textures/cartTextures'
-import type { ContentLocale } from '~~/content/localized'
 import { isLowGraphics } from '~/utils/three/materialQuality'
 
 /**
@@ -112,8 +111,7 @@ function extrudeRounded(
 }
 
 export function createBroadcastCart(
-  screenMaterial: THREE.MeshBasicMaterial,
-  locale: ContentLocale = 'en'
+  screenMaterial: THREE.MeshBasicMaterial
 ): BroadcastCartRig {
   const root = new THREE.Group()
   root.name = 'tv-cart'
@@ -128,7 +126,8 @@ export function createBroadcastCart(
   // stays low (<= 0.25) or the parts have no diffuse term and render black.
   // -------------------------------------------------------------------------
   const woodTexture = makeCartWoodTexture()
-  const badgeTexture = makeCartBadgeTexture(locale === 'fa' ? 'اوری' : 'ORRERY', locale)
+  // The TV's brand badge stays Latin/English in every locale.
+  const badgeTexture = makeCartBadgeTexture('ORRERY', 'en')
   if (woodTexture) disposables.push(woodTexture)
   if (badgeTexture) disposables.push(badgeTexture)
 

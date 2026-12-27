@@ -9,7 +9,6 @@ import { computeWindowLayout, type WindowLayout } from '~/utils/three/layout/win
 import { createBroadcastCart, CART_WHEEL_RADIUS } from './createBroadcastCart'
 import { createCartRail, CART_Z_OFF } from './cartRail'
 import {
-  BULB_EMISSIVE,
   GLOW_LIGHT_COLOR,
   GLOW_LIGHT_DISTANCE,
   GLOW_LIGHT_IDLE_FLOOR,
@@ -21,6 +20,7 @@ import { createTitleTexture } from './titleTexture'
 import { createTvContentScreen } from './tvContentTexture'
 import { createTvScreenController, type ScreenState } from './tvScreenState'
 import { createWindowFrames, type WindowInstance } from './windowFrames'
+import { makeWindowGlassTexture } from '~/utils/three/textures/windowGlassTexture'
 import { isLowGraphics } from '~/utils/three/materialQuality'
 import { isWindowGlowInRange } from '~/utils/three/tickDecisions'
 
@@ -89,22 +89,23 @@ export function createWindowSeries(
       })
   const tieMaterial = new THREE.MeshLambertMaterial({ color: 0x141519 })
   const screenMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  // Visible glass pane: unlit procedural sheen/bevel overlay so the window
+  // glow light (sitting a few centimetres in front of the pane) can never
+  // blow a radial hotspot over the TV, and fog stays off so the black
+  // starfield behind it doesn't tint the glass blue-grey.
+  const glassTexture = makeWindowGlassTexture(low)
   const glassMaterial = new THREE.MeshBasicMaterial({
-    // Optically clear pane — the anti-glare contract. Fully unlit and fully
-    // transparent: the window glow light sits 3.5cm in front of this glass at
-    // its center, and decay-2 irradiance at that range is enormous, so any
-    // lit material would render a blown radial blob over the TV. Fog is off
-    // too: MeshBasicMaterial defaults to fog: true, which tinted the pane
-    // blue-grey against the black starfield behind it and read as a visible
-    // sheet of glass over the sky. The mesh stays in the scene for structure.
-    color: 0x000000,
+    map: glassTexture,
+    color: 0xe6f1ff,
     transparent: true,
-    opacity: 0,
+    opacity: glassTexture ? 1 : 0.14,
     depthWrite: false,
-    fog: false
+    fog: false,
+    toneMapped: false
   })
 
   disposables.push(frameMaterial, railMaterial, tieMaterial, screenMaterial, glassMaterial)
+  if (glassTexture) disposables.push(glassTexture)
 
   // -------------------------------------------------------------------------
   // Screen textures: shared analog-static frames + per-window content screens
@@ -182,7 +183,7 @@ export function createWindowSeries(
   // monitor on casters. Marked dynamic so the stage's static matrix bake
   // leaves it transform-animated.
   // -------------------------------------------------------------------------
-  const cartRig = createBroadcastCart(screenMaterial, locale)
+  const cartRig = createBroadcastCart(screenMaterial)
   const cartRoot = cartRig.root
   group.add(cartRoot)
   disposables.push(cartRig)
@@ -201,8 +202,7 @@ export function createWindowSeries(
 
   /**
    * Per-frame driver: proximity detection → cart-follow animation →
-   * screen state machine (delegated) → per-window string-light glow and the
-   * pooled backlight riding the cart.
+   * screen state machine (delegated) → pooled window glow riding the cart.
    */
   function update(playerX: number, _time: number, dt: number): void {
     if (layout.count === 0) return
@@ -239,17 +239,13 @@ export function createWindowSeries(
     // 3. Screen state machine
     screenController.update(nearest, settled, dt)
 
-    // 4. Recessed string lighting: the bulb emissive fades in per window (that
-    // is a material property, so it stays per-window), while the actual point
-    // light is a single pooled instance that follows the active window.
+    // 4. Window glow: per-window values fade toward the active window and
+    // drive the single pooled point light that follows the cart.
     for (let i = 0; i < layout.count; i++) {
-      const win = windows[i]
       const glow = windowGlow[i]
-      if (!win || glow === undefined) continue
+      if (glow === undefined) continue
       const target = i === nearest ? 1 : 0
-      const nextGlow = THREE.MathUtils.damp(glow, target, 5, dt)
-      windowGlow[i] = nextGlow
-      win.bulbMaterial.emissiveIntensity = BULB_EMISSIVE * nextGlow
+      windowGlow[i] = THREE.MathUtils.damp(glow, target, 5, dt)
     }
 
     // The pooled light is the TV's backlight, so it is HARD-ATTACHED to the

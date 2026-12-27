@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { publicPath } from '~/utils/publicPath'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { getDracoLoader } from '~/utils/three/createDracoLoader'
 import { environmentConfig } from '~/config/three/environment.config'
@@ -65,7 +66,7 @@ export function createDesk(): DeskBuild {
     const loader = new GLTFLoader()
     loader.setDRACOLoader(getDracoLoader())
     loader.load(
-      '/models/wood_table.glb',
+      publicPath('/models/wood_table.glb'),
       (gltf) => {
         if (disposed) return
         loaded = true

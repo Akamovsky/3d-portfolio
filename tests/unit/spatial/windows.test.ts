@@ -46,25 +46,47 @@ describe('window series rig (frames + anti-glare glass, empty void behind)', () 
     }
   })
 
-  it('uses optically clear anti-glare glass so no pane film shows over the sky', () => {
+  it('mounts a visible unlit glass pane that cannot blow out under the glow light', () => {
     for (const win of rig.windows) {
       const mat = win.glassMesh.material as THREE.MeshBasicMaterial
-      // Fully unlit pane: even Lambert diffuse would catch the glow light that
-      // sits centimeters in front of the glass and blow a radial blob over the TV.
+      // Unlit pane: even Lambert diffuse would catch the glow light sitting
+      // centimetres in front of the glass and blow a radial blob over the TV.
       expect(mat.isMeshBasicMaterial).toBe(true)
       expect(mat.transparent).toBe(true)
       expect(mat.depthWrite).toBe(false)
-      // No tint and no fog: a faint grey MeshBasic pane picks up the scene fog
-      // and reads as a visible blue-grey sheet laid over the black starfield.
-      expect(mat.opacity).toBe(0)
-      expect(mat.color.getHex()).toBe(0x000000)
       expect(mat.fog).toBe(false)
+      // Visible glass: the pane now carries a sheen/bevel overlay instead of
+      // being fully transparent (opacity 0).
+      expect(mat.opacity).toBeGreaterThan(0.1)
+      expect(mat.color.getHex()).not.toBe(0x000000)
+      expect(win.glassMesh.renderOrder).toBeGreaterThanOrEqual(1)
 
-      // A window group contains exactly 4 frame borders + 1 glass pane +
-      // 1 lit title plate + 1 wire + 1 string of bulbs — no backing wall, no
-      // view geometry behind the opening.
+      // A window group contains exactly 4 frame borders + 4 gray reveal
+      // liners + 1 glass pane + 1 lit title plate — no backing wall, no
+      // string-light bulbs and no view geometry behind the opening.
       const meshes = win.group.children.filter((c) => (c as THREE.Mesh).isMesh)
-      expect(meshes).toHaveLength(8)
+      expect(meshes).toHaveLength(10)
+      expect(
+        win.group.children.some((c) => (c as THREE.InstancedMesh).isInstancedMesh)
+      ).toBe(false)
+    }
+  })
+
+  it('lines the window reveal with a plain gray band that hides the wall texture', () => {
+    for (const win of rig.windows) {
+      const liners = win.group.children.filter(
+        (c) =>
+          (c as THREE.Mesh).isMesh &&
+          c !== win.glassMesh &&
+          c !== win.titlePlate &&
+          (c as THREE.Mesh).material instanceof THREE.MeshLambertMaterial &&
+          ((c as THREE.Mesh).material as THREE.MeshLambertMaterial).color.getHex() === 0x3d3f42
+      ) as THREE.Mesh[]
+      expect(liners).toHaveLength(4)
+      for (const liner of liners) {
+        expect(liner.castShadow).toBe(false)
+        expect(liner.receiveShadow).toBe(true)
+      }
     }
   })
 

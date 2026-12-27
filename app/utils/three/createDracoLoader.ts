@@ -1,4 +1,5 @@
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { publicPath } from '~/utils/publicPath'
 
 /**
  * Shared DRACOLoader — Sketchfab GLBs carry KHR_draco_mesh_compression, which
@@ -11,7 +12,7 @@ let dracoLoader: DRACOLoader | null = null
 export function getDracoLoader(): DRACOLoader {
   if (!dracoLoader) {
     dracoLoader = new DRACOLoader()
-    dracoLoader.setDecoderPath('/draco/')
+    dracoLoader.setDecoderPath(publicPath('/draco/'))
   }
   return dracoLoader
 }
