@@ -11,6 +11,13 @@ const env =
 const rawBaseURL = env.FOLANY_BASE_URL || '/'
 const baseURL = rawBaseURL.endsWith('/') ? rawBaseURL : `${rawBaseURL}/`
 
+// Canonical production URL used for social/meta tags (override with
+// FOLANY_SITE_URL when the site moves to another origin or path).
+const siteUrl = (env.FOLANY_SITE_URL || 'https://akamovsky.github.io/3dportfolio').replace(/\/+$/, '')
+const pageUrl = `${siteUrl}/`
+const siteTitle = 'Folany — 3D Portfolio Walkthrough'
+const siteDescription = 'An explorable 3D portfolio walkthrough built with Three.js.'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -65,16 +72,35 @@ export default defineNuxtConfig({
   app: {
     baseURL,
     head: {
-      title: '3D Portfolio',
+      title: siteTitle,
       meta: [
         { charset: 'utf-8' },
         {
           name: 'viewport',
           content:
             'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
-        }
+        },
+        { name: 'description', content: siteDescription },
+        { name: 'theme-color', content: '#0b0f16' },
+        { name: 'robots', content: 'index, follow' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'Folany — 3D Portfolio' },
+        { property: 'og:title', content: siteTitle },
+        { property: 'og:description', content: siteDescription },
+        { property: 'og:url', content: pageUrl },
+        { property: 'og:locale', content: 'en_US' },
+        { name: 'twitter:card', content: 'summary' },
+        { name: 'twitter:title', content: siteTitle },
+        { name: 'twitter:description', content: siteDescription }
       ],
-      link: [{ rel: 'icon', type: 'image/x-icon', href: `${baseURL}favicon.ico` }]
+      link: [
+        { rel: 'icon', type: 'image/x-icon', href: `${baseURL}favicon.ico` },
+        { rel: 'icon', type: 'image/svg+xml', href: `${baseURL}logo-icon.svg` },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: `${baseURL}icons/icon-192.png` },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: `${baseURL}icons/apple-touch-icon.png` },
+        { rel: 'manifest', href: `${baseURL}site.webmanifest` },
+        { rel: 'canonical', href: pageUrl }
+      ]
     }
   }
 })
